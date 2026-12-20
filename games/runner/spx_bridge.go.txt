@@ -4,13 +4,20 @@ package spx
 
 import (
 	"context"
+	"math"
+	"path"
 	"reflect"
 	"strings"
+	"syscall/js"
 
 	"github.com/goplus/spbase/mathf"
+	spxfs "github.com/goplus/spx/v4/fs"
+	"github.com/goplus/spx/v4/internal/core/clock"
+	coreproject "github.com/goplus/spx/v4/internal/core/project"
 	"github.com/goplus/spx/v4/internal/core/scratch"
 	"github.com/goplus/spx/v4/internal/engine"
 	"github.com/goplus/spx/v4/internal/engine/ui"
+	webffi "github.com/goplus/spx/v4/internal/gdengine/binding/web"
 )
 
 func (g *Game) RegisterGuestSprite(name string, shape Sprite) {
@@ -108,3 +115,133 @@ func (g *Game) GuestAsync(run func()) {
 func (g *Game) GuestWorldSize() (int, int) { return g.worldSize() }
 
 func (g *Game) GuestPixelSensing() bool { return !g.touchByShape }
+
+// Leave a quarter of the configured frame interval to the renderer. With
+// no limit use SPX's normal script cadence instead of a suite-specific cap.
+func (g *Game) GuestLoopBudgetMS() float64 {
+	fps := engine.Managers().PlatformMgr.GetMaxFps()
+	if fps <= 0 {
+		fps = clock.DefaultFPS
+	}
+	return 750 / float64(fps)
+}
+
+// Use the project's resource resolver so relative paths and asset roots
+// have exactly the same meaning as in a subsequent call to Play.
+func (g *Game) GuestMP3Files() []string {
+	dir, ok := g.fs.(spxfs.ReadDirer)
+	if !ok {
+		return nil
+	}
+	entries, err := dir.ReadDir("sounds")
+	if err != nil {
+		return nil
+	}
+	var files []string
+	for _, entry := range entries {
+		if !entry.IsDir {
+			continue
+		}
+		media, err := coreproject.LoadSoundConfig(g.fs, entry.Name)
+		if err != nil || !strings.EqualFold(path.Ext(media.Path), ".mp3") {
+			continue
+		}
+		if name := engine.ToAssetPath(media.Path); engine.Managers().ResMgr.HasFile(name) {
+			files = append(files, name)
+		}
+	}
+	return files
+}
+
+type GuestStamp struct {
+	X, Y, Heading, Size float64
+	Rotation            RotationStyle
+	Costume             int
+}
+
+func (s GuestStamp) apply(p *SpriteImpl) {
+	if s.Costume != p.CostumeIndex() {
+		p.SetCostume__2(s.Costume)
+	}
+	if s.Rotation != p.GuestRotation() {
+		p.SetRotationStyle(s.Rotation)
+	}
+	if s.Heading != p.Heading() {
+		p.SetHeading(s.Heading)
+	}
+	if s.Size != p.Size() {
+		p.SetSize(s.Size)
+	}
+	p.SetXYpos(s.X, s.Y)
+}
+
+// A texture stamp inherits the viewport filter while a PNG sprite uses
+// nearest sampling. Only take this path for unrotated, pixel-aligned
+// 1:1 images. All other stamps keep SPX's full sprite/material path.
+func (p *SpriteImpl) guestCanBatch(stamps []GuestStamp) bool {
+	if len(stamps) < 2 || p.isDestroyed() || p.isDragging() || p.runtimeState.proxy == nil ||
+		p.runtimeState.isAnimating || p.runtimeState.hasShader || len(p.graphicEffects) != 0 ||
+		!p.hasCostume() ||
+		p.PhysicsMode() != NoPhysics || p.pen().isPenDown {
+		return false
+	}
+	w, h := p.g.worldSize()
+	if w%2 != 0 || h%2 != 0 {
+		return false
+	}
+	for _, s := range stamps {
+		if s.Costume < 0 || s.Costume >= len(p.costumes) || s.Size != p.Size() {
+			return false
+		}
+		c := p.costumes[s.Costume]
+		if c == nil || c.isAtlas() || !strings.HasSuffix(c.path, ".png") ||
+			s.Size != float64(c.frame.BitmapResolution) ||
+			(s.Rotation != None && (s.Heading != 90 || c.faceRight != 0)) {
+			return false
+		}
+		ox, oy := getCostumeRenderOffset(c, p.getPivot(), s.Size, s.Size)
+		sz := c.frameSizeInAsset()
+		// SPX can fence either coordinate to an integer at the stage edge.
+		x, y := ox-sz.X/2, oy-sz.Y/2
+		if math.Trunc(s.X) != s.X || math.Trunc(s.Y) != s.Y ||
+			math.Trunc(x) != x || math.Trunc(y) != y {
+			return false
+		}
+	}
+	return true
+}
+
+// GuestStamps preserves order while sharing the pen barrier and the
+// JS vectors used by SPX's synchronous PenStampWithTransform binding.
+func (p *SpriteImpl) GuestStamps(stamps []GuestStamp) {
+	if !p.guestCanBatch(stamps) {
+		for _, s := range stamps {
+			s.apply(p)
+			p.Stamp()
+		}
+		return
+	}
+	engine.RequestRedraw()
+	pen := p.pen()
+	pen.checkOrCreatePen()
+	p.g.penCommandBarrier(func() {
+		engine.WaitMainThread(func() {
+			lo, hi := webffi.JSSplitGdObj(*pen.penObj)
+			paths := make(map[int]js.Value)
+			position := webffi.JSFromGdVec2(mathf.Vec2{})
+			scale := webffi.JSFromGdVec2(mathf.NewVec2(1, 1))
+			for _, s := range stamps {
+				s.apply(p)
+				path, ok := paths[s.Costume]
+				if !ok {
+					path = webffi.JSFromGdString(p.currentCostume().getAssetPath())
+					paths[s.Costume] = path
+				}
+				ox, oy := getRenderOffset(p)
+				position.Set("x", float32(p.Xpos()+ox))
+				position.Set("y", float32(p.Ypos()+oy))
+				webffi.API.SpxPenPenStampWithTransform.Invoke(lo, hi, path, position, 0, scale)
+			}
+		})
+	})
+}

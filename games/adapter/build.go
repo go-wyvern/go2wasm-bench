@@ -231,11 +231,95 @@ func customSection(module []byte, name string, raw []byte) []byte {
 	return append(module, section...)
 }
 
+// Only specialize the concrete receiver shapes emitted by XGo. In particular,
+// a field promoted by *Game can be hidden by a field or method on a sprite.
+// An unknown embedding means we cannot prove where a selector resolves.
+type receiverShape struct {
+	base          string
+	game, unknown bool
+	members       map[string]string
+}
+
+func receiverName(fn *ast.FuncDecl) string {
+	if fn.Recv != nil && len(fn.Recv.List) == 1 {
+		t := fn.Recv.List[0].Type
+		if ptr, ok := t.(*ast.StarExpr); ok {
+			t = ptr.X
+		}
+		if id, ok := t.(*ast.Ident); ok {
+			return id.Name
+		}
+	}
+	return ""
+}
+
+// A method can declare a local named this, spx or scratchcompat, including
+// inside an event closure. Decline optional rewrites for the whole method
+// when a name can be shadowed. No extra parse or type check is necessary.
+func shadowed(fn *ast.FuncDecl) bool {
+	reserved := func(id *ast.Ident) bool {
+		switch id.Name {
+		case "this", "spx", "scratchcompat", "int", "float64":
+			return true
+		}
+		return false
+	}
+	if fn.Body == nil {
+		return true
+	}
+	for n := range ast.Preorder(fn) {
+		if fn.Recv != nil && n == fn.Recv.List[0] {
+			continue
+		}
+		var names []*ast.Ident
+		switch x := n.(type) {
+		case *ast.Field:
+			names = x.Names
+		case *ast.ValueSpec:
+			names = x.Names
+		case *ast.TypeSpec:
+			if reserved(x.Name) {
+				return true
+			}
+		case *ast.AssignStmt:
+			if x.Tok == token.DEFINE {
+				for _, e := range x.Lhs {
+					if id, ok := e.(*ast.Ident); ok && reserved(id) {
+						return true
+					}
+				}
+			}
+		case *ast.RangeStmt:
+			if x.Tok == token.DEFINE {
+				for _, e := range []ast.Expr{x.Key, x.Value} {
+					if id, ok := e.(*ast.Ident); ok && reserved(id) {
+						return true
+					}
+				}
+			}
+		}
+		for _, id := range names {
+			if reserved(id) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (r *receiverShape) promotes(name string) bool {
+	if r == nil || r.base == "" || r.unknown {
+		return false
+	}
+	_, hidden := r.members[name]
+	return !hidden
+}
+
 // XGo emits a Procedure wrapper around each Scratch custom block. When
 // the entire decorated body is Stop(ThisScript), calling it is a no-op.
 // Elide only the wrapper's call, preserving evaluation of caller arguments.
 // Conditional stops and nested callbacks go through Procedure as usual.
-func emptyProcedures(file *ast.File, text func(ast.Node) string) map[*ast.CallExpr]bool {
+func emptyProcedures(file *ast.File, text func(ast.Node) string, receivers map[*ast.FuncDecl]*receiverShape) map[*ast.CallExpr]bool {
 	singleCall := func(body *ast.BlockStmt) *ast.CallExpr {
 		if body == nil || len(body.List) == 0 || len(body.List) > 2 {
 			return nil
@@ -258,7 +342,7 @@ func emptyProcedures(file *ast.File, text func(ast.Node) string) map[*ast.CallEx
 			continue
 		}
 		recv := f.Recv.List[0]
-		if len(recv.Names) == 1 && recv.Names[0].Name == "this" {
+		if receivers[f].promotes("Stop") {
 			methods[text(recv.Type)+"."+f.Name.Name] = singleCall(f.Body)
 		}
 	}
@@ -375,8 +459,20 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 	}
 	// Only specialize XGo fields which are unambiguously SPX lists, including
 	// fields promoted from Game. A user-defined At method can do other work.
-	kinds := map[string]string{}
-	if bind != nil {
+	shapes := map[string]*receiverShape{}
+	spxImported, compatImported := false, false
+	for _, imp := range file.Imports {
+		if imp.Name != nil {
+			continue
+		}
+		switch imp.Path.Value {
+		case strconv.Quote(spxPath):
+			spxImported = true
+		case strconv.Quote(spxPath + "/pkg/scratchcompat"):
+			compatImported = true
+		}
+	}
+	if spxImported {
 		fields := map[[2]string]bool{}
 		for _, d := range file.Decls {
 			decl, ok := d.(*ast.GenDecl)
@@ -390,18 +486,27 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 					continue
 				}
 				owner := spec.Name.Name
+				shape := &receiverShape{members: make(map[string]string)}
+				shapes[owner] = shape
 				if owner == "Game" {
 					owner = ""
 				}
 				for _, field := range st.Fields.List {
-					for _, id := range field.Names {
-						kind := text(field.Type)
-						if old, known := kinds[id.Name]; known && old != kind {
-							kind = ""
+					kind := text(field.Type)
+					if len(field.Names) == 0 {
+						switch kind {
+						case "spx.Game", "spx.SpriteImpl":
+							shape.base = strings.TrimPrefix(kind, "spx.")
+						case "*Game":
+							shape.game = true
+						default:
+							shape.unknown = true
 						}
-						kinds[id.Name] = kind
 					}
-					switch text(field.Type) {
+					for _, id := range field.Names {
+						shape.members[id.Name] = kind
+					}
+					switch kind {
 					case "int", "float64", "string", "spx.Value", "spx.List":
 						for _, id := range field.Names {
 							if id.Name != "_" {
@@ -412,13 +517,34 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 				}
 			}
 		}
-		bind(fields)
+		if bind != nil {
+			bind(fields)
+		}
 	}
-	empty := emptyProcedures(file, text)
-	fieldOf := func(n ast.Expr, kind string) bool {
-		field, ok := n.(*ast.SelectorExpr)
-		return ok && text(field.X) == "this" && kinds[field.Sel.Name] == kind
+	receivers := map[*ast.FuncDecl]*receiverShape{}
+	skip := map[*ast.FuncDecl]bool{}
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		r := shapes[receiverName(fn)]
+		if r != nil {
+			r.members[fn.Name.Name] = ""
+		}
+		if shadowed(fn) {
+			skip[fn] = true
+			continue
+		}
+		if r == nil || fn.Recv == nil {
+			continue
+		}
+		names := fn.Recv.List[0].Names
+		if len(names) == 1 && names[0].Name == "this" {
+			receivers[fn] = r
+		}
 	}
+	empty := emptyProcedures(file, text, receivers)
 	var edits []edit
 	change := func(n ast.Node, x string) {
 		edits = append(edits, edit{physical(n.Pos()), physical(n.End()), x})
@@ -452,7 +578,10 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 			}
 		}
 	}
-	ast.Inspect(file, func(n ast.Node) bool {
+	ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
+		if f, ok := n.(*ast.FuncDecl); ok && skip[f] {
+			return false
+		}
 		c, ok := n.(*ast.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			return true
@@ -460,6 +589,19 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 		sel, ok := c.Fun.(*ast.SelectorExpr)
 		if !ok {
 			return true
+		}
+		owner, _ := stack[1].(*ast.FuncDecl)
+		receiver := receivers[owner]
+		fieldOf := func(n ast.Expr, kind string) bool {
+			field, ok := n.(*ast.SelectorExpr)
+			if !ok || receiver == nil || text(field.X) != "this" {
+				return false
+			}
+			t, declared := receiver.members[field.Sel.Name]
+			if !declared && receiver.game && !receiver.unknown && shapes["Game"] != nil {
+				t = shapes["Game"].members[field.Sel.Name]
+			}
+			return t == kind
 		}
 		// Avoid round-tripping a boxed Value through the guest just to compare
 		// it in the host. Evaluate the original index exactly once.
@@ -469,7 +611,7 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 					change(c, text(sel.X)+".ContainsAt(&"+text(get.X)+","+text(at.Args[0])+")")
 					return false
 				}
-				if text(sel) == "scratchcompat.Equal" && len(c.Args) == 2 {
+				if compatImported && text(sel) == "scratchcompat.Equal" && len(c.Args) == 2 {
 					if fieldOf(c.Args[1], "float64") {
 						change(c, "scratchcompat.EqualAtFloat(&"+text(get.X)+","+text(at.Args[0])+","+text(c.Args[1])+")")
 						return false
@@ -484,16 +626,20 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 				}
 			}
 		}
+		if !spxImported {
+			return true
+		}
 		switch text(sel) {
 		case "spx.Procedure":
 			if empty[c] {
-				change(c, "return")
+				// Preserve the promoted method selector’s nil receiver check.
+				change(c, "_ = &this."+receiver.base+"; return")
 				return false
 			}
 		case "spx.XGot_Game_Main":
 			change(sel, "g2Main")
 		case "scratchcompat.ResolveCostumeIndex", "scratchcompat.SetVolume", "scratchcompat.ResolveBackdropIndex":
-			if a := text(c.Args[0]); a == "this" || a == "this.Game" {
+			if a := text(c.Args[0]); compatImported && receiver != nil && (a == "this" || a == "this.Game") {
 				change(c.Args[0], a+".G2Base()")
 			}
 		case "spx.NewList":
@@ -570,7 +716,10 @@ func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([
 			change(c, name+"()")
 			return false
 		default:
-			if sel.Sel.Name == "SetLayer__1" && len(c.Args) == 2 {
+			if sel.Sel.Name == "SetLayer__1" && text(sel.X) == "this" && receiver.promotes("SetLayer__1") && len(c.Args) == 2 {
+				if direction := text(c.Args[0]); direction != "spx.Forward" && direction != "spx.Backward" {
+					return true
+				}
 				if v, ok := c.Args[1].(*ast.BasicLit); ok && v.Kind == token.INT && constant.BitLen(constant.MakeFromLiteral(v.Value, token.INT, 0)) > 31 {
 					change(v, "2147483647")
 				}

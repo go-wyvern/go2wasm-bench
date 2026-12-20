@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/goplus/spx/v4"
+	"github.com/goplus/spx/v4/internal/engine"
 )
 
 // The same application host, shared runtime and table ABI are shipped
@@ -28,6 +29,7 @@ type stage struct {
 	sprites               []*spx.SpriteImpl
 	serial                []int
 	state, penBytes       []byte
+	stamps                []spx.GuestStamp
 	host, guest           js.Value
 	sensors               []js.Func
 	query                 [10 * 8]byte
@@ -152,13 +154,14 @@ func (g *stage) start() {
 		})
 	}
 	g.serial = make([]int, len(g.sprites))
+	// Startup includes audio preparation. The first game update has not run.
+	if files := g.GuestMP3Files(); len(files) != 0 {
+		preloadAudio(&engine.Managers().AudioMgr, files)
+	}
 	h.Call("SetHour", time.Now().Hour())
 	g.input()
 	g.guest.Call("main")
-	// SPX spends up to three quarters of a frame on extra loop rounds.
-	// Use the Favorite suite's 90 FPS cap. Always finish the current
-	// iteration and resume from the next condition on the next frame.
-	const loopBudgetMS = 1000.0 * 3 / (4 * 90)
+	loopBudgetMS := g.GuestLoopBudgetMS()
 	clock := js.Global().Get("performance")
 	h.Call("SetLoopDeadline", clock.Call("now").Float()+loopBudgetMS)
 	g.guest.Call("__go2wasm_dispatch", 0, 0)
@@ -279,25 +282,19 @@ func (g *stage) drawPens(start, end, stampSerial int) {
 				p = g.sprites[slot]
 			}
 			if p != nil {
-				if c := int(field(6)); c != p.CostumeIndex() {
-					p.SetCostume__2(c)
+				// The surrounding action group fixes clone identity and
+				// effect state. Keep raw pen order, including erases.
+				source := field(8)
+				g.stamps = g.stamps[:0]
+				for {
+					g.stamps = append(g.stamps, spx.GuestStamp{X: field(1), Y: field(2), Heading: field(3), Size: field(4), Rotation: rotation[int(field(5))], Costume: int(field(6))})
+					if i+1 == end || number(g.penBytes, (i+1)*9) != 2 || number(g.penBytes, (i+1)*9+8) != source {
+						break
+					}
+					i++
 				}
-				if r := rotation[int(field(5))]; r != p.GuestRotation() {
-					p.SetRotationStyle(r)
-				}
-				if h := field(3); h != p.Heading() {
-					p.SetHeading(h)
-				}
-				if size := field(4); size != p.Size() {
-					p.SetSize(size)
-				}
-				p.SetXYpos(field(1), field(2))
-				p.Stamp()
-				// Restore the live pose once, after this sprite's last
-				// consecutive stamp and before any later effect.
-				if i+1 == end || number(g.penBytes, (i+1)*9) != 2 || number(g.penBytes, (i+1)*9+8) != field(8) {
-					applyPose(p, g.state[slot*80:])
-				}
+				p.GuestStamps(g.stamps)
+				applyPose(p, g.state[slot*80:])
 			}
 		} else if p != nil {
 			color := spx.NewColor(int(field(6)))

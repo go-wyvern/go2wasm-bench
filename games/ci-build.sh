@@ -18,10 +18,12 @@ cp go.sum "$work/ci.sum"
 trap 'cp "$work/ci.mod" go.mod; cp "$work/ci.sum" go.sum' EXIT
 go mod edit -replace="github.com/go-wyvern/go2wasm=$compiler"
 test "$(go list -m -f '{{.Dir}}' github.com/go-wyvern/go2wasm)" = "$compiler"
+go test -tags go2wasm_wide ./adapter
+(cd runner && go test ./...)
 mkdir "$work/payload"
 out="$work/payload/build"
 CGO_ENABLED=1 go run -tags go2wasm_wide . -xbp "$work/xbp" -out "$out" > "$work/local.json"
-sh runner/build.sh "$out"
+CHECK_RUNNER=1 sh runner/build.sh "$out"
 sh webcompiler/build.sh "$out"
 sh ixcompiler/build.sh "$out"
 check_checkout

@@ -85,6 +85,7 @@ func TestReadSceneRejectsBadInput(t *testing.T) {
 
 func TestParsedProject(t *testing.T) {
 	src := []byte(`package main
+import "github.com/goplus/spx/v4"
 //line Ball.spx:111
 func (this *Game) Main(){s := &Ball{}; spx.XGot_Game_Main(this,s)}`)
 	p, err := ParseProject(src)
@@ -109,13 +110,13 @@ func (this *Game) Main(){s := &Ball{}; spx.XGot_Game_Main(this,s)}`)
 
 func TestAdaptGeneratedLists(t *testing.T) {
 	const literal = `"spx.XGot_Game_Main(this, s)"`
-	src := []byte("package main\n//line Ball.spx:111\nfunc f(){_= " + literal + "; spx.XGot_Game_Main(this,s);this.SetLayer__1(3,9999999999);_=spx.NewList(109017817990);_=spx.NewList(" + strings.Repeat("1,2,", 600) + "3)}")
+	src := []byte("package main\nimport \"github.com/goplus/spx/v4\"\ntype Ball struct{spx.SpriteImpl}\n//line Ball.spx:111\nfunc (this *Ball) f(){_= " + literal + "; spx.XGot_Game_Main(this,s);this.SetLayer__1(spx.Forward,9999999999);_=spx.NewList(109017817990);_=spx.NewList(" + strings.Repeat("1,2,", 600) + "3)}")
 	var helpers bytes.Buffer
 	got, err := adapt(src, &helpers)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, x := range []string{literal, "g2Main(this,s)", "3,2147483647", "float64(109017817990)"} {
+	for _, x := range []string{literal, "g2Main(this,s)", "spx.Forward,2147483647", "float64(109017817990)"} {
 		if !strings.Contains(string(got), x) {
 			t.Fatalf("adapt did not preserve %q in %s", x, got)
 		}
@@ -130,7 +131,9 @@ func TestAdaptGeneratedLists(t *testing.T) {
 
 func TestAdaptListAccess(t *testing.T) {
 	const src = `package main
-type Game struct{ items, pool, ambiguous spx.List; n float64 }
+import "github.com/goplus/spx/v4"
+import "github.com/goplus/spx/v4/pkg/scratchcompat"
+type Game struct{ items, pool spx.List; ambiguous Other; n float64 }
 type Other struct{ ambiguous int }
 func (this *Game) f(i float64) {
  _ = this.pool.Contains(this.items.At(int(i)-1))
@@ -160,6 +163,9 @@ func TestStartupTargetOrder(t *testing.T) {
 
 func TestAdaptProcedureStops(t *testing.T) {
 	const src = `package main
+import "github.com/goplus/spx/v4"
+type A struct { spx.SpriteImpl }
+type B struct{ spx.SpriteImpl }
 func(this *A) f(x int){spx.Procedure(func(){this._xgodeco_f(x);return});return}
 func(this *A) _xgodeco_f(x int){this.Stop(spx.ThisScript)}
 func(this *B) f(x int){spx.Procedure(func(){this._xgodeco_f(x);return});return}
@@ -169,9 +175,125 @@ func(this *A) _xgodeco_g(x int){this.Stop(spx.ThisScript)}
 func(this *B) Main(){this.Stop(spx.ThisScript)}
 `
 	got, err := adapt([]byte(src), new(bytes.Buffer))
-	want := strings.Replace(src, "spx.Procedure(func(){this._xgodeco_f(x);return})", "return", 1)
+	want := strings.Replace(src, "spx.Procedure(func(){this._xgodeco_f(x);return})", "_ = &this.SpriteImpl; return", 1)
 	if err != nil || string(got) != want {
 		t.Fatalf("adapt procedures: %s, %v", got, err)
+	}
+}
+
+func TestAdaptReceiverResolution(t *testing.T) {
+	const header = `package main
+import "github.com/goplus/spx/v4"
+import "github.com/goplus/spx/v4/pkg/scratchcompat"
+type Game struct{spx.Game; pool, items spx.List}
+type Unit struct{spx.SpriteImpl; *Game}
+type Custom struct{spx.SpriteImpl; *Game; items Values}
+type Values struct{}
+func (Values) At(i int) int {panic("observable callback")}
+func (u *Custom) Stop(k int) {panic("custom stop")}
+func (u *Custom) SetLayer__1(dir int, n int64) {if n!=9999999999 {panic("truncated")}}
+`
+	const untouched = `func (this *Custom) f(){spx.Procedure(func(){this._xgodeco_f()})}
+func (this *Custom) _xgodeco_f(){this.Stop(spx.ThisScript)}
+func (this *Custom) draw(){
+	this.SetLayer__1(spx.Forward,9999999999)
+	_ = this.pool.Contains(this.items.At(0))
+	_ = scratchcompat.Equal(this.items.At(0),"1")
+}
+func (this *Unit) locals(other *Custom) {
+	other.SetLayer__1(spx.Backward,9999999999)
+	{this := other; this.SetLayer__1(spx.Forward,9999999999); _ = this.pool.Contains(this.items.At(0))}
+}
+func (this *Unit) callback(){
+	_ = func(this *Custom)bool {return this.pool.Contains(this.items.At(0))}
+}
+func (this *Unit) aliases(){
+	scratchcompat := custom()
+	_ = scratchcompat.Equal(this.items.At(0),"1")
+}
+func (this *Unit) loops(list []*Custom){
+	for _, this := range list { _ = this.pool.Contains(this.items.At(0)) }
+}
+type Unknown struct{ *Game; Values }
+func (this *Unknown) inspect(){_ = this.pool.Contains(this.items.At(0))}
+`
+	const inherited = `func (this *Unit) inherited(){_ = this.pool.Contains(this.items.At(0))}`
+	want := header + untouched + strings.Replace(inherited, "Contains(this.items.At(0))", "ContainsAt(&this.items,0)", 1)
+	got, err := adapt([]byte(header+untouched+inherited), new(bytes.Buffer))
+	if err != nil || string(got) != want {
+		t.Fatalf("selectors changed: %s, %v", got, err)
+	}
+	other := strings.Replace(header+untouched+inherited, "github.com/goplus/spx/v4", "example.org/spx", 1)
+	got, err = adapt([]byte(other), new(bytes.Buffer))
+	if err != nil || string(got) != other {
+		t.Fatalf("same package name: %s, %v", got, err)
+	}
+}
+
+// Run the same program with and without source adaptation. The custom
+// methods have observable effects despite spelling selectors like SPX.
+func TestAdaptMethodEffects(t *testing.T) {
+	const source = `package main
+import "github.com/goplus/spx/v4"
+type Game struct { spx.Game; pool, items spx.List }
+type Unit struct { spx.SpriteImpl; *Game }
+type Custom struct { spx.SpriteImpl; *Game; items Values }
+type Values struct{}
+var effects int
+func (Values) At(i int) int {effects+=1; return i}
+func (u *Custom) Stop(k int) {effects+=2}
+func (u *Custom) SetLayer__1(dir int,n int64) {if n==9999999999 {effects+=4}}
+func (this *Custom) f(){spx.Procedure(func(){this._xgodeco_f()})}
+func (this *Custom) _xgodeco_f(){this.Stop(spx.ThisScript)}
+func (this *Custom) draw(){
+	this.SetLayer__1(spx.Forward,9999999999)
+	_ = this.pool.Contains(this.items.At(0))
+}
+func (this *Unit) f(){spx.Procedure(func(){this._xgodeco_f()})}
+func (this *Unit) _xgodeco_f(){this.Stop(spx.ThisScript)}
+func (this *Unit) lookup(){
+	this.f()
+	if this.pool.Contains(this.items.At(0)){effects+=8}
+}
+func Probe() int {
+	g:=&Game{pool:spx.NewList(5),items:spx.NewList(5)}
+	u:=&Unit{Game:g}
+	u.lookup()
+	c:=&Custom{Game:g}
+	c.f()
+	c.draw()
+	return effects
+}
+func main(){}
+`
+	adapted, err := adapt([]byte(source), new(bytes.Buffer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, err := Host()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range [][]byte{[]byte(source), adapted} {
+		e := guestEngine()
+		wasm, err := e.CompileGuest(map[string][]byte{"main.go": src}, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := t.Context()
+		h, err := e.NewHost(ctx, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer h.Close(ctx)
+		g, err := h.Load(ctx, wasm)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer g.Close(ctx)
+		if got, err := g.Call(ctx, "Probe"); err != nil || len(got) != 1 || got[0] != 15 {
+			t.Fatalf("side effects: %v, %v", got, err)
+		}
 	}
 }
 
@@ -251,15 +373,17 @@ func CheckPen(p *SpriteImpl) {
 	p.SetPenColor__1(PenBrightness,100)
 	if p.a.Ink!=0xffffff { panic("gray became colored") }
 }`)
-	table, err := adapt([]byte(`package main
-func table()spx.List{return spx.NewList(`+strings.Repeat("123,", 300)+`-2,1.25,-3.0,109017817990,"猫\x00\xff","")}`), new(bytes.Buffer))
+	const tableHeader = `package main
+import "github.com/goplus/spx/v4"
+`
+	table, err := adapt([]byte(tableHeader+`func table()spx.List{return spx.NewList(`+strings.Repeat("123,", 300)+`-2,1.25,-3.0,109017817990,"猫\x00\xff","")}`), new(bytes.Buffer))
 	if err != nil {
 		t.Fatal(err)
 	}
 	src := []byte(`package main
 import "github.com/goplus/spx/v4"
 import "github.com/goplus/spx/v4/pkg/scratchcompat"
-` + strings.TrimPrefix(string(table), "package main") + `
+` + strings.TrimPrefix(string(table), tableHeader) + `
 var ball spx.SpriteImpl
 var stage spx.Game
 var clicks, rounds, completed, resumed, cloned int

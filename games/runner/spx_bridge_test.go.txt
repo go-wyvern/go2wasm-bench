@@ -1,0 +1,118 @@
+package spx
+
+import (
+	"syscall/js"
+	"testing"
+
+	"github.com/goplus/spx/v4/internal/engine"
+	"github.com/goplus/spx/v4/internal/engine/coroutine"
+	webffi "github.com/goplus/spx/v4/internal/gdengine/binding/web"
+)
+
+func TestGuestCanBatch(t *testing.T) {
+	p, sample := plainStampSprite()
+	tests := []struct {
+		name   string
+		change func(*GuestStamp)
+		want   bool
+	}{
+		{"plain", func(s *GuestStamp) {}, true},
+		{"forward", func(s *GuestStamp) { s.X = 0; s.Y = -8 }, true},
+		{"unrotated", func(s *GuestStamp) { s.Rotation = None; s.Heading = 45 }, true},
+		{"fraction", func(s *GuestStamp) { s.X += .5 }, false},
+		{"rotation", func(s *GuestStamp) { s.Heading = 180 }, false},
+		{"scale", func(s *GuestStamp) { s.Size = 1 }, false},
+		{"missing", func(s *GuestStamp) { s.Costume = 4 }, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			other := sample
+			tc.change(&other)
+			if p.guestCanBatch([]GuestStamp{sample, other}) != tc.want {
+				t.Errorf("guestCanBatch returned %t, want %t", !tc.want, tc.want)
+			}
+		})
+	}
+	c := p.costumes[0]
+	stamps := []GuestStamp{sample, sample}
+	if p.guestCanBatch(stamps[:1]) {
+		t.Error("single")
+	}
+	c.atlas = true
+	if p.guestCanBatch(stamps) {
+		t.Error("atlas")
+	}
+	c.atlas = false
+	c.path = "test.svg"
+	if p.guestCanBatch(stamps) {
+		t.Error("svg")
+	}
+	c.path = "item.png"
+	p.runtimeState.hasShader = true
+	if p.guestCanBatch(stamps) {
+		t.Error("shader")
+	}
+	p.runtimeState.hasShader = false
+	p.pen().isPenDown = true
+	if p.guestCanBatch(stamps) {
+		t.Error("pen")
+	}
+}
+
+func TestGuestBatchOrder(t *testing.T) {
+	p, sample := plainStampSprite()
+
+	p.transform().direction = 90
+	obj := engine.Object(1)
+	p.pen().penObj = &obj
+	other := *p.costumes[0]
+	other.path = "other.png"
+	p.costumes = append(p.costumes, &other)
+	engine.SetScheduler(coroutine.New(nil))
+	defer engine.SetScheduler(nil)
+	a := sample
+	b := sample
+	b.X = 17
+	b.Y = 12
+	b.Costume = 1
+	ops := []GuestStamp{a, b, a}
+	idx := 0
+	v := js.FuncOf(func(this js.Value, args []js.Value) any {
+		if idx >= len(ops) || len(args) != 6 {
+			t.Error("unexpected stamp call")
+			return nil
+		}
+		s := ops[idx]
+		if args[2].String() != p.costumes[s.Costume].getAssetPath() || args[3].Get("x").Float() != s.X || args[3].Get("y").Float() != s.Y || args[4].Float() != 0 || args[5].Get("x").Float() != 1 || args[5].Get("y").Float() != 1 {
+			t.Error("bad stamp", idx)
+		}
+		idx++
+		return nil
+	})
+	defer v.Release()
+	prev := webffi.API.SpxPenPenStampWithTransform
+	webffi.API.SpxPenPenStampWithTransform = v.Value
+	defer func() { webffi.API.SpxPenPenStampWithTransform = prev }()
+	p.GuestStamps(ops)
+	if idx != len(ops) {
+		t.Fatal("missing stamps", idx)
+	}
+}
+
+func plainStampSprite() (*SpriteImpl, GuestStamp) {
+	g := &Game{}
+	g.displayState.WorldWidth, g.displayState.WorldHeight = 480, 360
+	g.displayState.MinWorldX, g.displayState.MinWorldY = -240, -180
+	p := &SpriteImpl{g: g}
+	p.components.pen = &penComponent{sprite: p}
+	p.components.transform = &transformComponent{sprite: p}
+	p.components.physics = &physicsComponent{sprite: p}
+	p.runtimeState.proxy = &engine.Sprite{}
+	p.runtimeState.scale = 2
+	c := newCostumeWithSize(30, 20)
+	c.path = "item.png"
+	c.frame.BitmapResolution = 2
+	p.costumes = []*costume{c}
+	sample := GuestStamp{X: -3, Y: 4, Heading: 90, Size: 2, Rotation: Normal}
+	return p, sample
+}
