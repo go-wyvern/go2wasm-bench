@@ -423,6 +423,39 @@ class Reports(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check_material_pixels(value)
 
+    def test_merge_prefers_lite_player_and_converts_both_runtimes(self):
+        merge = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))["merge"]
+        compiled = dict(go2wasm="a"*40, compilerCommitTime=1, go="1.26", spx="v4.0.4", ixgo="v1",
+                        platform="linux", games=[dict(id="1", suite="favorite", wasmStatus="failed")])
+        settings = dict(chrome="123", platform="linux", headless=True, viewport=[480, 360],
+                        warmupMs=1000, windowMs=3000, spx="v4.0.4", measuredAt=1)
+        original = dict(settings, ixgo="v1", games=[dict(id="1", status="timeout", frames=1)])
+        replacement = dict(settings, player="replacement", games=[dict(id="1", status="guest_missing")])
+        browser = dict(browser="Chrome 123", runs=3, games=[dict(id="1")])
+        with tempfile.TemporaryDirectory() as work:
+            web, build = Path(work), Path(work) / "build"
+            build.mkdir()
+            manifest = web / "manifest.csv"
+            manifest.write_text("id,suite\n1,favorite\n")
+
+            def module(path, prefix, data):
+                data = b"\0asm\x01\0\0\0" + data
+                path.write_bytes(data)
+                return {prefix + "Bytes": len(data), prefix + "SHA256": hashlib.sha256(data).hexdigest()}
+
+            engine = module(web / "engine.wasm", "engine", b"engine")
+            original.update(engine, **module(web / "ispx.wasm", "ispx", b"ixgo"))
+            replacement.update(engine, **module(build / "host.wasm", "host", b"host"))
+            with patch.dict(merge.__globals__, MANIFEST=manifest, ORIGINAL=original["ispxSHA256"],
+                            validate_builds=lambda report: None):
+                for name in ("ispx.wasm", "ispx-lite.wasm"):
+                    with self.subTest(player=name):
+                        replacement.update(module(build / name, "ispx", b"host" + name.encode()))
+                        report = merge(compiled, original, replacement, web, build, browser)
+                        self.assertEqual(report["hosts"]["go2wasm"]["sha256"], replacement["ispxSHA256"])
+                        self.assertEqual(report["games"][0]["runtime"],
+                                         dict(ixgo=dict(status="timeout"), go2wasm=dict(status="guest_missing")))
+
     def test_replay_coverage_and_timing(self):
         check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_runtime"]
         convert = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))["runtime"]
