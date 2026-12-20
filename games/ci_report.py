@@ -26,28 +26,44 @@ def combine(folder, sha, run_id, attempt):
     compiled = json.loads((payload / "compiled.json").read_text())
     if compiled["go2wasm"] != sha:
         raise ValueError("unexpected compiler revision")
-    parts = sorted((folder / "parts").glob("spx-part-" + sha + "-*"))
-    if not parts:
-        raise ValueError("no browser shards")
+
+    def parts(hz):
+        paths = sorted((folder / "parts").glob(f"spx-part-{sha}-{hz}-*"))
+        if not paths:
+            raise ValueError(f"no {hz} Hz browser shards")
+        return paths
+
     with MANIFEST.open(newline="") as f:
         ids = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
-    browser, left, right = (join(parts, name, ids) for name in ("browser", "ixgo", "go2wasm"))
+    browser = join(parts(60), "browser", ids)
     for key in ("compiler", "ixcompiler"):
         if module(build / (key + ".wasm"))["sha256"] != browser[key + "SHA256"]:
             raise ValueError(f"browser did not load the expected {key}")
-    for player in (left, right):
-        if (player["platform"] != "linux" or player["protocol"] != "spx-input-replay-v1"
-                or player.get("diagnostic") or player["viewport"] != {"width": 480, "height": 360}):
-            raise ValueError("unexpected SPX run configuration")
 
-    # Both players must see the same input, including the measurement
-    # window and any pre-game browser prompt. Never substitute an idle run.
-    for a, b in zip(left["games"], right["games"]):
-        if not a.get("input") or a["input"] != b.get("input"):
-            raise ValueError(f"{a['id']}: missing or mismatched replay")
-    report = merge(compiled, left, right, payload / "web", build, browser)
+    def measure(hz):
+        left, right = (join(parts(hz), name, ids) for name in ("ixgo", "go2wasm"))
+        for player in (left, right):
+            if (player["platform"] != "linux" or player["protocol"] != "spx-input-replay-v1"
+                    or player.get("diagnostic") or player["viewport"] != {"width": 480, "height": 360}):
+                raise ValueError("unexpected SPX run configuration")
+        for a, b in zip(left["games"], right["games"]):
+            if (not a.get("input") or a["input"] != b.get("input")
+                    or a["input"]["fixedTimestep"] != 1 / hz):
+                raise ValueError(f"{a['id']}: missing or mismatched {hz} Hz replay")
+        return merge(compiled, left, right, payload / "web", build, browser)
+
+    report = measure(60)
+    base = measure(30)
+    for game, original in zip(report["games"], base["games"]):
+        base_input, new_input = original["replay"], game["replay"]
+        if (new_input["frames"] - 2 != 2 * (base_input["frames"] - 2)
+                or new_input["firstTick"] != base_input["firstTick"] * 2
+                or new_input.get("confirmTick", 0) != base_input.get("confirmTick", 0) * 2
+                or game["id"] != original["id"]):
+            raise ValueError("mismatched 30 and 60 Hz sampling windows")
+        game.update(replay30=original["replay"], runtime30=original["runtime"])
     report["runtimeConfig"].update(runner="github-actions", runId=run_id, attempt=attempt,
-                                   workload="gameplay-v1")
+                                   workload="gameplay-v2", measuredAt30=base["runtimeConfig"]["measuredAt"])
     return report
 
 
@@ -59,16 +75,24 @@ def summarize(report):
     print("| --- | ---: | ---: |")
     print("| Median browser build |", *(f"{median(g[k] for g in rows):.2f} ms |"
                                         for k in ("ixgoMs", "wasmMs")))
-    group = [g["runtime"] for g in report["games"]]
-    print("| SPX replay · valid FPS |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
-                                         for k in ("ixgo", "go2wasm")))
-    for engine in ("ixgo", "go2wasm"):
-        if not any(r[engine]["status"] == "ok" for r in group):
-            raise ValueError(f"no valid {engine} samples")
-        for game in report["games"]:
-            row = game["runtime"][engine]
-            if row["status"] != "ok":
-                print(f"\n{game['id']} · {engine} · {row['status']}")
+    for hz, field in ((60, "runtime"), (30, "runtime30")):
+        group = [g[field] for g in report["games"]]
+        for engine in ("ixgo", "go2wasm"):
+            if not any(r[engine]["status"] == "ok" for r in group):
+                raise ValueError(f"no valid {hz} Hz {engine} samples")
+        print(f"| {hz} Hz replay · valid |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
+                                                 for k in ("ixgo", "go2wasm")))
+    print("\n| Game | Replay | Player | Draw FPS | SPX UPS | Speed | Activity/s |")
+    print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
+    for g in report["games"]:
+        for hz, field in ((60, "runtime"), (30, "runtime30")):
+            for engine, run in g[field].items():
+                if run["status"] != "ok":
+                    print(f"| {g['id']} | {hz} Hz | {engine} | {run['status']} | — | — | — |")
+                elif g["id"] in {"257", "30746682"}:
+                    activity = f"{run['activityHz']:.2f}" if "activityHz" in run else "—"
+                    print(f"| {g['id']} | {hz} Hz | {engine} | {run['fps']:.2f} | {run['logicHz']:.2f} | "
+                          f"{run['simulationSpeed']:.2f}× | {activity} |")
 
 
 if __name__ == "__main__":

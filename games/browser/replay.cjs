@@ -32,6 +32,9 @@ function sandWater() {
   return { firstWater, data: JSON.stringify({ format: 'spx-input-replay', version: 1, fixedTimestep: 1 / 30, initial, frames }) }
 }
 
+// Preserve signed zero in pointer positions when serializing replay files.
+const replayNumber = (_, v) => Object.is(v, -0) ? JSON.rawJSON('-0') : v
+
 // Each change contains a tick, the full input state and that tick's events.
 // Keep the recorder's cumulative clock and JSON encoding for stable digests.
 function recording({ ticks, initial: start, changes }) {
@@ -53,10 +56,28 @@ function recording({ ticks, initial: start, changes }) {
   }
   if (cursor !== changes.length) throw Error('Invalid SPX replay tick order')
   return JSON.stringify({ fixedTimestep, format: 'spx-input-replay', frames, initial, version: 1 },
-    (_, v) => Object.is(v, -0) ? JSON.rawJSON('-0') : v, 2) + '\n'
+    replayNumber, 2) + '\n'
 }
 
-function inputFor(dir, id, bundled = false) {
+// SPX freezes on the final tick. Double the intervals between playable
+// samples, then send the original EOF state and any closing events once.
+// Holding the last pointer position avoids moving through intermediate
+// controls that were never visited in the original input.
+function replay60(source) {
+  const frames = []
+  for (const tick of source.frames) {
+    const frame = frames.length
+    frames.push({...tick, frame, time: frame / 60})
+    if (tick.frame < source.frames.length - 2) {
+      // Key and mouse edges belong only to the original sample.
+      frames.push({frame: frame + 1, time: (frame + 1) / 60, state: tick.state})
+    }
+  }
+  return {...source, fixedTimestep: 1 / 60, frames}
+}
+
+function inputFor(dir, id, bundled = false, hz = 30) {
+  if (hz !== 30 && hz !== 60) throw Error('Expected 30 or 60 Hz for SPX replay')
   const file = dir && path.join(dir, id, 'input-replay.json')
   const local = file && fs.existsSync(file)
   const mixed = !local && id === '30746682' && sandWater()
@@ -72,7 +93,8 @@ function inputFor(dir, id, bundled = false) {
   }
   else if (local) data = fs.readFileSync(file, 'utf8')
   else return null
-  const { format, version, fixedTimestep, frames } = JSON.parse(data)
+  let replay = JSON.parse(data)
+  const { format, version, fixedTimestep, frames } = replay
   if (format !== 'spx-input-replay' || version !== 1 || !(fixedTimestep > 0) ||
       !Array.isArray(frames) || !frames.length || frames.some((f,i) => f.frame !== i)) {
     throw Error('Invalid SPX input replay for ' + id)
@@ -92,13 +114,20 @@ function inputFor(dir, id, bundled = false) {
       (confirmTick != null && (!Number.isSafeInteger(confirmTick) || confirmTick < 1 || confirmTick >= firstTick))) {
     throw Error('Invalid measurement window for ' + id)
   }
+  let scale = 1
+  if (hz === 60 && fixedTimestep !== 1 / 60) {
+    if (fixedTimestep !== 1 / 30) throw Error('Expected a 30 or 60 Hz input for ' + id)
+    replay = replay60(replay)
+    data = JSON.stringify(replay, replayNumber)
+    scale = 2
+  }
   const info = {
     kind: mixed ? 'sand-water' : packed?.kind || 'recording',
     sha256: createHash('sha256').update(data).digest('hex'),
-    firstTick, frames: frames.length, fixedTimestep
+    firstTick: firstTick * scale, frames: replay.frames.length, fixedTimestep: replay.fixedTimestep
   }
   if (packed?.description) info.description = packed.description
-  if (confirmTick != null) info.confirmTick = confirmTick
+  if (confirmTick != null) info.confirmTick = confirmTick * scale
   return { data, info }
 }
 

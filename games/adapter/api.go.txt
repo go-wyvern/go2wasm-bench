@@ -150,7 +150,7 @@ func (p *SpriteImpl) Clone__0() {
 	}
 	i := p.a.Clone()
 	if i >= 0 {
-		dirty = true
+		host.Redraw()
 		p.clone(i)
 		child := host.Get(i)
 		callbacks := cloneHandlers[child]
@@ -173,6 +173,7 @@ func (p *SpriteImpl) Clone__0() {
 func (p *SpriteImpl) DeleteThisClone() {
 	if p.a.Proto != p.a.ID {
 		p.a.Dead = true
+		host.Redraw()
 		// The host may reuse the numeric slot immediately. Drop the clone's
 		// closures by object identity before another clone binds to it.
 		n := 0
@@ -250,6 +251,7 @@ var warp int
 type task struct {
 	owner         *host.Actor
 	actorEpoch    int
+	warpStart     float64
 	procedures    int
 	chain         *broadcast
 	receiver      *handler
@@ -281,45 +283,47 @@ func resume(t task, d int) {
 
 var timer float64
 
-func next() {
+func suspend(id uint32) float64 {
 	if len(active.starts) != 0 {
 		flushStarts()
 	}
-	dirty = false
-	iterations = 0
 	t, d := active, warp
 	warp = 0
-	event.Wait(1)
+	dt := event.Wait(id)
 	resume(t, d)
+	return dt
 }
 
-// Delay frame-based motion independently of the render rate. Calling
-// next still lets input handlers and timed waits run between steps.
-func nextLoop() {
-	step := host.LoopStep()
-	for {
-		next()
-		if step == 0 || host.LoopStep() != step {
-			return
-		}
-	}
-}
+func next()                            { suspend(1) }
+func (g *Game) WaitNextFrame() float64 { return suspend(1) }
 
-// Like SPX's redraw-aware loop waiter, let nonvisual loops finish
-// without waiting a frame for each item. Bound work for polling loops.
-var dirty bool
-var iterations int
-
-func Sched() {
+// Loop edges yield to the next eligible script round. A redraw or the
+// frame work deadline defers the whole next round to the next update.
+func yieldLoop() {
+	now := host.LoopMillis()
 	if warp != 0 {
+		if active.warpStart == 0 {
+			active.warpStart = now
+		} else if now-active.warpStart > 500 {
+			active.warpStart = 0
+			next()
+		}
 		return
 	}
-	iterations++
-	if dirty || iterations >= 8192 {
-		nextLoop()
+	if id := host.LoopEvent(now); id != 0 {
+		suspend(uint32(id))
 	}
 }
-func Warp(fn func()) { warp++; fn(); warp-- }
+
+func Sched() { yieldLoop() }
+func Warp(fn func()) {
+	warp++
+	if warp == 1 {
+		active.warpStart = 0
+	}
+	defer func() { warp-- }()
+	fn()
+}
 
 // SPX scopes stop-this-script to the innermost custom procedure. Its
 // depth follows the task across waits, independently of other scripts.
@@ -341,34 +345,35 @@ func Procedure(fn func()) {
 	fn()
 }
 func Forever(fn func()) {
+	if fn == nil {
+		return
+	}
 	for {
 		fn()
-		nextLoop()
+		yieldLoop()
 	}
 }
 func Repeat(n int, fn func()) {
+	if fn == nil {
+		return
+	}
 	for i := 0; i < n; i++ {
 		fn()
-		Sched()
+		yieldLoop()
 	}
 }
 func RepeatUntil(cond func() bool, fn func()) {
-	// A condition can depend on an input event or another script. Bound
-	// polling separately from finite repeats over tables and sprite lists.
+	if fn == nil {
+		return
+	}
 	for !cond() {
 		fn()
-		// A single iteration may contain an entire warp procedure. Check
-		// elapsed work before polling again, even if Sched never ran.
-		if warp == 0 && (iterations >= 63 || host.LoopDeadline() > 0 && host.LoopMillis() >= host.LoopDeadline()) {
-			nextLoop()
-		} else {
-			Sched()
-		}
+		yieldLoop()
 	}
 }
 func WaitUntil(cond func() bool) {
 	for !cond() {
-		next()
+		yieldLoop()
 	}
 }
 func (p *SpriteImpl) Wait(seconds float64) {
@@ -513,7 +518,7 @@ func dispatch(name string, wait bool) {
 		return
 	}
 	if !wait {
-		dirty = true
+		host.Redraw()
 		return
 	}
 	t, d := active, warp
@@ -528,13 +533,18 @@ func dispatch(name string, wait bool) {
 	}
 	resume(t, d)
 }
-func (p *SpriteImpl) Xpos() float64         { return p.a.X }
-func (p *SpriteImpl) Ypos() float64         { return p.a.Y }
-func (p *SpriteImpl) SetXYpos(x, y float64) { dirty = dirty || p.a.Visible || p.a.Draw; p.a.Move(x, y) }
-func (p *SpriteImpl) SetXpos(x float64)     { p.SetXYpos(x, p.a.Y) }
-func (p *SpriteImpl) SetYpos(y float64)     { p.SetXYpos(p.a.X, y) }
-func (p *SpriteImpl) ChangeXpos(v float64)  { p.SetXpos(p.a.X + v) }
-func (p *SpriteImpl) ChangeYpos(v float64)  { p.SetYpos(p.a.Y + v) }
+func (p *SpriteImpl) Xpos() float64 { return p.a.X }
+func (p *SpriteImpl) Ypos() float64 { return p.a.Y }
+func (p *SpriteImpl) SetXYpos(x, y float64) {
+	if p.a.Visible || p.a.Draw {
+		host.Redraw()
+	}
+	p.a.Move(x, y)
+}
+func (p *SpriteImpl) SetXpos(x float64)    { p.SetXYpos(x, p.a.Y) }
+func (p *SpriteImpl) SetYpos(y float64)    { p.SetXYpos(p.a.X, y) }
+func (p *SpriteImpl) ChangeXpos(v float64) { p.SetXpos(p.a.X + v) }
+func (p *SpriteImpl) ChangeYpos(v float64) { p.SetYpos(p.a.Y + v) }
 func (p *SpriteImpl) Step__0(d float64) {
 	angle := p.a.Heading * math.Pi / 180
 	p.SetXYpos(p.a.X+d*math.Sin(angle), p.a.Y+d*math.Cos(angle))
@@ -554,7 +564,9 @@ func (p *SpriteImpl) SetHeading(h float64) {
 	if math.IsInf(h, 0) || math.IsNaN(h) {
 		return
 	}
-	dirty = dirty || p.a.Visible
+	if p.a.Visible {
+		host.Redraw()
+	}
 	// SPX uses (-180, 180], including for exact half turns.
 	p.a.Heading = 180 - FloorMod(180-h, 360)
 }

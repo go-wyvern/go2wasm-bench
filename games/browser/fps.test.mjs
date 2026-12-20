@@ -111,6 +111,40 @@ test('every Favorite has an active measurement window and a pinned input', () =>
   assert.equal(inputFor(undefined, '257', true).info.kind, 'scripted')
 })
 
+test('60 Hz replay preserves every Favorite input edge, duration and single EOF', () => {
+  const inputs = JSON.parse(readFileSync(new URL('./inputs.json', import.meta.url), 'utf8'))
+  const digest = createHash('sha256')
+  for (const id of [...Object.keys(inputs), '30746682']) {
+    const source = inputFor(undefined, id, true, 30)
+    const { data, info } = inputFor(undefined, id, true, 60)
+    const orig = JSON.parse(source.data), replay = JSON.parse(data)
+    const { frames } = replay
+    assert.equal(replay.fixedTimestep, 1/60)
+    assert.equal(info.fixedTimestep, 1/60)
+    assert.deepEqual(replay.initial, orig.initial)
+    assert.equal(info.frames, frames.length)
+    assert.equal(info.firstTick, 2 * source.info.firstTick)
+    assert.equal(frames.length - 2, 2 * (orig.frames.length - 2))
+    if (source.info.confirmTick != null) assert.equal(info.confirmTick, 2 * source.info.confirmTick)
+    for (const [i, tick] of frames.entries()) {
+      assert.equal(tick.frame, i)
+      assert.equal(tick.time, i / 60)
+      if (i % 2 && i < frames.length - 1) {
+        assert.deepEqual(tick.state, frames[i - 1].state)
+        assert.equal(tick.keyEvents, undefined)
+        assert.equal(tick.mouseEvents, undefined)
+      } else {
+        const sample = i === frames.length - 1 ? orig.frames.at(-1) : orig.frames[i / 2]
+        assert.deepEqual(tick, {...sample, frame:i, time:i / 60}, id)
+      }
+    }
+    assert.equal(info.sha256, createHash('sha256').update(data).digest('hex'))
+    digest.update(id).update(data).update(JSON.stringify(info))
+  }
+  assert.equal(digest.digest('hex'), 'ed1f0fe6ffbd0b0a12d3a7a66adb868a09eff760aa24960d8ae3a57e135c4e4e')
+  assert.throws(() => inputFor(undefined, '257', true, 90), /30 or 60 Hz/)
+})
+
 test('an explicit local replay overrides the synthetic run and can steer by mouse alone', t => {
   const dir = mkdtempSync(join(tmpdir(), 'spx-replay-'))
   t.after(() => rmSync(dir, {recursive:true, force:true}))
@@ -128,6 +162,13 @@ test('an explicit local replay overrides the synthetic run and can steer by mous
   assert.equal(info.kind,'recording')
   assert.equal(info.firstTick,3)
   assert.equal(info.frames,8)
+  const upsampled = inputFor(dir,id,false,60)
+  assert.equal(upsampled.info.firstTick,6)
+  assert.equal(upsampled.info.frames,14)
+  writeFileSync(file, upsampled.data)
+  assert.deepEqual(inputFor(dir,id,false,60), upsampled)
+  writeFileSync(file, JSON.stringify({...data, fixedTimestep:1/24}))
+  assert.throws(() => inputFor(dir,id,false,60), /30 or 60 Hz/)
 })
 
 test('commit size ratios use generated Go and keep a fixed roster across replay filters', () => {

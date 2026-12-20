@@ -74,6 +74,22 @@ def runtime(row, compiled, replacement):
                                   "frameTimeP90Ms", "intervalCount", *counters]}
     if replay:
         result.update(firstDraw=row["firstDraw"], lastTick=row["lastTick"])
+    if "logicIntervals" in row:
+        samples = row["logicIntervals"]
+        duration = row["logicElapsedMs"]
+        steps = row["updates"]
+        if (not replay or steps != row["lastTick"] - row["firstDraw"]
+                or count > steps or len(samples) != steps or not all(map(positive, samples))
+                or not positive(duration) or not math.isclose(sum(samples), duration, abs_tol=0.01)
+                or not math.isclose(row["logicHz"], 1000 * steps / duration)
+                or not math.isclose(row["simulationSpeed"], row["logicHz"] * replay["fixedTimestep"])):
+            raise ValueError(f"{row['id']}: inconsistent logic window")
+        result.update(logicElapsedMs=duration, logicHz=row["logicHz"], simulationSpeed=row["simulationSpeed"])
+        if "activityCount" in row:
+            n = row["activityCount"]
+            if row["id"] not in {"30746682", "257"} or type(n) is not int or n < 0:
+                raise ValueError(f"{row['id']}: invalid observed gameplay count")
+            result.update(activityCount=n, activityHz=1000 * n / duration)
     if "updatesMs" in row:
         # This is elapsed time inside the synchronous SPX update, including
         # host calls. The remainder includes rendering, waits and scheduling.
@@ -82,7 +98,7 @@ def runtime(row, compiled, replacement):
                 or not math.isfinite(t) or t < 0 for t in costs)):
             raise ValueError(f"{row['id']}: invalid dispatch timing")
         if replay and (sum(costs) > row["elapsedMs"] + .01 or
-                       row["frames"] != row["lastTick"] - row["firstDraw"]):
+                       row["updates" if "logicIntervals" in row else "frames"] != row["lastTick"] - row["firstDraw"]):
             raise ValueError(f"{row['id']}: inconsistent draw and update window")
         result.update(updateMeanMs=sum(costs) / len(costs), updateP90Ms=sorted(costs)[math.ceil(.9*len(costs))-1],
                       overBudget=sum(dt > 1000/60 for dt in intervals),

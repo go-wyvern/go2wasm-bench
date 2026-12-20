@@ -11,7 +11,7 @@ const { createHash } = require('node:crypto')
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
   'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' },
-  pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
+  hz: { type: 'string' }, pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
 } })
 const [runtime, corpus, output, one] = positionals
 const replayDir = values['replay-dir']
@@ -23,9 +23,11 @@ if ([replayDir, values.idle, values.auto, values.pointer].filter(Boolean).length
 const captureDir = values['capture-dir']
 if (captureDir && !replayDir && !values.auto) throw Error('--capture-dir requires --replay-dir or --auto')
 const useReplay = !values.idle && !values.pointer
+const hz = Number(values.hz || 30)
+if (![30,60].includes(hz) || (values.hz && !useReplay)) throw Error('--hz requires a 30 or 60 Hz replay')
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
-  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--capture-dir NEW_DIR]')
+  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--hz 30|60] [--capture-dir NEW_DIR]')
 }
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -105,7 +107,7 @@ const serve = http.createServer((req, res) => {
 })
 
 // Executed entirely inside the official runner. No edits to the game or the runtime files.
-async function measure({ warmupMs, windowMs, replacement, replay, capture, pointer, replayTimeout }) {
+async function measure({ gameId, warmupMs, windowMs, replacement, replay, capture, pointer, replayTimeout }) {
   const pause = ms => new Promise(r => setTimeout(r, ms))
   const canvas = document.getElementById('game-canvas')
   // Keep normal SPX timing for this separate control. Deliver the same
@@ -145,6 +147,7 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
   document.addEventListener('visibilitychange', () => { if (document.hidden) fail('hidden') })
   canvas.addEventListener('webglcontextlost', () => fail('context_lost'))
   try {
+    const probe = window.installProbe?.(gameId)
     await initEngine()
     await pause(350)
     phase = 'archive_error'
@@ -174,6 +177,11 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
     const buffer = [gl.drawingBufferWidth, gl.drawingBufferHeight]
     if (buffer[0] !== 480 || buffer[1] !== 360) return { status: 'unexpected_buffer' }
     const updatesMs = []
+    // Record completion on the SPX side independently of WebGL. One logic
+    // step may have several render passes, no output, or a suspended script.
+    const logicIntervals = []
+    let lastUpdate, lastLogicTick, probeStart, probeEnd
+    const progress = {}
     let pendingMs = 0
     let lastGuest = window.ispx_guest_updates
     // Synchronous readback affects timing. This diagnostic path deliberately
@@ -192,10 +200,24 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
       const start = event === 'OnEngineUpdate' ? performance.now() : 0
       const result = dispatch.call(this, event, ...args)
       if (event === 'OnEngineUpdate') {
-        pendingMs += performance.now() - start
+        const now = performance.now()
+        pendingMs += now - start
         updates++
         if (replay) {
+          const activity = probe?.()
           tick = gameRunner.getInputSessionStatus().currentTick
+          if (tick >= replay.info.firstTick && tick <= replay.info.frames - 2) {
+            if (lastLogicTick == null) {
+              if (tick !== replay.info.firstTick) fail('missing_first_update')
+              probeStart = activity
+            } else {
+              if (tick !== lastLogicTick + 1) fail('nonsequential_update')
+              logicIntervals.push(now - lastUpdate)
+            }
+            if (tick === replay.info.frames - 2) probeEnd = activity
+            lastUpdate = now
+            lastLogicTick = tick
+          }
           // Native SPX prompts consume browser keyboard events outside the
           // input replay. Only allow the designated Enter during setup.
           if (replay.info.confirmTick != null && tick === replay.info.confirmTick && !confirmation) {
@@ -263,7 +285,13 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
       }
       // A paused game can still receive display refreshes after EOF.
       // Use only real intervals between the first and last in-range draws.
-      if (draws.length < 3 || draws.length !== count - 1 - replay.info.firstTick || firstDraw !== replay.info.firstTick || lastTick !== count - 2) {
+      if (lastLogicTick !== count - 2 || logicIntervals.length !== lastLogicTick - replay.info.firstTick ||
+          logicIntervals.some(dt => !(dt > 0))) return { status: 'incomplete_updates' }
+      const logicElapsedMs = logicIntervals.reduce((sum, dt) => sum + dt, 0)
+      const logicHz = logicIntervals.length * 1000 / logicElapsedMs
+      Object.assign(progress, { logicIntervals, logicElapsedMs, logicHz, simulationSpeed: logicHz * replay.info.fixedTimestep })
+      if (probeStart != null && probeEnd != null) progress.activityCount = probeEnd - probeStart
+      if (draws.length < 3 || firstDraw !== replay.info.firstTick || lastTick !== count - 2) {
         return { status: 'incomplete_draws', firstDraw, lastTick, frames }
       }
       before = startUpdates
@@ -306,7 +334,7 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
     if (replay) updatesMs.shift() // first draw is time zero
     return { status: 'ok', renderer, buffer, updatesMs, frames, elapsedMs, fps: frames * 1000 / elapsedMs, updates: updates - before, maxFPS,
       p90Fps, frameTimeP90Ms, intervalCount: intervals.length, intervals,
-      ...(replay ? {firstDraw, lastTick} : {}),
+      ...(replay ? {firstDraw, lastTick, ...progress} : {}),
       ...(replacement ? {guestUpdates} : {}) }
   } catch (e) {
     console.error(phase, String(e))
@@ -345,7 +373,7 @@ async function sample(browser, origin, replay) {
   try {
     await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort())
     const page = await ctx.newPage()
-    const replayTimeout = Math.max(90000, Math.min(240000, (replay?.info.frames ?? 0) * 100))
+    const replayTimeout = Math.max(180000, Math.min(540000, (replay?.info.frames ?? 0) * 350))
     if (replay?.info.confirmTick != null) {
       await page.exposeFunction('confirmPrompt', () => page.keyboard.press('Enter', {delay:70}))
     }
@@ -359,7 +387,10 @@ async function sample(browser, origin, replay) {
     async function launch() {
       await page.goto(origin + '/runner.html')
       await page.addScriptTag({ url: origin + '/fflate.js' })
-      const result = await page.evaluate(measure, { ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replayTimeout, replacement: !!guestDir, replay, capture: !!captureDir })
+      if (replay && ['30746682', '257'].includes(selected)) {
+        await page.addScriptTag({ path: path.join(__dirname, 'probes.cjs') })
+      }
+      const result = await page.evaluate(measure, { gameId: selected, ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replayTimeout, replacement: !!guestDir, replay, capture: !!captureDir })
       if (result.shots) {
         result.ticks = []
         for (const [tick,url] of result.shots) {
@@ -437,7 +468,7 @@ async function run() {
           }
         }
       }
-      const replay = useReplay ? inputFor(replayDir, id, values.auto) : null
+      const replay = useReplay ? inputFor(replayDir, id, values.auto, hz) : null
       if (replay) row.input = replay.info
       if (values.pointer) row.pathSHA256 = inputFor(null, id).info.sha256
       if (values.auto && !replay) throw Error('Missing gameplay input for ' + id)

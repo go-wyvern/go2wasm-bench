@@ -29,13 +29,61 @@ var down, pressed bool
 var keys [256]bool
 var strokes [][9]float64
 
-// The Web runner supplies the monotonic clock and resets the deadline
-// before each dispatch. Offline scene tests use the iteration limit.
+// One engine update can contain several SPX script rounds. An explicit
+// next-frame waiter only listens to event 1. Loop continuations alternate
+// between events 2 and 3 so that scripts newly parked during a frame can't
+// be woken when we drain continuations carried over from the previous frame.
 var loopDeadline float64
+var redraw, solo bool
+var pendingLoops, roundEvent, roundCount int
 
-func SetLoopDeadline(ms float64) { loopDeadline = ms }
-func LoopDeadline() float64      { return loopDeadline }
-func LoopMillis() float64        { return 0 }
+func LoopMillis() float64 { return 0 } // Browser import supplies performance.now.
+func Redraw()             { redraw = true }
+
+func BeginFrame(deadline float64) int {
+	loopDeadline, redraw, solo, roundCount = deadline, false, false, 0
+	return takeLoops()
+}
+
+func takeLoops() int {
+	if pendingLoops == 0 {
+		return 0
+	}
+	id := 2 + roundEvent
+	roundEvent = 1 - roundEvent
+	pendingLoops = 0
+	return id
+}
+
+func NextRound(now float64) int {
+	if pendingLoops == 0 || redraw || expired(now) {
+		return 0
+	}
+	solo = pendingLoops == 1
+	return takeLoops()
+}
+
+func expired(now float64) bool {
+	if loopDeadline != 0 {
+		return now >= loopDeadline
+	}
+	// Offline tests have no monotonic browser clock.
+	roundCount++
+	return roundCount > 8192
+}
+
+// When no other script is waiting for this round, continue inline. Avoid
+// crossing the JS bridge once per iteration in purely computational loops.
+func LoopEvent(now float64) int {
+	if redraw || expired(now) {
+		return 1
+	}
+	if solo {
+		return 0
+	}
+	pendingLoops++
+	return 2 + roundEvent
+}
 
 var updates int
 
@@ -308,36 +356,10 @@ func MouseX() float64 { return mouseX }
 func MouseY() float64 { return mouseY }
 func Down() bool      { return down }
 
-// Frame-based scripts use the scene cadence. Timers and input still see
-// every engine update. A zero step follows each dispatch (fixed replays).
-var loopRate, loopPhase float64
-var loopStep int
-
-func SetLoopRate(hz float64) {
-	loopRate, loopPhase, loopStep = hz, 0, 0
-	if hz > 0 {
-		loopStep = 1
-	}
-}
-func LoopStep() int { return loopStep }
-
-func Advance(dt float64) {
-	clock += dt
-	if loopRate <= 0 {
-		return
-	}
-	loopPhase += dt * loopRate
-	if loopPhase >= 1-1e-9 {
-		// Keep the fractional remainder without replaying a backlog of
-		// movement after a long frame, pause or hidden tab.
-		loopPhase -= math.Floor(loopPhase + 1e-9)
-		loopStep++
-	}
-}
-
-func Clock() float64 { return clock }
-func Updated()       { updates++ }
-func Updates() int   { return updates }
+func Advance(dt float64) { clock += dt }
+func Clock() float64     { return clock }
+func Updated()           { updates++ }
+func Updates() int       { return updates }
 
 var sequence int
 

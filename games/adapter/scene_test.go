@@ -600,40 +600,54 @@ func TestScriptCadence(t *testing.T) {
 	e := guestEngine()
 	code, err := e.CompileGuest(map[string][]byte{"main.go": []byte(`package main
 import "github.com/goplus/spx/v4"
-var sprite spx.SpriteImpl
-var steps, keys, waited int
+var game spx.Game
+var steps, keys, waited, pulses, count, observed, warped int
+var elapsed float64
 func Steps() int { return steps }
 func Keys() int { return keys }
 func Waited() int { return waited }
+func Pulses() int { return pulses }
+func Elapsed() float64 { return elapsed }
+func Count() int { return count }
+func Observed() int { return observed }
+func Warped() int { return warped }
 func main(){
  spx.Project([]string{""},[][]string{nil})
- sprite.Bind(0,nil)
- sprite.OnStart(func(){spx.Forever(func(){steps++})})
- sprite.OnStart(func(){sprite.Wait(0.49);waited++})
- sprite.OnKey__0(spx.KeySpace,func(){keys++})
+ game.Bind(0,nil)
+ game.OnStart(func(){
+  // A nonvisual calculation can finish before another engine tick.
+  spx.Repeat(3, func(){count++})
+  spx.RepeatUntil(func()bool{return count >= 5},func(){count++})
+  spx.Warp(func(){spx.Repeat(5,func(){warped++; game.Step__0(1)})})
+  spx.Forever(func(){steps++;game.Step__0(1)})
+ })
+ game.OnStart(func(){spx.WaitUntil(func()bool{return count >= 4}); observed=count})
+ game.OnStart(func(){for {elapsed+=game.WaitNextFrame(); pulses++}})
+ game.OnStart(func(){game.Wait(0.49);waited++})
+ game.OnKey__0(spx.KeySpace,func(){keys++})
  spx.Begin()
 }`)}, host)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, hz := range []int{30, 60, 90, 120, 0} {
+	for _, hz := range []int{30, 60, 90, 120} {
 		ctx := t.Context()
 		h, err := e.NewHost(ctx, host)
 		if err != nil {
 			t.Fatal(err)
 		}
-		call := func(name string, args ...uint64) {
+		call := func(name string, args ...uint64) uint32 {
 			t.Helper()
-			if _, err := h.Call(ctx, name, args...); err != nil {
+			v, err := h.Call(ctx, name, args...)
+			if err != nil {
 				t.Fatal(err)
 			}
+			if len(v) == 1 {
+				return uint32(v[0])
+			}
+			return 0
 		}
 		call("Configure", 0, 0, 0, 0, math.Float64bits(1), 1, 0, 0)
-		rate, frames, want := 30., hz, 30
-		if hz == 0 {
-			rate, frames, want = 0, 60, 60
-		}
-		call("SetLoopRate", math.Float64bits(rate))
 		guest, err := h.Load(ctx, code)
 		if err != nil {
 			t.Fatal(err)
@@ -641,8 +655,29 @@ func main(){
 		if _, err = guest.Call(ctx, "main"); err != nil {
 			t.Fatal(err)
 		}
-		if err = guest.Dispatch(ctx, 0, 0); err != nil {
-			t.Fatal(err)
+		emit := func(id uint32, dt float64) {
+			t.Helper()
+			if err := guest.Dispatch(ctx, id, dt); err != nil {
+				t.Fatal(err)
+			}
+		}
+		dispatch := func(id uint32, dt float64) {
+			t.Helper()
+			carry := call("BeginFrame", math.Float64bits(25))
+			emit(id, dt)
+			if carry != 0 {
+				emit(carry, 0)
+			}
+			for i := 0; ; i++ {
+				round := call("NextRound", math.Float64bits(0))
+				if round == 0 {
+					return
+				}
+				if i > 10 {
+					t.Fatal("unbounded script rounds")
+				}
+				emit(round, 0)
+			}
 		}
 		check := func(name string, want int) {
 			t.Helper()
@@ -651,23 +686,48 @@ func main(){
 				t.Fatalf("%d Hz %s=%v err=%v want %d", hz, name, v, err, want)
 			}
 		}
-		for i := range frames {
+		dispatch(0, 0)
+		check("Count", 5)
+		check("Observed", 4)
+		check("Warped", 5)
+		check("Steps", 1)
+		check("Pulses", 0)
+		for i := range hz {
 			if i == 0 {
 				call("Key", 32, 1)
 			} else if i == 1 {
 				call("Key", 32, 0)
 			}
-			dt := 1 / float64(frames)
+			dt := 1 / float64(hz)
 			call("Advance", math.Float64bits(dt))
-			if err = guest.Dispatch(ctx, 1, dt); err != nil {
-				t.Fatal(err)
-			}
-			if i+1 == frames/2 {
+			dispatch(1, dt)
+			if i+1 == hz/2 {
 				check("Waited", 1)
 			}
 		}
-		check("Steps", want+1)
+		check("Steps", hz+1)
+		check("Pulses", hz)
 		check("Keys", 1)
+		if v, err := guest.Call(ctx, "Elapsed"); err != nil || len(v) != 1 || math.Abs(math.Float64frombits(v[0])-1) > 1e-9 {
+			t.Fatalf("elapsed payloads %v, %v", v, err)
+		}
+		if n := call("Updates"); n != uint32(hz) {
+			t.Fatalf("updates %d, want %d", n, hz)
+		}
+		// Work that yielded before a later redraw must not be lost. An
+		// exhausted time budget likewise defers the next round one frame.
+		for _, redraw := range []bool{false, true} {
+			call("BeginFrame", math.Float64bits(25))
+			id := call("LoopEvent", math.Float64bits(5))
+			now := 25.
+			if redraw {
+				call("Redraw")
+				now = 10
+			}
+			if id < 2 || call("NextRound", math.Float64bits(now)) != 0 || call("BeginFrame", math.Float64bits(50)) != id {
+				t.Fatal("loop lost or resumed ahead of next frame")
+			}
+		}
 		if err = guest.Close(ctx); err != nil {
 			t.Fatal(err)
 		}

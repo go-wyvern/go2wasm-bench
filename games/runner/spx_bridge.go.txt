@@ -116,24 +116,10 @@ func (g *Game) GuestWorldSize() (int, int) { return g.worldSize() }
 
 func (g *Game) GuestPixelSensing() bool { return !g.touchByShape }
 
-// Favorite projects were authored at the SPX default cadence. Their
-// higher Web render limit must not speed up per-frame steps. A replay
-// supplies its own fixed logical delta and advances once per input tick.
-func (g *Game) GuestLoopRate() float64 {
-	if _, fixed := clock.FixedDeltaTime(); fixed {
-		return 0
-	}
-	return clock.DefaultFPS
-}
-
-// Leave a quarter of the configured frame interval to the renderer. With
-// no limit use SPX's normal script cadence instead of a suite-specific cap.
+// Match the SPX loop-work budget in internal/engine/coroutine/frame.go.
+// This is a ceiling on extra script rounds, independent of the render cap.
 func (g *Game) GuestLoopBudgetMS() float64 {
-	fps := engine.Managers().PlatformMgr.GetMaxFps()
-	if fps <= 0 {
-		fps = clock.DefaultFPS
-	}
-	return 750 / float64(fps)
+	return 750 / float64(clock.DefaultFPS)
 }
 
 // Use the project's resource resolver so relative paths and asset roots

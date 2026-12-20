@@ -68,7 +68,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parts: ['05', '06', '07', '08', '09', '01 02', '03 04 10', '11 12 13 14']
+        # Both engines for a given rate share one machine. Split the longest
+        # archive by alternating manifest rows, keeping every replay intact.
+        hz: [60, 30]
+        parts: ['05', '06', '07:0', '07:1', '08', '09', '01 02', '03 04 10', '11 12 13 14']
     steps:
       - uses: actions/checkout@v7
         with: *bench
@@ -83,7 +86,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PARTS: ${{ matrix.parts }}
-        run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx" $PARTS
+        run: |
+          bash games/ci-inputs.sh "$RUNNER_TEMP/spx" ${PARTS%:*}
+          if [[ "$PARTS" == *:* ]]; then
+            echo "SLICE=${PARTS#*:}" >> "$GITHUB_ENV"
+          fi
       - name: Compare browser workers and measure both players
         run: |
           node --test games/browser/fps.test.mjs
@@ -92,11 +99,11 @@ jobs:
           export NODE_PATH="$work/tools/node_modules"
           export CHROME_PATH="$(command -v google-chrome)"
           "$CHROME_PATH" --version
-          bash games/ci-browser.sh "$work" "$COMPILER_SHA"
+          bash games/ci-browser.sh "$work" "$COMPILER_SHA" "${{ matrix.hz }}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: spx-part-${{ inputs.compiler }}-${{ strategy.job-index }}
+          name: spx-part-${{ inputs.compiler }}-${{ matrix.hz }}-${{ strategy.job-index }}
           path: ${{ runner.temp }}/spx/results
           retention-days: 1
           overwrite: true
