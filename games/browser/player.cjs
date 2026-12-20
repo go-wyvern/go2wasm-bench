@@ -70,7 +70,7 @@ async function check(browser, live) {
       if (state === 'error' || win?.ispx_guest_error) throw Error(document.querySelector('#message').textContent || 'Guest failed')
       return state === 'playing' && win?.ispx_guest_updates >= 3
     })
-    const {current,timings} = await page.evaluate(() => {
+    const {current,timings,native} = await page.evaluate(() => {
       const win = document.querySelector('#screen iframe').contentWindow
       const current = [performance.timeOrigin,win.performance.timeOrigin]
       const timings = Object.fromEntries(['startup','readyTime','xgoTime','compileTime']
@@ -80,8 +80,13 @@ async function check(browser, live) {
         if (document.getElementById(id).value !== 100) throw Error(id+' incomplete')
       }
       if (!done('engineStatus') || !done('hostStatus')) throw Error('Missing SPX setup progress')
-      return {current,timings}
+      const host = win.ispx_host
+      const native = host?.memory instanceof win.WebAssembly.Memory &&
+        host.__indirect_function_table instanceof win.WebAssembly.Table
+      return {current,timings,native}
     })
+    assert.equal(native,!live, 'precompiled mode needs a direct host')
+    assert.equal(count('host.wasm'),0)
     if (step === 'cold') session = current
     if (step === 'switch' || step === 'back') {
       assert.deepEqual(current,session,'player or SPX frame navigated')

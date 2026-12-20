@@ -119,7 +119,7 @@ def merge(compiled, original, replacement, web, build, browser):
             or not positive(compiled.get("compilerCommitTime"))):
         raise ValueError("expected a versioned compiler build with a full SHA and commit time")
     if (browser["browser"] != "Chrome " + original["chrome"]
-            or compiled["ixgo"] != original["ixgo"] or replacement["player"] != "replacement"
+            or compiled["ixgo"] != original["ixgo"] or replacement["player"] not in ("replacement", "native")
             or any(r["spx"] != "v4.0.4" for r in (compiled, original, replacement))):
         raise ValueError("invalid build count or incompatible SPX releases")
     if original.get("diagnostic") or replacement.get("diagnostic"):
@@ -143,10 +143,16 @@ def merge(compiled, original, replacement, web, build, browser):
     go2wasm = module(player_path, (replacement, "ispx"))
     if ixgo["sha256"] != ORIGINAL or go2wasm["sha256"] == ORIGINAL:
         raise ValueError("expected original ixgo and replacement go2wasm ispx.wasm")
-    shared = module(build / "host.wasm", (replacement, "host"))
-    if (build / "host.wasm").read_bytes() not in player_path.read_bytes():
-        raise ValueError("player does not contain the measured host")
-    # Report ispx.wasm on each side. hostBytes describes the embedded host, already included in ispx.wasm.
+    # A direct host owns the whole player. Historical reports recorded
+    # the embedded scene separately from the Go toolchain player.
+    if replacement["player"] == "native":
+        shared = module(player_path, (replacement, "host"))
+        if (build / "host.wasm").exists() and (build / "host.wasm").read_bytes() in player_path.read_bytes():
+            raise ValueError("native player contains a nested host")
+    else:
+        shared = module(build / "host.wasm", (replacement, "host"))
+        if (build / "host.wasm").read_bytes() not in player_path.read_bytes():
+            raise ValueError("player does not contain the measured host")
     hosts = {
         "ixgo": {"status": "ok", **ixgo},
         "go2wasm": {"status": "ok", **go2wasm, "hostBytes": shared["bytes"], "hostSHA256": shared["sha256"]},

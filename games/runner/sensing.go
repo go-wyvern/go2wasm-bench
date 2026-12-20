@@ -48,8 +48,7 @@ func (g *stage) releaseSensors() {
 // Only the normal frame sync creates and destroys SPX coroutines and sprites.
 func (g *stage) sensorSprite(actor js.Value) *spx.SpriteImpl {
 	offset := g.host.Call(actorMethod+"QueryState", actor).Int()
-	view := jsTypeUint8Array.New(g.host.Get("memory").Get("buffer"), offset, len(g.query))
-	js.CopyBytesToGo(g.query[:], view)
+	g.readMemory(g.query[:], offset)
 	i := int(number(g.query[:], 8))
 	if i < 1 || i >= len(g.sprites) || g.sprites[i] == nil ||
 		int(number(g.query[:], 0)) < 0 || g.serial[i] != int(number(g.query[:], 9)) {

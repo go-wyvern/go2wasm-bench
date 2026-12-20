@@ -3,8 +3,6 @@
 package main
 
 import (
-	"bytes"
-	_ "embed"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -16,15 +14,6 @@ import (
 	"github.com/goplus/spx/v4/internal/core/clock"
 	"github.com/goplus/spx/v4/internal/engine"
 )
-
-// The same application host, shared runtime and table ABI are shipped
-// inside every replacement. The project only needs its own game.wasm.
-//
-//go:embed host.wasm
-var linkedHost []byte
-
-// Reuse machine code, but create a new heap and function table for each game.
-var hostModule js.Value
 
 type stage struct {
 	spx.Game
@@ -51,10 +40,7 @@ func (*actor) Main() {}
 
 var current *stage
 
-func buildGuest(host, wasm []byte) error {
-	if len(host) > 0 && !bytes.Equal(host, linkedHost) {
-		return fmt.Errorf("incompatible host.wasm")
-	}
+func buildGuest(wasm []byte) error {
 	web := js.Global().Get("WebAssembly")
 	module := func(b []byte) js.Value {
 		arr := js.Global().Get("Uint8Array").New(len(b))
@@ -80,10 +66,7 @@ func buildGuest(host, wasm []byte) error {
 		return err
 	}
 	instance := web.Get("Instance")
-	if hostModule.IsUndefined() {
-		hostModule = module(linkedHost)
-	}
-	s.host = instance.New(hostModule).Get("exports")
+	s.host = hostExports(module)
 	defer func() {
 		if current != s {
 			s.releaseSensors()
@@ -341,8 +324,7 @@ func (g *stage) records(dst []byte, method string, n, stride int) []byte {
 	} else {
 		dst = dst[:length]
 	}
-	view := js.Global().Get("Uint8Array").New(g.host.Get("memory").Get("buffer"), offset, length)
-	js.CopyBytesToGo(dst, view)
+	g.readMemory(dst, offset)
 	return dst
 }
 func number(data []byte, index int) float64 {

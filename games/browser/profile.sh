@@ -14,6 +14,7 @@ for round in 1 2 3; do
             if [[ $player == go2wasm ]]; then
                 web="$work/guest"
                 args+=(--guest-dir "$work/build")
+                if [[ -f "$web/native.js" ]]; then args+=(--native); fi
             fi
             if [[ $mode != replay ]]; then args+=("--$mode"); fi
             file="$work/results/$round-$mode-$player.json"

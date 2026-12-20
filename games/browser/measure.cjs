@@ -11,7 +11,7 @@ const { createHash } = require('node:crypto')
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
   'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' },
-  hz: { type: 'string' }, pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
+  native: { type: 'boolean' }, hz: { type: 'string' }, pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
 } })
 const [runtime, corpus, output, one] = positionals
 const replayDir = values['replay-dir']
@@ -27,7 +27,7 @@ const hz = Number(values.hz || 30)
 if (![30,60].includes(hz) || (values.hz && !useReplay)) throw Error('--hz requires a 30 or 60 Hz replay')
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
-  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--hz 30|60] [--capture-dir NEW_DIR]')
+  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR [--native]] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--hz 30|60] [--capture-dir NEW_DIR]')
 }
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -64,10 +64,14 @@ const ispx = inspect(path.join(runtime, 'ispx.wasm'))
 const original = ispx.sha === 'f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f'
 if (!guestDir && !original) throw new Error('Expected SPX 4.0.4 ispx.wasm for the ixgo measurement')
 if (guestDir && original) throw new Error('--guest-dir requires the replacement ispx.wasm')
-const host = guestDir && fs.readFileSync(path.join(guestDir, 'host.wasm'))
+if (values.native) {
+  if (!guestDir) throw Error('--native requires --guest-dir')
+  for (const file of ['javascript.js', 'native.js']) release[file] = inspect(path.join(runtime, file))
+}
+const host = guestDir && (values.native ? ispx : inspect(path.join(guestDir, 'host.wasm')))
 
 // Preserve the stock .spx/.json filter in GameRunner.buildGame. Serve a new archive
-// from memory only. The host is embedded. Only the guest travels in the JSON file.
+// from memory only. Only the guest travels in the JSON file.
 function prepare(id) {
   const { unzipSync, zipSync } = require(path.resolve(runtime, 'fflate.js'))
   const data = unzipSync(fs.readFileSync(path.join(corpus, id + '.xbp')))
@@ -389,6 +393,7 @@ async function sample(browser, origin, replay) {
     page.on('crash', () => { error = 'page_crash' })
     async function launch() {
       await page.goto(origin + '/runner.html')
+      if (values.native) await page.addScriptTag({ url: origin + '/native.js' })
       await page.addScriptTag({ url: origin + '/fflate.js' })
       if (replay && ['30746682', '257'].includes(selected)) {
         await page.addScriptTag({ path: path.join(__dirname, 'probes.cjs') })
@@ -450,7 +455,7 @@ async function run() {
       spx: 'v4.0.4', ...(captureDir ? {diagnostic:'screenshots'} : {}),
       ...(values.pointer ? {diagnostic:'pointer'} : {}),
       ...(original ? { ixgo: 'v1.2.6', go: 'go1.26.5', target: 'js/wasm' }
-        : { player: 'replacement', hostBytes: host.length, hostSHA256: sha256(host) }),
+        : { player: values.native ? 'native' : 'replacement', hostBytes: host.size, hostSHA256: host.sha }),
       ispxBytes: ispx.size, ispxSHA256: ispx.sha, engineBytes: engine.size, engineSHA256: engine.sha,
       chrome: browser.version(), platform: process.platform, headless: true,
       viewport, ...timing, measuredAt: new Date().toISOString(), games: []

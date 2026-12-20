@@ -53,7 +53,7 @@ func main() {
 	registerJSFunc("ispx_input_session_status", func([]js.Value) any {
 		return inputSessionStatusToJS(spx.GetInputSessionStatus())
 	})
-	select {}
+	waitForExit()
 }
 
 // GameRunner expects errors as return values, including for a bad module.
@@ -140,7 +140,10 @@ func ispxBuild(args []js.Value) any {
 		guestReady = false
 		closeGuest()
 	}
-	if err := buildGuest(host, wasm); err != nil {
+	if !acceptsHost(host) {
+		return errors.New("incompatible host.wasm")
+	}
+	if err := buildGuest(wasm); err != nil {
 		return fmt.Errorf("build guest: %w", err)
 	}
 	mountResources(files)

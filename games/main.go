@@ -51,7 +51,8 @@ type Game struct {
 func main() {
 	manifest := flag.String("manifest", "../corpus/manifest.csv", "CSV containing id,suite")
 	dir := flag.String("xbp", "", "directory with <id>.xbp archives")
-	out := flag.String("out", "", "write host.wasm and each validated <id>.wasm to this directory")
+	out := flag.String("out", "", "write each validated <id>.wasm to this directory")
+	hostFile := flag.String("host", "", "link against an existing host such as ispx-lite.wasm (default builds a scene host)")
 	one := flag.String("worker", "", "internal isolated build process")
 	flag.Parse()
 	if *one != "" {
@@ -69,16 +70,16 @@ func main() {
 		return
 	}
 	if *dir == "" || flag.NArg() != 0 {
-		fatal(errors.New("usage: games -xbp <dir> [-manifest file] [-out dir]"))
+		fatal(errors.New("usage: games -xbp <dir> [-manifest file] [-out dir] [-host path]"))
 	}
-	if err := run(*manifest, *dir, *out); err != nil {
+	if err := run(*manifest, *dir, *out, *hostFile); err != nil {
 		fatal(err)
 	}
 }
 
 func fatal(err error) { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
 
-func run(manifest, dir, out string) error {
+func run(manifest, dir, out, hostFile string) error {
 	f, err := os.Open(manifest)
 	if err != nil {
 		return err
@@ -131,9 +132,14 @@ func run(manifest, dir, out string) error {
 	if report.Go2Wasm == "" || report.SPX == "" || report.IXGo == "" {
 		return errors.New("missing dependency versions")
 	}
-	host, err := adapter.Host()
+	var host []byte
+	if hostFile != "" {
+		host, err = os.ReadFile(hostFile)
+	} else {
+		host, err = adapter.Host()
+	}
 	if err != nil {
-		return fmt.Errorf("compile host: %w", err)
+		return fmt.Errorf("prepare host: %w", err)
 	}
 	if err := validate(host); err != nil {
 		return fmt.Errorf("validate host: %w", err)
@@ -151,8 +157,10 @@ func run(manifest, dir, out string) error {
 		if err := os.MkdirAll(out, 0700); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(out, "host.wasm"), host, 0600); err != nil {
-			return err
+		if hostFile == "" {
+			if err := os.WriteFile(filepath.Join(out, "host.wasm"), host, 0600); err != nil {
+				return err
+			}
 		}
 	}
 	self, err := os.Executable()

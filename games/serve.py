@@ -101,7 +101,7 @@ class Player(BaseHTTPRequestHandler):
             raise FileNotFoundError
         game, original, name = match.groups()
         name = name or "index.html"
-        if name not in WEB_FILES:
+        if name not in WEB_FILES and not (name == "javascript.js" and not original):
             raise FileNotFoundError
         # Allow links from the public showcase, never cross-origin resource reads.
         navigation = (name == "index.html" and self.headers.get("Sec-Fetch-Mode") == "navigate"
@@ -115,7 +115,16 @@ class Player(BaseHTTPRequestHandler):
         if name == "game.zip":
             archive = local_file(self.server.xbp, game + ".xbp")
             return runtime_archive(archive) if original else game_bundle(archive, self.server.build, game)
-        folder = self.server.build if name == "ispx.wasm" and not original else self.server.web
+        build = self.server.build
+        if not original and (build / "ispx-lite.wasm").is_file():
+            if name == "ispx.wasm":
+                return local_file(build, "ispx-lite.wasm").open("rb")
+            if name == "javascript.js":
+                return local_file(build, name).open("rb")
+            if name == "game.js":
+                release = local_file(self.server.web, name).read_bytes()
+                return BytesIO(release + b"\n;\n" + local_file(build, "native.js").read_bytes())
+        folder = build if name == "ispx.wasm" and not original else self.server.web
         return local_file(folder, name).open("rb")
 
     def do_GET(self):
@@ -162,7 +171,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--web", required=True, type=Path, help="unpacked SPX 4.0.4 web release")
     parser.add_argument("--xbp", required=True, type=Path, help="directory of <id>.xbp archives")
-    parser.add_argument("--build", required=True, type=Path, help="ispx.wasm, host.wasm and <id>.wasm")
+    parser.add_argument("--build", required=True, type=Path, help="native lite build directory with JS loaders and <id>.wasm")
     parser.add_argument("--port", default=18747, type=int)
     args = parser.parse_args()
     if not 1 <= args.port <= 65535 or not all(path.is_dir() for path in (args.web, args.xbp, args.build)):

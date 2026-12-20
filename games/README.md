@@ -2,7 +2,7 @@
 
 [Compare a game across commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) · [Play online](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) · [FPS measurement](browser/README.md)
 
-The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. Only `ispx.wasm` changes between players. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
+The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. The go2wasm run replaces the logic module and adds two JavaScript loaders. Both runs use the same engine and canvas. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
 
 ## GitHub-hosted runs
 
@@ -42,10 +42,10 @@ In the [report](https://go-wyvern.github.io/go2wasm-bench/api/games.json), `brow
 
 [Choose a Favorite](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682). Both modes share the SPX 4.0.4 renderer and assets. The player preloads the selected project and runtime on page open. A SHA-256 revision on each runtime URL lets the browser reuse unchanged binaries across visits through Cache Storage. If storage is unavailable, playback still works over HTTP.
 
-- [Precompiled](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) loads `games/<id>.wasm` and `ispx-lite.wasm`. The `ispx_lite` build tag excludes the compiler.
-- [Compile live](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en) loads `games/<id>.json` and the full `ispx.wasm`. The player compiles the host module once and instantiates it independently in the SPX player and a compiler Worker. The Worker prepares the shared packages once. On **Compile & play**, game compilation and SPX initialization run in parallel. The player links the guest once both are ready.
+- [Precompiled](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) loads `games/<id>.wasm` and `ispx-lite.wasm`. The [native builder](native) compiles the SPX driver and shared scene together with go2wasm. The resulting host owns the memory and function table. It contains neither an embedded Wasm scene nor the compiler.
+- [Compile live](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en) loads `games/<id>.json` and the full `ispx.wasm`. The player compiles the host module once and instantiates it independently in the SPX player and a compiler Worker. The Worker prepares the shared packages once. On **Compile & play**, game compilation and SPX initialization run in parallel. The player links the guest once both are ready. This full build still uses the Go toolchain and an embedded scene module.
 
-Switching games within a mode reuses the engine and host. SPX stops the old scene and resets project state before loading new assets and guest code. Live mode keeps the same Worker across games. Changing modes, leaving the page or recovering from a broken engine can require a new instance.
+Switching games reuses the engine and the compiled WebAssembly module. The lite player creates a new host instance for each game to reset memory, JS handles and scene state. Live mode keeps its compiler Worker across games. Changing modes or recovering from an engine failure may require a new session.
 
 The two download bars count decoded bytes against the sizes in `catalog.json`. The project includes assets and either scripts or a precompiled guest. The runtime includes `engine.wasm`, `engine.zip` and the selected host. The remaining indicators follow host instantiation, engine callbacks, compilation and the first draw.
 
@@ -84,11 +84,11 @@ python3 -B games/restore.py "$work" "$work/projects"
 (
   cd games
   CGO_ENABLED=1 go run -tags go2wasm_wide . -xbp "$work/projects" -out "$work/build" > "$work/reference.json"
-  sh runner/build.sh "$work/build"
+  sh webcompiler/build.sh "$work/build"
 )
 compiler=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["go2wasm"])' "$work/reference.json")
 python3 -B games/static.py --install-player "$work/play" "$compiler" "$work/build"
-sh games/webcompiler/build.sh "$work/play"
+
 sh games/ixcompiler/build.sh "$work/play"
 python3 -B games/sources.py install "$work/scripts.zip" "$work/play"
 node games/webcompiler/verify.cjs "$work/play"
@@ -123,21 +123,22 @@ Pass an optional fourth argument with a full go2wasm commit SHA to measure a new
 
 ### Local player
 
-To run without the benchmark, build the local artifacts once. Skip the first four lines if the benchmark already populated `$work/run`.
+To play a single project, follow the [browser setup](browser/README.md#reproduce) to unpack SPX 4.0.4 and prepare the XBP directory. Run these steps from the repository root with a fresh output directory. Omit `-manifest "$work/one.csv"` to build all 54 projects.
 
 ```sh
-python3 games/prepare.py "$work/xbp" "$work/run/xbp90"
+mkdir "$work/lite"
+printf 'id,suite\n30746682,favorite\n' > "$work/one.csv"
+sh games/runner/build.sh "$work/lite" --native
 (cd games && CGO_ENABLED=1 GOTOOLCHAIN=go1.26.0 go run -tags go2wasm_wide . \
-  -xbp "$work/run/xbp90" -out "$work/run/build" > "$work/run/compiled.json")
-sh games/runner/build.sh "$work/run/build"
-python3 games/serve.py --web "$work/web" --xbp "$work/run/xbp90" --build "$work/run/build"
+  -manifest "$work/one.csv" -xbp "$work/xbp90" -host "$work/lite/ispx-lite.wasm" -out "$work/lite")
+python3 games/serve.py --web "$work/web" --xbp "$work/xbp90" --build "$work/lite"
 ```
 
 Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:18747/30746682/ixgo/) and press Start. The server binds only to loopback. It can also prepare a 90 FPS copy in memory when pointed at original archives. Use only trusted game files. Code that shares a host's Wasm memory can modify its state.
 
 ## What is measured
 
-* **Host bytes** compare raw `ispx.wasm` files. The ixgo file is the distributed player (Go 1.26.5). The replacement is built with Go 1.26.0, `-trimpath -ldflags='-s -w'` and includes the go2wasm host. Do not add `hostBytes` a second time. Both players load the same separate `engine.wasm`. The replacement player receives a compiled guest. For FPS runs we install `ispx-lite.wasm` as `ispx.wasm`. The full compiler-enabled host and `ixcompiler.wasm` are measured separately by the browser compilation benchmark.
+* **Host bytes** compare the raw ixgo release player and the go2wasm `ispx-lite.wasm` served under the release name `ispx.wasm`. For a native run, the host and player have the same hash and size. Count this file once. Both use the same separate `engine.wasm`. The source-enabled player and `ixcompiler.wasm` are measured separately in the browser compilation benchmark.
 * **Compile milliseconds** use the [paired Web Worker measurements](#browser-compilation-benchmark) for the selected scope. The overview reports P50 across measured games and the paired P50 for games with valid samples on both backends.
 * **Game bytes** count the full validated Guest, including the adapter and sprite metadata. Assets, the common host and the transport envelope are excluded. ixgo builds an in-memory interpreter and produces no per-game Wasm.
 * **Average FPS** measures real WebGL frame intervals during SPX replay in headless Chrome at 480 × 360. Both engines consume the same input. The average weights each measured game equally. The **No input** filter selects startup measurements separately.
@@ -149,7 +150,7 @@ Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:1874
 
 The [adapter](adapter) compiles a shared Wasm scene and Scratch value library. Each guest retains the XGo-generated game and event handlers. It uses typed registration, packed data for large literal lists, and a portable subset of SPX calls. The [runner](runner) uses SPX v4.0.4 and its normal `ispx_build`, `ispx_start` and `ispx_stop` browser entry points. The build adds sprite, monitor and pen hooks to a temporary source copy. Neither the upstream checkout nor the Go module cache is edited.
 
-The replacement embeds `host.wasm` and instantiates the guest through the browser WebAssembly API. It verifies that the linked modules share a memory and function table. The Go SPX driver remains separate and exchanges snapshots, input, queued operations and display events with them. The stock loader forwards JSON files, so the server carries the guest as base64 in `go2wasm.json` inside a local `game.zip`. The original loader and game files are preserved on disk.
+The lite build uses `ispx_lite` and `ispx_native` to select the precompiled-game entry point. The SDK compiles the application with `CompileHostPackage`, exposing the scene package to the guest. The local server appends `native.js` to the release loader in memory. It imports `javascript.js` for `syscall/js`, runs the application and links the guest to the same memory and function table. The server carries the guest as base64 in `go2wasm.json` inside an in-memory `game.zip`. The release and original XBP stay unchanged. The historical profiler uses `--legacy` only for SDK versions that predate application hosts.
 
 The host rejects distant pixel collisions using a radius around each costume pivot. Rotated or scaled costumes that might touch still use SPX pixel tests. Shape triggers bypass this shortcut. The SPX adapter packs long constant lists into Wasm data and specializes numeric comparisons only when the generated field types are unambiguous.
 

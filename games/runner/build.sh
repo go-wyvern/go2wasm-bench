@@ -2,20 +2,35 @@
 # Build the replacement only. Never edit the downloaded release or Go module cache.
 set -eu
 here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
-out=$(cd "${1:?pass directory containing host.wasm}" && pwd)
+out=$(cd "${1:?pass a build directory}" && pwd)
+# Native lite builds read Go sources and the public scene package directly.
+# They never require a scene module, an embedded file or the Go wasm linker.
+mode=${2:---native}
+case "$mode" in
+    --native|--full)
+        (
+            cd "$here/.."
+            export GOTOOLCHAIN=go1.26.0 GOWORK=off
+            go run -tags go2wasm_wide ./native -o "$out/ispx-lite.wasm"
+            sdk=$(go list -m -f '{{.Dir}}' github.com/go-wyvern/go2wasm)
+            install -m 644 "$sdk/web/javascript.js" "$out/javascript.js"
+            cp native/player.js "$out/native.js"
+        )
+        if [ "$mode" = --native ]; then exit 0; fi
+        ;;
+esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp "$here"/*.go "$here"/go.mod "$here"/go.sum "$work/"
-mode=${2:-}
 case "$mode" in
-    "") cp "$out/host.wasm" "$work/host.wasm" ;;
+    --legacy) cp "$out/host.wasm" "$work/host.wasm" ;;
     --full)
         # benchmark.sh selects a compiler revision via GOFLAGS=-modfile.
         # Apply it only to the compiler module, never to the SPX runner.
         mod=$(cd "$here/.." && GOTOOLCHAIN=go1.26.0 GOWORK=off go list -m -f '{{.GoMod}}')
         case "${GOFLAGS:-}" in *-modfile=*) unset GOFLAGS ;; esac
         ;;
-    *) echo "usage: $0 BUILD_DIR [--full]" >&2; exit 2 ;;
+    *) echo "usage: $0 BUILD_DIR [--native|--full|--legacy]" >&2; exit 2 ;;
 esac
 cd "$work"
 export GOTOOLCHAIN=go1.26.0 GOOS=js GOARCH=wasm CGO_ENABLED=0 GOWORK=off
@@ -39,7 +54,7 @@ if [ "${CHECK_RUNNER:-}" = 1 ]; then
     env -i PATH="$PATH" "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./bridge.test.wasm -test.run '^TestGuest(CanBatch|BatchOrder|EdgeAt)$' -test.v
 fi
 go mod edit -replace github.com/goplus/spx/v4=./spx
-# The ordinary replay/diff harness expects the runtime-only file as ispx.wasm.
+# Historical compiler revisions lack application host support.
 if [ "$mode" != --full ]; then
     go build -tags ispx_lite -trimpath -ldflags='-s -w' -o "$out/ispx.wasm" .
     exit 0
@@ -56,7 +71,6 @@ cp "$here/../webcompiler/"*.go bench/webcompiler/
 expected="$out/host.wasm"
 if [ ! -f "$expected" ]; then expected="$out/ispx.wasm"; fi
 (cd bench/webcompiler && GOOS= GOARCH= go run -tags go2wasm_wide gen.go "$spx" "$expected" "$work/host.wasm")
-go build -tags ispx_lite -trimpath -ldflags='-s -w' -o "$out/ispx-lite.wasm" .
 GOWORK= go work init . ./bench
 GOWORK="$work/go.work" go build -tags go2wasm_wide -trimpath -ldflags='-s -w' -o "$out/ispx.wasm" .
 cp -f "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/compiler_exec.js"

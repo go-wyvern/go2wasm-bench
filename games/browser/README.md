@@ -29,15 +29,16 @@ exec /usr/bin/arch -arm64 "/Applications/Google Chrome.app/Contents/MacOS/Google
 
 ## Measure a replacement player
 
-Unpack the same Web release into a second directory and replace only `ispx.wasm`. Leave `game.zip`, the loader, JS support files, engine and lab files as shipped. Provide a separate local directory containing `host.wasm` and `<id>.wasm` files. Use a different report path for this run.
+Build the [lite host and guest](../README.md#local-player) in `$work/lite`. Use a fresh copy of the same Web release for the go2wasm run.
 
 ```sh
-unzip -q "$work/spx_web.zip" -d "$work/replacement"
-cp "$work/build/ispx.wasm" "$work/replacement/ispx.wasm"
-node games/browser/measure.cjs "$work/replacement" "$work/xbp90" "$work/replacement.json" --guest-dir "$work/build" --replay-dir "$SPX_REPLAY_DIR"
+cp -R "$work/web" "$work/replacement"
+cp "$work/lite/ispx-lite.wasm" "$work/replacement/ispx.wasm"
+cp "$work/lite/native.js" "$work/lite/javascript.js" "$work/replacement/"
+node games/browser/measure.cjs "$work/replacement" "$work/xbp90" "$work/replacement.json" 30746682 --guest-dir "$work/lite" --native --auto --hz 60
 ```
 
-The runner checks all 21 other release files against a combined SHA-256 fingerprint. With `--guest-dir` it uses the release’s `fflate.js` to add a root `go2wasm.json` to the in-memory `game.zip` response. The `guest` field contains the game module in standard padded base64. The replacement player embeds the common host. Existing XBP entries are preserved. The original `GameRunner.buildGame` forwards this JSON alongside other `.json` and `.spx` files to `window.ispx_build`. The replacement player must understand this contract. It must also support the same runtime lifecycle and SPX update events.
+The runner checks the other 21 release files against a combined SHA-256 fingerprint. The `--native` option loads the JS bridge for the go2wasm application host. With `--guest-dir`, the runner uses the release’s `fflate.js` to add a root `go2wasm.json` to the in-memory `game.zip` response. The `guest` field contains the compiled project in standard padded base64. The SPX loader forwards this JSON to `window.ispx_build`. For a full run, build the entire manifest and remove the numeric ID. Use the same `--auto --hz 60` parameters for the ixgo run.
 
 No files are written to either input directory. The report records the player, host and guest byte sizes and SHA-256 values separately. Missing guests produce `guest_missing` without a frame rate. A missing host or unexpected release stops the run. A successful frame sample alone cannot prove which execution backend an alternative player used. Independently verify that player’s build and invocation before attributing results to it.
 

@@ -135,7 +135,8 @@ def player_catalog(player, commit, data):
         raise ValueError("expected a full go2wasm commit ID")
     path = data / "games.json"
     report = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    host = (player / "ispx.wasm").read_bytes()
+    lite = player / "ispx-lite.wasm"
+    host = (lite if lite.is_file() else player / "ispx.wasm").read_bytes()
     recorded = report.get("hosts", {}).get("go2wasm", {})
     bench = report.get("browserCompile") or {}
     trusted = (recorded.get("status") == "ok" and recorded.get("bytes") == len(host)
@@ -171,7 +172,9 @@ def install_player(player, commit, build=None):
             bundle(new, path, local_file(build, key + ".wasm"))
             check_bundle(new)
             new.replace(path)
-        shutil.copyfile(local_file(build, "ispx.wasm"), player / "ispx.wasm")
+        for name in ("ispx.wasm", "ispx-lite.wasm", "javascript.js", "native.js",
+                     "compiler_exec.js", "compiler.worker.js", "compare.js", "compare.worker.js"):
+            shutil.copyfile(local_file(build, name), player / name)
     catalog = player_catalog(player, commit, here.parent / "data")
     if not (player / "lab.html").exists():
         shutil.copyfile(player / "index.html", player / "lab.html")

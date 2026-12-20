@@ -351,13 +351,20 @@ class Reports(unittest.TestCase):
 
             build = root / "rebuilt"
             build.mkdir()
-            (build / "ispx.wasm").write_bytes(b"new host")
+            (build / "ispx.wasm").write_bytes(b"full host with compiler")
+            (build / "ispx-lite.wasm").write_bytes(b"new host")
+            for asset in ("javascript.js", "native.js", "compiler_exec.js", "compiler.worker.js",
+                          "compare.js", "compare.worker.js"):
+                (build / asset).write_text(asset)
             new_guest = guest + bytes.fromhex("000100")
             (build / "72.wasm").write_bytes(new_guest)
             with patch.dict(install.__globals__, MANIFEST=manifest, __file__=root / "games/static.py"):
                 install(player, commit, build)
             updated = json.loads((player / "catalog.json").read_text())
             self.assertEqual(updated["hostBytes"], len(b"new host"))
+            self.assertEqual((player / "ispx.wasm").read_bytes(), b"full host with compiler")
+            self.assertEqual((player / "native.js").read_text(), "native.js")
+            self.assertEqual((player / "javascript.js").read_text(), "javascript.js")
             self.assertEqual(updated["games"][0]["wasmSHA256"], hashlib.sha256(new_guest).hexdigest())
             self.assertNotIn("comparison", updated["games"][0])
             with zipfile.ZipFile(player / "games/72.zip") as z:
@@ -455,6 +462,18 @@ class Reports(unittest.TestCase):
                         self.assertEqual(report["hosts"]["go2wasm"]["sha256"], replacement["ispxSHA256"])
                         self.assertEqual(report["games"][0]["runtime"],
                                          dict(ixgo=dict(status="timeout"), go2wasm=dict(status="guest_missing")))
+
+                player = build / "ispx-lite.wasm"
+                replacement.update(player="native", **module(player, "ispx", b"direct"))
+                replacement.update(module(player, "host", b"direct"))
+                report = merge(compiled, original, replacement, web, build, browser)
+                host = report["hosts"]["go2wasm"]
+                self.assertEqual(host["hostBytes"], host["bytes"])
+                self.assertEqual(host["hostSHA256"], host["sha256"])
+                replacement.update(module(player, "ispx", b"host"))
+                replacement.update(module(player, "host", b"host"))
+                with self.assertRaisesRegex(ValueError, "nested host"):
+                    merge(compiled, original, replacement, web, build, browser)
 
     def test_replay_coverage_and_timing(self):
         check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_runtime"]

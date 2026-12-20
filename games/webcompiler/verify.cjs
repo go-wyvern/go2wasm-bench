@@ -31,6 +31,14 @@ function project(id) {
 async function verify() {
   const full = await WebAssembly.compile(read('ispx.wasm'))
   const lite = await WebAssembly.compile(read('ispx-lite.wasm'))
+  const contract = mod => {
+    const sections = WebAssembly.Module.customSections(mod, 'go2wasm.link')
+    assert.equal(sections.length, 1)
+    return JSON.parse(new TextDecoder().decode(sections[0]))
+  }
+  const host = contract(lite)
+  assert.equal(host.kind, 'host')
+  assert.equal(host.path, 'go2wasm.local/scene')
   const worker = new Worker(__filename, {argv:[play]})
   const messages = on(worker, 'message')
   async function receive(id, step) {
@@ -54,6 +62,9 @@ async function verify() {
       const result = await receive(id)
       assert.ifError(result.error)
       assert(WebAssembly.validate(result.guest))
+      const script = contract(await WebAssembly.compile(result.guest))
+      assert.equal(script.kind, 'guest')
+      for (const key of ['version','groupSize','path','id']) assert.equal(script[key], host[key])
       assert(guest.equals(result.guest), 'Worker output differs from the released guest '+id)
       console.log('Verified live build', id, guest.length, 'bytes')
     }
@@ -66,10 +77,19 @@ async function verify() {
   const {scripts, indexes, guest} = project('257')
   const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
   for (const module of [full, lite]) {
-    const go = new Go()
     delete global.ispx_build
-    // Each Go runtime registers its callbacks before yielding to the host.
-    go.run(await WebAssembly.instantiate(module, go.importObject))
+    if (module === lite) {
+      const {instantiateHost} = await import(file('javascript.js'))
+      const imports = WebAssembly.Module.imports(module)
+      assert.deepEqual(imports.map(i => i.module), ['go2wasm.js'])
+      global.ispx_host = (await instantiateHost(module, {javascript:true})).exports
+      assert(global.ispx_host.memory instanceof WebAssembly.Memory)
+      assert(global.ispx_host.__indirect_function_table instanceof WebAssembly.Table)
+      global.ispx_host.main()
+    } else {
+      const go = new Go()
+      go.run(await WebAssembly.instantiate(module, go.importObject))
+    }
     assert.equal(global.ispx_compile, undefined)
     const result = global.ispx_build({...source, ...indexes})
     if (module === lite) assert.match(result.message, /ispx-lite requires/)

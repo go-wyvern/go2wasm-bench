@@ -53,9 +53,16 @@ jobs:
           work="$RUNNER_TEMP/probe"
           mkdir "$work/results"
           go run -tags go2wasm_wide . -manifest "$work/manifest.csv" -xbp "$work/xbp" -out "$work/build" > "$work/results/build.json"
-          sh runner/build.sh "$work/build"
           cp -R "$work/web" "$work/guest"
-          cp "$work/build/ispx.wasm" "$work/guest/"
+          sdk=$(go list -m -f '{{.Dir}}' github.com/go-wyvern/go2wasm)
+          if grep -q 'func (e [*]Engine) CompileHostPackage(' "$sdk/compile.go"; then
+            sh runner/build.sh "$work/build" --native
+            cp "$work/build/ispx-lite.wasm" "$work/guest/ispx.wasm"
+            cp "$work/build/"{native,javascript}.js "$work/guest/"
+          else
+            sh runner/build.sh "$work/build" --legacy
+            cp "$work/build/ispx.wasm" "$work/guest/"
+          fi
       - name: Alternate both players on the same machine
         run: |
           work="$RUNNER_TEMP/probe"

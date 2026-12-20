@@ -50,7 +50,7 @@ func (g *stage) GuestVariable(target, name string, list bool) (func() any, func(
 			return ""
 		}
 		buf := make([]byte, size)
-		js.CopyBytesToGo(buf, jsTypeUint8Array.New(h.Get("memory").Get("buffer"), offset, size))
+		g.readMemory(buf, offset)
 		if list {
 			return monitorList(buf)
 		}

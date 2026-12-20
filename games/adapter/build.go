@@ -41,7 +41,12 @@ func files(names ...string) map[string][]byte {
 func Host() ([]byte, error) {
 	e := go2wasm.New()
 	e.HostPath = "go2wasm.local/scene"
-	return e.CompileHost(files("world", "values", "monitor"))
+	return e.CompileHost(HostSources())
+}
+
+// HostSources returns the public scene package shared by both host layouts.
+func HostSources() map[string][]byte {
+	return files("world", "values", "monitor")
 }
 
 // Sprites reads XGo sprite registration order from the generated entry.
