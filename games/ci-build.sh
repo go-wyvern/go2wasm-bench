@@ -23,8 +23,7 @@ go test -tags go2wasm_wide ./adapter
 mkdir "$work/payload"
 out="$work/payload/build"
 CGO_ENABLED=1 go run -tags go2wasm_wide . -xbp "$work/xbp" -out "$out" > "$work/local.json"
-CHECK_RUNNER=1 sh runner/build.sh "$out"
-sh webcompiler/build.sh "$out"
+CHECK_RUNNER=1 sh webcompiler/build.sh "$out"
 sh ixcompiler/build.sh "$out"
 check_checkout
 # Local replacements deliberately have no revision until both builds have

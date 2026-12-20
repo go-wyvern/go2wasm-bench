@@ -175,7 +175,7 @@ def install_player(player, commit, build=None):
     catalog = player_catalog(player, commit, here.parent / "data")
     if not (player / "lab.html").exists():
         shutil.copyfile(player / "index.html", player / "lab.html")
-    for name in ("index.html", "player.css", "player.js", "fps.js"):
+    for name in ("index.html", "player.css", "player.js", "fps.js", "session.js", "loader.js"):
         shutil.copyfile(here / "player" / name, player / name)
     (player / "catalog.json").write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
 

@@ -1,3 +1,5 @@
+import { createSession } from './session.js'
+import { preloadRuntime, preloadGame, compiler } from './loader.js'
 import { monitorFrames } from './fps.js'
 
 const $ = id => document.getElementById(id)
@@ -47,7 +49,7 @@ const status = {
   idle: t('Ready', '准备就绪'), loading: t('Loading', '正在加载'), playing: t('Running', '运行中'),
   paused: t('Paused', '已暂停'), stopped: t('Stopped', '已停止'), error: t('Error', '运行失败')
 }
-let game, session, live, comparison, engineBytes
+let game, session, live, comparison
 function display(state, message = '') {
   $('player').dataset.state = state
   $('status').textContent = status[state]
@@ -142,7 +144,7 @@ function linked(ok) {
   $('linked').textContent = ok ? t('✓ Shared memory and table verified','✓ 已验证共享内存和函数表') :
     t('Measured from Start to the first game frame.','从点击开始到画面首次绘制。')
 }
-function dispose() {
+function dispose(broken = false) {
   if (!session) return
   const old = session
   session = null
@@ -150,9 +152,7 @@ function dispose() {
   old.meter.suspend()
   old.unwatch?.()
   old.controller.abort()
-  // The iframe owns the engine, its audio context, the host and the guest.
-  // Detach the entire context, including any still-pending initialization.
-  old.frame.remove()
+  engine.release(old, broken || old.first)
   linked(false)
 }
 function stop() {
@@ -162,7 +162,8 @@ function stop() {
 function fail(run, error) {
   if (run !== session) return
   console.error(error)
-  dispose()
+  dispose(true)
+  releaseResources()
   display('error', error?.message?.slice(0,180) || t('Unable to run this game. Try again or open Debug tools.', '运行失败，请重试或打开调试工具。'))
 }
 
@@ -176,172 +177,151 @@ async function download(path, signal, text = false) {
   return text ? response.text() : response.arrayBuffer()
 }
 
-// Count decoded bytes while passing each chunk on to the consumer. In
-// particular, SPX can keep using instantiateStreaming for ispx.wasm.
-function downloads(id, total, signal) {
-  const bar = $(id+'Progress'), label = $(id+'Percent')
-  let bytes = 0, previous
-  function show(value) {
-    if (signal.aborted || value === previous) return
-    previous = value
-    if (value == null) {
-      bar.removeAttribute('value')
-      label.textContent = '—'
-    } else {
-      bar.value = value
-      label.textContent = value+'%'
-    }
+const engine = createSession($('screen'))
+let runtime, project, manifest
+
+function downloadProgress(id, signal) {
+  let previous
+  return percent => {
+    if (signal.aborted || previous === percent) return
+    previous = percent
+    $(id+'Progress').value = percent
+    $(id+'Percent').textContent = percent+'%'
   }
-  const streaming = total > 0 && typeof TransformStream !== 'undefined'
-  show(streaming ? 0 : null)
-  async function fetchAsset(path) {
-    const response = await responseFor(path, signal)
-    if (!streaming || !response.body) return response
-    const body = response.body.pipeThrough(new TransformStream({
-      transform(chunk, controller) {
-        bytes += chunk.byteLength
-        show(Math.min(100, Math.floor(bytes * 100 / total)))
-        controller.enqueue(chunk)
-      }
-    }))
-    return new Response(body, response)
-  }
-  return {fetchAsset, finish: () => show(100)}
 }
 
-// Selecting live mode starts the compiler without a project. Only the fixed
-// packages are built at this point. Hand this Worker to exactly one run.
-let prepared
-function prepareCompiler() {
-  $('readyTime').textContent = $('depsTime').textContent = '—'
-  const worker = new Worker('compiler.worker.js')
-  const job = {worker}
-  job.done = new Promise((resolve, reject) => {
-    worker.onerror = event => reject(Error(event.message || 'Compiler Worker failed'))
-    worker.onmessage = ({data}) => {
-      if (data.error) return reject(Error(data.error))
-      if (data.guest) return resolve(data.guest.buffer)
-      const {step, ms} = data
-      if (step === 'ready') {
-        $('readyTime').textContent = duration(ms)
-      } else if (step === 'deps') {
-        job.deps = ms
-        $('depsTime').textContent = duration(ms)
-      } else if (step === 'xgo') {
-        $('xgoTime').textContent = duration(ms)
-        $('message').textContent = t('Preparing the scene…','正在准备场景…')
-      } else if (step === 'scene') {
-        $('sceneTime').textContent = duration(ms)
-        $('message').textContent = 'Go → Wasm…'
-      } else if (step === 'wasm') {
-        $('compileTime').textContent = duration(ms)
-        $('goTotal').textContent = duration(job.deps + ms)
-        showTarget(ms)
-      }
-    }
-    job.cancel = () => {
-      worker.onmessage = worker.onerror = null
-      worker.terminate()
-      reject(new DOMException('Build canceled', 'AbortError'))
-    }
-  })
-  // A failed preload may settle before the user clicks Start.
-  job.done.catch(() => {})
-  return job
+function stage(id, message, done = false) {
+  $(id+'Status').textContent = message
+  $(id+'Status').toggleAttribute('data-done',done)
 }
 
-async function loadProject(path, run) {
+function releaseResources() {
+  engine.close()
+  project?.controller.abort()
+  runtime?.controller.abort()
+  runtime?.worker?.close()
+  project = runtime = null
+}
+
+// Start network requests as soon as the selection is known. Keep downloads
+// independent of the Start/Stop lifecycle, but never retain all 54 projects.
+function preload() {
+  const host = live ? 'ispx.wasm' : 'ispx-lite.wasm'
+  if (runtime?.host !== host) releaseResources()
+  if (!runtime) {
+    const controller = new AbortController()
+    const {signal} = controller
+    const config = preloadRuntime(manifest, host, signal, downloadProgress('spx',signal))
+    const current = runtime = {host, controller, config, uses:0}
+    config.ready.catch(() => { current.failed = true })
+    if (live) {
+      $('readyTime').textContent = $('depsTime').textContent = '—'
+      current.worker = compiler(config.wasmModule, (step,ms) => {
+        if (signal.aborted) return
+        $(step === 'ready' ? 'readyTime' : 'depsTime').textContent = duration(ms)
+      })
+      current.worker.ready.catch(() => { current.failed = true })
+    }
+  }
+  if (game.id !== project?.id) {
+    project?.controller.abort()
+    const controller = new AbortController()
+    const {signal} = controller
+    const data = preloadGame(game, live, signal, downloadProgress('game',signal))
+    const pending = project = {id:game.id,controller,data}
+    data.catch(() => { pending.failed = true })
+  }
+}
+
+async function assembleProject(run, input, host) {
   const {signal} = run.controller
-  const compiler = live ? prepared || prepareCompiler() : null
-  prepared = null
-  if (compiler) signal.addEventListener('abort', compiler.cancel, {once:true})
-  try {
-    return await assembleProject(path, signal, compiler, run.assets)
-  } finally {
-    if (compiler) {
-      signal.removeEventListener('abort', compiler.cancel)
-      compiler.cancel()
-    }
-  }
-}
-
-async function assembleProject(path, signal, compiler, assets) {
-  const [raw, input] = await Promise.all([
-    assets.fetchAsset(path).then(r => r.arrayBuffer()),
-    assets.fetchAsset('games/'+game.id+(compiler ? '.json' : '.wasm')).then(r => compiler ? r.text() : r.arrayBuffer())
-  ])
+  const [raw, source] = await input.data
   signal.throwIfAborted()
-  assets.finish()
   const contents = fflate.unzipSync(new Uint8Array(raw))
   if (!contents['assets/index.json']) throw Error('Missing SPX scene')
-  let guest = input
-  if (compiler) {
-    $('message').textContent = t('Compiling XGo → Go in a Web Worker…','正在 Web Worker 中编译 XGo → Go…')
+  let guest = source
+  if (host.worker) {
+    stage('compile', t('Preparing packages','准备依赖'))
+    const deps = await host.worker.ready
+    signal.throwIfAborted()
+    const warm = host.uses++ > 0
+    if (warm) $('readyTime').textContent = $('depsTime').textContent = t('Reused','复用')
     const indexes = Object.fromEntries(Object.entries(contents).filter(([name]) => name.endsWith('/index.json')))
-    compiler.worker.postMessage({scripts: input, indexes})
-    guest = await compiler.done
+    stage('compile','XGo → Go')
+    guest = await host.worker.build(source, indexes, signal, (step, ms) => {
+      if (session !== run) return
+      if (step === 'xgo') {
+        $('xgoTime').textContent = duration(ms)
+        stage('compile',t('Scene setup','准备场景'))
+      } else if (step === 'scene') {
+        $('sceneTime').textContent = duration(ms)
+        stage('compile','Go → Wasm')
+      } else if (step === 'wasm') {
+        $('compileTime').textContent = duration(ms)
+        $('goTotal').textContent = duration(ms + (warm ? 0 : deps))
+        showTarget(ms)
+        stage('compile',t('✓ Ready','✓ 就绪'),true)
+      }
+    })
   }
   signal.throwIfAborted()
   size('guestSize', guest.byteLength)
   const files = Object.create(null)
   const modified = Date.now()
   for (const [name, data] of Object.entries(contents)) {
-    if (name.startsWith('assets/') && !name.endsWith('/')) files[name] = {lastModified: modified, content: data.buffer}
+    if (name.startsWith('assets/') && !name.endsWith('/')) files[name] = {lastModified:modified, content:data.buffer}
   }
-  files['game.wasm'] = {lastModified: modified, content: guest}
+  files['game.wasm'] = {lastModified:modified, content:guest}
   return files
 }
-async function initialize(run, path) {
-  const frame = run.frame
-  frame.title = 'SPX · '+game.id
-  frame.allow = 'autoplay'
-  const ready = new Promise((resolve, reject) => {
-    frame.onload = resolve
-    frame.onerror = () => reject(Error('Could not load SPX runner'))
+
+function initialize(run, path, host) {
+  const ready = t('✓ Ready','✓ 就绪')
+  return engine.acquire(run, {
+    key: host.host,
+    urls: {'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':host.host,'game.zip':path},
+    config: {wasmModule:host.config.wasmModule, fetchAsset:host.config.fetchAsset},
+    onError: error => fail(run,error),
+    onExit(code) {
+      if (session === run) code ? fail(run,Error('Game exit '+code)) : stop()
+    },
+    onReuse() {
+      for (const id of ['host','engine']) stage(id,t('✓ Reused','✓ 复用'),true)
+    },
+    onProgress(value) {
+      if (session !== run) return
+      if (value >= 0.55) stage('host',ready,true)
+      else if (value >= 0.5) stage('host',t('Instantiating','实例化中'))
+      if (value >= 1) stage('engine',ready,true)
+      else if (value >= 0.8) stage('engine',t('Starting','启动中'))
+      else if (value >= 0.7) stage('engine',t('Initializing SPX','初始化 SPX'))
+      else if (value >= 0.6) stage('engine',t('Unpacking','解包中'))
+      else if (value >= 0.55) stage('engine',t('Initializing','初始化中'))
+    }
   })
-  frame.src = 'runner.html'
-  $('screen').append(frame)
-  await ready
-  if (session !== run) return
-  const win = frame.contentWindow
-  win.onGameError(error => fail(run, error))
-  win.onEngineCrash(error => fail(run, error))
-  win.onGameExit(code => {
-    if (session === run) code ? fail(run, Error('Game exit ' + code)) : stop()
-  })
-  win.document.getElementById('game-canvas').addEventListener('webglcontextlost', () => fail(run, Error('Lost WebGL context')))
-  win.addEventListener('onProgress', () => {
-    if (session === run) $('message').textContent = t('Starting SPX…','正在启动 SPX…')
-  }, {once:true})
-  await win.initEngine({
-    'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':'ispx.wasm','game.zip':path
-  }, {fetchAsset:run.spx.fetchAsset})
-  run.spx.finish()
-  return win
 }
 
 async function launch() {
-  if (!game) return
+  if (!game || comparison) return
   dispose()
   clearStats()
   const path = 'games/'+game.id+'.zip'
   const run = session = {
-    frame: document.createElement('iframe'), started: performance.now(), controller: new AbortController(),
+    started: performance.now(), controller: new AbortController(),
     meter: createMeter(), paused: false, first: true
   }
-  const {signal} = run.controller
-  run.assets = downloads('game', game.assetBytes + (live ? game.scriptBytes : game.wasmBytes), signal)
-  run.spx = downloads('spx', engineBytes, signal)
-  display('loading', live ? t('Loading scripts and assets…','正在加载源码和资源…') :
-    t('Loading SPX and the game package…','正在加载 SPX 和游戏包…'))
+  display('loading')
+  $('compiling').hidden = !live
+  for (const name of ['host','engine','compile']) stage(name,t('Waiting','等待中'))
   run.timeout = setTimeout(() => fail(run, Error('Player startup timed out')), 180000)
   try {
-    // Keep engine startup out of the live build measurements. Precompiled
-    // runs can download the module and initialize the engine concurrently.
-    const [engine, files] = await Promise.all([live ? null : initialize(run,path), loadProject(path,run)])
-    if (session !== run) return
-    if (live) $('message').textContent = t('Loading SPX…','正在加载 SPX…')
-    const win = engine ?? await initialize(run,path)
+    if (runtime?.failed || project?.failed) releaseResources()
+    preload()
+    // Playback deliberately overlaps compilation with Godot startup. Paired
+    // benchmark workers instead run serially, with the engine unloaded.
+    const [win, files] = await Promise.all([
+      initialize(run,path,runtime), assembleProject(run,project,runtime), runtime.config.ready
+    ])
     if (session !== run) return
     $('message').textContent = t('Connecting host and guest…', '正在连接宿主和游戏模块…')
     await win.initGame(files)
@@ -425,8 +405,7 @@ async function compareHere(revision) {
     return
   }
   if (!game || session) return
-  prepared?.cancel()
-  prepared = null
+  releaseResources()
   comparison = new AbortController()
   const {signal} = comparison
   const finish = () => {
@@ -464,9 +443,9 @@ async function compareHere(revision) {
 }
 
 function configure(data) {
-  engineBytes = data.engineBytes
+  manifest = data.runtime
   const games = data.games
-  const wanted = params.get('game')
+  const wanted = new URL(location.href).searchParams.get('game')
   const requested = wanted ? games.findIndex(g=>g.id === wanted) : 0
   const index = embedded && requested < 0 ? 0 : requested
   if (index < 0 || !games.length) throw Error('Unknown Favorite game')
@@ -495,7 +474,8 @@ function configure(data) {
     const next = new URL(url)
     next.searchParams.set('game',id)
     next.hash = ''
-    location.assign(next.href)
+    history.pushState(null,'',next)
+    configure(data)
   }
   picker.onchange = () => navigate(picker.value)
   for (const [id, delta, title] of [['previous',-1,t('Previous game','上一个游戏')],['next',1,t('Next game','下一个游戏')]]) {
@@ -503,16 +483,16 @@ function configure(data) {
     $(id).disabled = false
     $(id).onclick = () => navigate(games[(index+delta+games.length)%games.length].id)
   }
-  size('hostSize', data.hostBytes)
+  window.onpopstate = () => configure(data)
   $('scripts').href = 'games/'+game.id+'.json'
   label($('modes'), t('Build mode','编译方式'))
   function selectMode(source) {
-    if (source === live) return
     dispose()
     comparison?.abort()
-    prepared?.cancel()
-    prepared = null
     live = source
+    const host = live ? 'ispx.wasm' : 'ispx-lite.wasm'
+    $('hostFile').href = $('hostFile').textContent = host
+    size('hostSize',manifest[host].bytes)
     const revision = live ? data.liveCommit : data.commit
     $('commit').href = 'https://github.com/go-wyvern/go2wasm/commit/'+revision
     $('commit').textContent = revision.slice(0,7)
@@ -534,33 +514,31 @@ function configure(data) {
       $('method').textContent = t('Precompiled. This run skips compilation.', '直接加载预编译的游戏，本次跳过编译。')
     }
     display('idle')
-    if (live) {
-      try {
-        prepared = prepareCompiler()
-      } catch (error) {
-        display('error', error.message)
-      }
+    try {
+      preload()
+    } catch (error) {
+      releaseResources()
+      display('error', error.message)
     }
   }
   $('prebuiltMode').disabled = $('sourceMode').disabled = false
-  $('prebuiltMode').onclick = () => selectMode(false)
-  $('sourceMode').onclick = () => selectMode(true)
-  if (embedded) new ResizeObserver(syncDemo).observe(document.body)
-  selectMode(params.get('mode') === 'source')
+  $('prebuiltMode').onclick = () => live && selectMode(false)
+  $('sourceMode').onclick = () => !live && selectMode(true)
+  selectMode(url.searchParams.get('mode') === 'source')
   label($('ups'), t('Completed SPX updates per second, independent of drawing','每秒完成的 SPX 逻辑更新次数，独立于绘制计数'))
   label($('fps'), t('Game frames drawn in the last second','最近一秒的游戏绘制帧率'))
   label($('graph'), t('Last 30 seconds, dashed line at 60 FPS','最近 30 秒，虚线表示 60 FPS'))
   linked(false)
 }
 
+if (embedded) new ResizeObserver(syncDemo).observe(document.body)
 window.addEventListener('pagehide', () => {
-  if (session?.first) stop()
+  if (session) stop()
   comparison?.abort()
-  prepared?.cancel()
-  prepared = null
+  releaseResources()
 })
 
-fetch('catalog.json').then(response => {
+fetch('catalog.json', {cache:'no-cache'}).then(response => {
   if (!response.ok) throw Error('Catalog HTTP '+response.status)
   return response.json()
 }).then(configure).catch(error => {

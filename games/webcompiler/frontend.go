@@ -1,6 +1,6 @@
 //go:build js && wasm
 
-package main
+package webcompiler
 
 import (
 	"bytes"
@@ -52,7 +52,7 @@ func (imp xgoImporter) Import(path string) (*types.Package, error) {
 	case spxPath + "/pkg/scratchcompat":
 		data = scratchTypes
 	default:
-		return nil, fmt.Errorf("XGo import %q is unavailable in this Worker", path)
+		return nil, fmt.Errorf("XGo import %q is unavailable in the browser", path)
 	}
 	return gcexportdata.Read(bytes.NewReader(data), imp.fset, imp.pkgs, path)
 }

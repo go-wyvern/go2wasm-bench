@@ -24,6 +24,6 @@ if [[ "$hz" == 60 ]]; then
     node games/browser/compile.cjs "$web" "$work/xbp" "$build" "$out/browser.json" "$2"
 fi
 cp -R "$web" "$work/replacement"
-cp "$build/ispx.wasm" "$work/replacement/"
+cp "$build/ispx-lite.wasm" "$work/replacement/ispx.wasm"
 node games/browser/measure.cjs "$web" "$work/xbp" "$out/ixgo.json" --auto --hz "$hz"
 node games/browser/measure.cjs "$work/replacement" "$work/xbp" "$out/go2wasm.json" --auto --hz "$hz" --guest-dir "$build"

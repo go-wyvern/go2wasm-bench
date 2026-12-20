@@ -23,6 +23,9 @@ import (
 //go:embed host.wasm
 var linkedHost []byte
 
+// Reuse machine code, but create a new heap and function table for each game.
+var hostModule js.Value
+
 type stage struct {
 	spx.Game
 	watches               map[[2]string]int
@@ -77,7 +80,10 @@ func buildGuest(host, wasm []byte) error {
 		return err
 	}
 	instance := web.Get("Instance")
-	s.host = instance.New(module(linkedHost)).Get("exports")
+	if hostModule.IsUndefined() {
+		hostModule = module(linkedHost)
+	}
+	s.host = instance.New(hostModule).Get("exports")
 	defer func() {
 		if current != s {
 			s.releaseSensors()

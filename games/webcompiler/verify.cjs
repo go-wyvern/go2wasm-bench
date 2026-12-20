@@ -1,37 +1,82 @@
-// Run the published Worker entry with local files in Node. No browser timing
-// thresholds here. Fail deployment on missing stages or a different guest.
+// Exercise the actual published Worker and both runtime variants. Compare
+// module bytes rather than timing a browser pipeline in Node.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const {on} = require('node:events')
+const {Worker, isMainThread, parentPort} = require('node:worker_threads')
 const play = path.resolve(process.argv[2])
 const file = name => path.join(play, name)
 const read = name => fs.readFileSync(file(name))
-const key = 'games/30746682'
-const contents = require(file('fflate.js')).unzipSync(read(key+'.zip'))
-assert(!contents['game.wasm'])
-const indexes = Object.fromEntries(Object.entries(contents).filter(([name]) => name.endsWith('/index.json')))
-const scripts = read(key+'.json').toString('utf8')
-const steps = []
-const timeout = setTimeout(() => { throw Error('Worker timed out') }, 60000)
-global.self = global
-global.importScripts = name => require(file(name))
-global.fetch = async name => {
-  assert.equal(name, 'compiler.wasm')
-  return new Response(read(name), {headers: {'Content-Type':'application/wasm'}})
+
+if (!isMainThread) {
+  global.self = global
+  global.importScripts = name => require(file(name))
+  global.postMessage = (data, transfer) => parentPort.postMessage(data, transfer)
+  require(file('compiler.worker.js'))
+  parentPort.on('message', data => self.onmessage({data}))
+} else {
+  const timeout = setTimeout(() => { throw Error('Player verification timed out') }, 90000)
+  verify().finally(() => clearTimeout(timeout))
 }
-global.postMessage = ({step, ms, guest, error}) => {
-  if (error) throw Error(error)
-  if (step) {
-    assert(Number.isFinite(ms) && ms >= 0)
-    steps.push(step)
-    return
+
+function project(id) {
+  const key = 'games/'+id
+  const contents = require(file('fflate.js')).unzipSync(read(key+'.zip'))
+  assert(!contents['game.wasm'])
+  const indexes = Object.fromEntries(Object.entries(contents).filter(([name]) => name.endsWith('/index.json')))
+  return {scripts:read(key+'.json').toString('utf8'), indexes, guest:read(key+'.wasm')}
+}
+
+async function verify() {
+  const full = await WebAssembly.compile(read('ispx.wasm'))
+  const lite = await WebAssembly.compile(read('ispx-lite.wasm'))
+  const worker = new Worker(__filename, {argv:[play]})
+  const messages = on(worker, 'message')
+  async function receive(id, step) {
+    const {value:[message]} = await messages.next()
+    assert.equal(message.id, id)
+    assert.equal(message.step, step, message.error)
+    if (step) assert(Number.isFinite(message.ms) && message.ms >= 0)
+    return message
   }
-  assert.deepEqual(steps, ['ready','deps','xgo','scene','wasm'])
-  assert(WebAssembly.validate(guest))
-  assert(read(key+'.wasm').equals(guest), 'Worker output differs from the released 30746682 guest')
-  console.log('Verified 30746682 live build,', guest.length, 'bytes')
-  clearTimeout(timeout)
+  try {
+    worker.postMessage({module:full})
+    await receive(undefined, 'ready')
+    await receive(undefined, 'deps')
+    // A failed project must not poison the next one in a reusable Worker.
+    worker.postMessage({id:'invalid', scripts:'{', indexes:{}})
+    assert((await receive('invalid')).error)
+    for (const id of ['257','30746682','257']) {
+      const {scripts, indexes, guest} = project(id)
+      worker.postMessage({id, scripts, indexes})
+      for (const step of ['xgo','scene','wasm']) await receive(id, step)
+      const result = await receive(id)
+      assert.ifError(result.error)
+      assert(WebAssembly.validate(result.guest))
+      assert(guest.equals(result.guest), 'Worker output differs from the released guest '+id)
+      console.log('Verified live build', id, guest.length, 'bytes')
+    }
+  } finally {
+    await messages.return()
+    await worker.terminate()
+  }
+
+  require(file('compiler_exec.js'))
+  const {scripts, indexes, guest} = project('257')
+  const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
+  for (const module of [full, lite]) {
+    const go = new Go()
+    delete global.ispx_build
+    // Each Go runtime registers its callbacks before yielding to the host.
+    go.run(await WebAssembly.instantiate(module, go.importObject))
+    assert.equal(global.ispx_compile, undefined)
+    const result = global.ispx_build({...source, ...indexes})
+    if (module === lite) assert.match(result.message, /ispx-lite requires/)
+    else assert.ifError(result)
+    // Bundled Wasm takes priority, even when project sources are invalid.
+    assert.ifError(global.ispx_build({...indexes, 'main.spx': Buffer.from('?'), 'game.wasm': guest}))
+    assert.equal(global.ispx_guest_updates, 0)
+  }
+  console.log('Verified direct source build and full/lite guest loading')
 }
-global.close = () => {}
-require(file('compiler.worker.js'))
-global.onmessage({data:{scripts,indexes}})

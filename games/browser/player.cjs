@@ -1,0 +1,121 @@
+// Smoke-test a built Pages tree. Timings are diagnostic only, never archived
+// as a benchmark. Run with the same CHROME_PATH and NODE_PATH as compile.cjs.
+'use strict'
+const {chromium} = require('playwright-core')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const http = require('node:http')
+const {once} = require('node:events')
+
+if (!process.argv[2]) throw Error('Usage: node games/browser/player.cjs public/play')
+const root = path.resolve(process.argv[2])
+const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',
+  '.wasm':'application/wasm', '.zip':'application/zip', '.png':'image/png'}
+const server = http.createServer((req,res) => {
+  const {pathname} = new URL(req.url, 'http://127.0.0.1')
+  if (pathname === '/mark.svg' || pathname === '/favicon.ico') return res.writeHead(204).end()
+  const file = path.resolve(root, pathname === '/play/' ? 'index.html' : pathname.slice('/play/'.length))
+  if (!pathname.startsWith('/play/') || !file.startsWith(root+path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile()) {
+    return res.writeHead(404).end()
+  }
+  // Disable ordinary HTTP caching so a reload must use the player's Cache API.
+  res.writeHead(200, {'Content-Type':types[path.extname(file)] || 'application/octet-stream', 'Cache-Control':'no-store'})
+  const stream = fs.createReadStream(file)
+  stream.on('error', err => res.destroy(err)).pipe(res)
+  res.on('close', () => stream.destroy())
+})
+
+async function check(browser, live) {
+  const page = await browser.newPage({viewport:{width:1400,height:1000}})
+  const mode = live ? 'live' : 'precompiled'
+  const host = live ? 'ispx.wasm' : 'ispx-lite.wasm'
+  const runtime = ['engine.wasm','engine.zip',host]
+  const errors = [], requests = [], workers = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status()+' '+r.url()) })
+  page.on('requestfailed', r => errors.push(r.failure()?.errorText+' '+r.url()))
+  page.on('request', r => requests.push(new URL(r.url())))
+  page.on('worker', w => workers.push(new URL(w.url()).pathname))
+  const count = file => requests.filter(u => u.pathname === '/play/'+file).length
+  const base = 'http://127.0.0.1:'+server.address().port+'/play/'
+  await page.goto(base+'?game=257&lang=en'+(live?'&mode=source':''), {waitUntil:'domcontentloaded'})
+  let session
+  for (const [step,game] of [['cold','257'],['switch','30746682'],['back','257'],['reload','257']]) {
+    if (step === 'reload') {
+      // Cache writes finish asynchronously after the response has been read.
+      await page.waitForFunction(async urls => (await Promise.all(urls.map(url=>caches.match(url)))).every(Boolean),
+        requests.filter(url => runtime.includes(path.basename(url.pathname))).map(url=>url.href))
+      await page.reload({waitUntil:'domcontentloaded'})
+    } else if (step !== 'cold') {
+      await page.selectOption('#games', game)
+    }
+    await page.waitForFunction(game => {
+      const state = document.querySelector('#player')?.dataset.state
+      if (state === 'error') throw Error(document.querySelector('#message').textContent)
+      const start = document.querySelector('#startGameBtn')
+      return document.querySelector('#gameID')?.textContent === '#'+game &&
+        (state==='loading' || state==='playing' || start && !start.disabled)
+    }, game)
+    await page.evaluate(() => {
+      const start = document.querySelector('#startGameBtn')
+      if (!start.disabled) start.click()
+    })
+    await page.waitForFunction(() => {
+      const state = document.querySelector('#player').dataset.state
+      const win = document.querySelector('#screen iframe')?.contentWindow
+      if (state === 'error' || win?.ispx_guest_error) throw Error(document.querySelector('#message').textContent || 'Guest failed')
+      return state === 'playing' && win?.ispx_guest_updates >= 3
+    })
+    const {current,timings} = await page.evaluate(() => {
+      const win = document.querySelector('#screen iframe').contentWindow
+      const current = [performance.timeOrigin,win.performance.timeOrigin]
+      const timings = Object.fromEntries(['startup','readyTime','xgoTime','compileTime']
+        .map(id => [id,document.getElementById(id).textContent.trim()]))
+      const done = id => document.getElementById(id).hasAttribute('data-done')
+      for (const id of ['gameProgress','spxProgress']) {
+        if (document.getElementById(id).value !== 100) throw Error(id+' incomplete')
+      }
+      if (!done('engineStatus') || !done('hostStatus')) throw Error('Missing SPX setup progress')
+      return {current,timings}
+    })
+    if (step === 'cold') session = current
+    if (step === 'switch' || step === 'back') {
+      assert.deepEqual(current,session,'player or SPX frame navigated')
+      if (live) assert.equal(timings.readyTime,'Reused')
+    }
+    console.log(mode,game,step,JSON.stringify(timings))
+    assert(parseFloat(timings.startup)>0)
+    if (live) assert(parseFloat(timings.xgoTime)>0 && parseFloat(timings.compileTime)>0)
+    assert.deepEqual(errors,[])
+    const documents = step === 'reload' ? 2 : 1
+    assert.equal(count('runner.html'),documents)
+    assert.equal(workers.filter(p => p==='/play/compiler.worker.js').length,live ? documents : 0)
+    assert.equal(count('compiler.worker.js'),live ? documents : 0)
+    for (const name of runtime) {
+      assert.equal(count(name),1,name+' must load once, including reload')
+      assert.match(requests.find(u=>u.pathname==='/play/'+name).searchParams.get('v'),/^[a-f0-9]{64}$/)
+    }
+    for (const name of ['compiler.wasm','ixcompiler.wasm',live?'ispx-lite.wasm':'ispx.wasm']) assert.equal(count(name),0,name)
+    assert(count('games/'+game+'.zip')>0)
+    assert(count('games/'+game+(live?'.json':'.wasm'))>0)
+    assert.equal(count('games/'+game+(live?'.wasm':'.json')),0)
+  }
+  await page.close()
+}
+
+async function main() {
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const browser = await chromium.launch({executablePath:chrome,headless:true,chromiumSandbox:true,
+    args:process.platform==='linux'?['--use-angle=swiftshader']:[]})
+  try {
+    for (const live of [true,false]) await check(browser,live)
+  } finally {
+    await browser.close()
+  }
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

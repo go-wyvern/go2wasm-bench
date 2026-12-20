@@ -36,8 +36,8 @@ def combine(folder, sha, run_id, attempt):
     with MANIFEST.open(newline="") as f:
         ids = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
     browser = join(parts(60), "browser", ids)
-    for key in ("compiler", "ixcompiler"):
-        if module(build / (key + ".wasm"))["sha256"] != browser[key + "SHA256"]:
+    for key, name in (("compiler", "ispx.wasm"), ("ixcompiler", "ixcompiler.wasm")):
+        if module(build / name)["sha256"] != browser[key + "SHA256"]:
             raise ValueError(f"browser did not load the expected {key}")
 
     def measure(hz):

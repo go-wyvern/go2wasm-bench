@@ -6,7 +6,7 @@ export async function loadCompilers(signal) {
     if (!response.ok) throw Error(name + ' HTTP ' + response.status)
     return WebAssembly.compileStreaming(response)
   }
-  const [go2wasm, ixgo] = await Promise.all([load('compiler.wasm'), load('ixcompiler.wasm')])
+  const [go2wasm, ixgo] = await Promise.all([load('ispx.wasm'), load('ixcompiler.wasm')])
   return {go2wasm, ixgo}
 }
 

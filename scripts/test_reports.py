@@ -264,11 +264,15 @@ class Reports(unittest.TestCase):
             (root / "lab").mkdir()
             (root / "lab/index.js").write_text("return fflate.unzipSync(new Uint8Array(zipped))")
             (root / "catalog.json").write_text('{"games":[{"id":"72"}]}')
-            for file in ("engine.zip", "engine.wasm", "ispx.wasm"):
+            for file in ("engine.zip", "engine.wasm", "ispx.wasm", "ispx-lite.wasm"):
                 (root / file).write_bytes(b"runtime")
             (root / "game.js").write_text(
-                "fetch(this.wasmURL('ispx.wasm')); fetch(this.assetURLs[this.packName]); "
-                "await fetch(url); fetch(other);"
+                "const logicReady = !this.workerMode && !this.minigameMode "
+                "? fetch(this.wasmURL('ispx.wasm')) : null;\n"
+                "fetch(this.assetURLs[this.packName]); await fetch(url); fetch(other);\n"
+                "if (this.minigameMode) {} else {\n"
+                "            const { instance } = await WebAssembly.instantiateStreaming(logicReady, imports);\n"
+                "}\nthis.onProgress(0.5);\n\n        await profiler.profile('engine.init', init);"
             )
             assets = root / "games"
             assets.mkdir()
@@ -282,6 +286,8 @@ class Reports(unittest.TestCase):
             self.assertEqual((assets / "72.wasm").read_bytes(), b"module")
             catalog = json.loads((root / "catalog.json").read_text())
             self.assertEqual(catalog["engineBytes"], 3 * len(b"runtime"))
+            self.assertEqual(catalog["runtime"]["ispx-lite.wasm"]["sha256"], hashlib.sha256(b"runtime").hexdigest())
+            self.assertEqual(catalog["runtime"]["ispx.wasm"]["bytes"], len(b"runtime"))
             self.assertEqual(catalog["games"][0]["assetBytes"], (assets / "72.zip").stat().st_size)
             self.assertEqual(catalog["games"][0]["scriptBytes"], (assets / "72.json").stat().st_size)
             script = (root / "game.js").read_text()
@@ -303,7 +309,7 @@ class Reports(unittest.TestCase):
             assets = root / "games/player"
             for folder in (assets, root / "data/games-history", root / "play/games"):
                 folder.mkdir(parents=True)
-            for name in ("index.html", "player.js", "fps.js", "player.css"):
+            for name in ("index.html", "player.js", "fps.js", "player.css", "session.js", "loader.js"):
                 (assets / name).write_text("new")
             player = root / "play"
             (player / "index.html").write_text("lab")

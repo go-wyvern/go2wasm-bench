@@ -1,32 +1,26 @@
-// Each Worker prepares the shared dependencies before it sees a game's
-// source. A build never reads the corresponding precompiled guest.
+// The page compiles ispx.wasm once. This Worker gets its own Go heap and
+// shares the immutable Wasm module with the running SPX instance.
 const started = performance.now()
-const project = new Promise(resolve => {
-  self.onmessage = ({data}) => resolve(data)
-})
-self.onProject = ready => {
-  project.then(({scripts, indexes}) => {
-    self.scripts = scripts
-    self.indexes = indexes
-    ready()
-  })
-}
-self.progress = (step, ms) => postMessage({step, ms: step === 'ready' ? ms - started : ms})
+importScripts('compiler_exec.js')
+self.ispxCompilerWorker = true
+let active
+self.progress = (step, ms) => postMessage({id: active, step, ms: step === 'ready' ? ms - started : ms})
 
-async function build() {
+self.onmessage = async ({data}) => {
+  const {module, id, scripts, indexes} = data
   try {
-    importScripts('compiler_exec.js')
-    const go = new Go()
-    const response = await fetch('compiler.wasm')
-    if (!response.ok) throw Error('Compiler HTTP ' + response.status)
-    const {instance} = await WebAssembly.instantiateStreaming(response, go.importObject)
-    await go.run(instance)
-    if (self.buildError || !self.guest) throw Error(self.buildError || 'No guest produced')
-    postMessage({guest: self.guest}, [self.guest.buffer])
+    if (module) {
+      const go = new Go()
+      await go.run(await WebAssembly.instantiate(module, go.importObject))
+      throw Error(self.buildError || 'Compiler stopped')
+    }
+    active = id
+    const guest = self.ispx_compile(scripts, indexes)
+    if (guest instanceof Error) throw guest
+    postMessage({id, guest}, [guest.buffer])
   } catch (error) {
-    postMessage({error: error.message || String(error)})
+    postMessage({id, error: error.message || String(error)})
   } finally {
-    self.close()
+    active = undefined
   }
 }
-build()

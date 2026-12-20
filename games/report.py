@@ -137,11 +137,14 @@ def merge(compiled, original, replacement, web, build, browser):
         raise ValueError("expected matching browser settings and FPS protocol")
     engine = module(web / "engine.wasm", (original, "engine"), (replacement, "engine"))
     ixgo = module(web / "ispx.wasm", (original, "ispx"))
-    go2wasm = module(build / "ispx.wasm", (replacement, "ispx"))
+    runtime = build / "ispx-lite.wasm"
+    if not runtime.exists():  # Standalone runtime-only builds and older reports.
+        runtime = build / "ispx.wasm"
+    go2wasm = module(runtime, (replacement, "ispx"))
     if ixgo["sha256"] != ORIGINAL or go2wasm["sha256"] == ORIGINAL:
         raise ValueError("expected original ixgo and replacement go2wasm ispx.wasm")
     shared = module(build / "host.wasm", (replacement, "host"))
-    if (build / "host.wasm").read_bytes() not in (build / "ispx.wasm").read_bytes():
+    if (build / "host.wasm").read_bytes() not in runtime.read_bytes():
         raise ValueError("player does not contain the measured host")
     # Report ispx.wasm on each side. hostBytes describes the embedded host, already included in ispx.wasm.
     hosts = {

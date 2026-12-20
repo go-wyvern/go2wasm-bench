@@ -93,8 +93,11 @@
               <div class="downloads">
                 <label for="gameProgress"><span data-zh="游戏资源">Game assets</span><span id="gamePercent"></span></label>
                 <progress id="gameProgress" max="100"></progress>
-                <label for="spxProgress"><span data-zh="SPX 运行时">SPX runtime</span><span id="spxPercent"></span></label>
+                <label for="spxProgress"><span data-zh="SPX 下载">SPX download</span><span id="spxPercent"></span></label>
                 <progress id="spxProgress" max="100"></progress>
+                <div class="stage" id="compiling"><span data-zh="游戏编译">Game build</span><b id="compileStatus"></b></div>
+                <div class="stage"><span data-zh="宿主实例化">Host instance</span><b id="hostStatus"></b></div>
+                <div class="stage"><span data-zh="引擎初始化">Engine setup</span><b id="engineStatus"></b></div>
               </div>
               <p id="message" role="status"></p>
             </div>
@@ -129,7 +132,7 @@
         </div>
         <div class="module">
           <h3><svg><use href="#stack"/></svg>HOST</h3>
-          <div class="row"><a class="filename" href="ispx.wasm" download>ispx.wasm</a><b id="hostSize">—</b></div>
+          <div class="row"><a class="filename" id="hostFile" href="ispx.wasm" download>ispx.wasm</a><b id="hostSize">—</b></div>
           <p data-zh="提供 SPX 运行时、共享内存和函数表。">Runs SPX and shares memory and the function table with the guest.</p>
         </div>
         <div class="module">

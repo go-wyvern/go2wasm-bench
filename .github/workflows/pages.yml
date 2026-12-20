@@ -62,7 +62,7 @@ jobs:
           set -eu
           bundles="$RUNNER_TEMP/favorite"
           mkdir -p "$bundles" public/play
-          compiler=b35a4d1ba6d32fde498ba5dd7952124da10db49e
+          compiler=941192c40fe49cf5ba4f968b6347221450798084
           gh release download spx-favorite-ad57f77 -p 'favorite-*.zip' -p 'scripts.zip' --dir "$bundles"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/favorite.sha256")
           while read -r digest archive; do
@@ -84,12 +84,12 @@ jobs:
           )
           python3 -B games/static.py --install-player public/play "$compiler" "$work/build"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/scripts.sha256")
-          python3 -B games/sources.py install "$bundles/scripts.zip" public/play
-      - name: Build the browser compiler and verify a live guest
+      - name: Build both ispx variants and verify live builds against released guests
         if: steps.save.outputs.publish == 'true'
         run: |
           sh games/webcompiler/build.sh public/play
           sh games/ixcompiler/build.sh public/play
+          python3 -B games/sources.py install "$RUNNER_TEMP/favorite/scripts.zip" public/play
           node games/webcompiler/verify.cjs public/play
       - uses: actions/upload-pages-artifact@v5
         if: steps.save.outputs.publish == 'true'

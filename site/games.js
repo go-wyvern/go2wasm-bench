@@ -249,8 +249,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
         <p class="note">${t('Both timings exclude Web Worker startup and XGo → Go. “After setup” compares ixgo’s LoadFile + NewInterp with guest compilation. “Including dependencies” also counts ispx.NewContext and ispx.Init for ixgo and PrepareGuest for go2wasm.',
           '两种口径都不含 Web Worker 启动和 XGo → Go。「依赖就绪后」对比 ixgo 的 LoadFile + NewInterp 和游戏模块编译。「含依赖」另计 ixgo 的 ispx.NewContext 和 ispx.Init，以及 go2wasm 的 PrepareGuest。')}</p>
         ${workload!=='replay' && report.idleConfig?.reusedFrom ? `<p class="note">${t('Unchanged host and guest bytes. No-input FPS measurements from', '宿主与游戏模块逐字节一致，无输入帧率沿用')} ${revision(report.idleConfig.reusedFrom)} ${t('were retained.', '的浏览器实测。')}</p>` : ''}
-        <p class="note">${t('Both configurations use the official SPX 4.0.4 renderer. The experimental go2wasm setup replaces the original ixgo ispx.wasm. The shared host is included in ispx.wasm. The Guest adapter and game scripts form a separate game.wasm.',
-          '两套配置都使用官方 SPX 4.0.4 渲染器。go2wasm 实验版替换原版 ixgo 的 ispx.wasm，共享 Host 已计入 ispx.wasm。游戏脚本与适配层单独生成 game.wasm。')}</p>
+        <p class="note">${t('Both configurations use the official SPX 4.0.4 renderer. The go2wasm playback size includes the shared host. Precompiled runs use ispx-lite.wasm as ispx.wasm. Live compilation uses the full host. The Guest adapter and game scripts form a separate game.wasm.',
+          '两套配置都使用官方 SPX 4.0.4 渲染器。go2wasm 的播放体积包含共享宿主。预编译回放以 ispx-lite.wasm 替换原版 ispx.wasm，实时编译使用完整版。游戏脚本与适配层单独生成 game.wasm。')}</p>
         <p class="note">${dual ? t(
           'FPS counts WebGL draws. UPS counts completed SPX engine updates per second. Simulation speed is UPS divided by the replay rate. At 1× one simulated second takes one real second. Script loops can span several updates.',
           'FPS 统计每秒绘制帧数，UPS 统计每秒完成的 SPX 引擎逻辑更新次数。模拟倍速等于 UPS 除以回放频率，1× 表示模拟时间与真实时间同步。一轮脚本可能跨多次更新。')

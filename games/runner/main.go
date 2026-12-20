@@ -17,7 +17,7 @@
  */
 
 // Adapted from SPX v4.0.4 pkg/ispx/bridge_js.go. The Godot lifecycle and
-// input session API are unchanged. Scripts arrive as compiled Wasm modules.
+// input session API are unchanged. An existing game.wasm takes priority over the project sources.
 package main
 
 import (
@@ -35,6 +35,9 @@ import (
 )
 
 func main() {
+	if compilerMode() {
+		return
+	}
 	registerJSFunc("ispx_build", ispxBuild)
 	registerJSFunc("ispx_start", ispxStart)
 	registerJSFunc("ispx_stop", ispxStop)
@@ -105,8 +108,15 @@ func guestFiles(input js.Value) (fstest.MapFS, []byte, []byte, error) {
 		}
 		wasm = pair.Guest
 	}
+	if wasm == nil {
+		var err error
+		wasm, err = compileSources(files)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+	}
 	if len(wasm) == 0 {
-		return nil, nil, nil, errors.New("需要 game.wasm")
+		return nil, nil, nil, errors.New("empty game.wasm")
 	}
 	return files, host, wasm, nil
 }

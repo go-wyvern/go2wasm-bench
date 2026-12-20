@@ -1,7 +1,6 @@
 //go:build ignore
 
-// Run from games/webcompiler before the js/wasm build:
-// go run -tags go2wasm_wide gen.go "$(go list -m -f '{{.Dir}}' github.com/goplus/spx/v4)" <ispx.wasm>
+// Generate the exact type exports and host ABI for the merged player.
 package main
 
 import (
@@ -17,8 +16,8 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 3 {
-		log.Fatal("usage: go run -tags go2wasm_wide gen.go <spx-module-directory> <ispx.wasm>")
+	if len(os.Args) != 4 {
+		log.Fatal("usage: go run -tags go2wasm_wide gen.go <spx-module-directory> <ispx.wasm|host.wasm> <host-output>")
 	}
 	host, err := adapter.Host()
 	if err != nil {
@@ -29,9 +28,9 @@ func main() {
 		log.Fatal(err)
 	}
 	if !bytes.Contains(player, host) {
-		log.Fatal("the generated scene host does not match the one embedded in ispx.wasm")
+		log.Fatal("the generated scene host does not match the supplied host or player")
 	}
-	if err := os.WriteFile("scene.wasm", host, 0644); err != nil {
+	if err := os.WriteFile(os.Args[3], host, 0644); err != nil {
 		log.Fatal(err)
 	}
 	root := filepath.Join(os.Args[1], "pkg/ispx/internal/pkg/github.com/goplus/spx/v4")

@@ -11,6 +11,7 @@ import zipfile
 
 from prepare import MANIFEST
 from serve import local_file
+from session import patch_runtime
 
 
 def favorites():
@@ -90,12 +91,19 @@ def install(archive, player):
     sdk = re.search(r"^\s*github.com/go-wyvern/go2wasm v\S+-([0-9a-f]{12})$", mod, re.M)
     if not sdk:
         raise ValueError("expected a pinned go2wasm pseudo-version")
-    path = player / "catalog.json"
-    catalog = json.loads(path.read_text(encoding="utf-8"))
+    catalog_path = player / "catalog.json"
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     # Response streams expose decoded bytes, even when Pages compresses
     # the HTTP response. Record final sizes after separating the bundles.
-    catalog["engineBytes"] = sum((player / name).stat().st_size
-                                 for name in ("engine.zip", "engine.wasm", "ispx.wasm"))
+    catalog["runtime"] = {}
+    for name in ("engine.zip", "engine.wasm", "ispx.wasm", "ispx-lite.wasm"):
+        path = player / name
+        with path.open("rb") as f:
+            digest = hashlib.file_digest(f, "sha256").hexdigest()
+        catalog["runtime"][name] = dict(bytes=path.stat().st_size, sha256=digest)
+    catalog["hostBytes"] = catalog["runtime"]["ispx.wasm"]["bytes"]
+    catalog["engineBytes"] = sum(catalog["runtime"][k]["bytes"]
+                                 for k in ("engine.zip", "engine.wasm", "ispx.wasm"))
     for row in catalog["games"]:
         row["assetBytes"] = (games / (row["id"] + ".zip")).stat().st_size
         row["scriptBytes"] = (games / (row["id"] + ".json")).stat().st_size
@@ -109,9 +117,9 @@ def install(archive, player):
         if code.count(call) != 1:
             raise ValueError("expected SPX 4.0.4 runtime downloads")
         code = code.replace(call, call.replace("fetch(", "(this.config.fetchAsset || fetch)("))
-    runner.write_text(code, encoding="utf-8")
+    runner.write_text(patch_runtime(code), encoding="utf-8")
     catalog["liveCommit"] = sdk[1]
-    path.write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
+    catalog_path.write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Installed {len(keys)} Favorite games with separate scripts, assets and modules")
 
 
