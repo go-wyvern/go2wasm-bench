@@ -1,0 +1,104 @@
+name: Benchmark
+on:
+  workflow_call:
+    inputs:
+      revision:
+        description: Pinned go2wasm-bench revision
+        type: string
+        required: true
+    outputs:
+      sha:
+        value: ${{ jobs.report.outputs.sha }}
+      run:
+        value: ${{ jobs.report.outputs.run }}
+      artifact:
+        value: ${{ jobs.report.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  survey:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [run, examples, packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: compiler
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/go2wasm-bench
+          ref: ${{ inputs.revision }}
+          path: bench
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.0'
+          cache-dependency-path: |
+            compiler/go.sum
+            bench/packages/go.sum
+      - name: Exercise the exact checkout
+        env:
+          SUITE: ${{ matrix.suite }}
+          GO2WASM_REPORT_DIR: ${{ runner.temp }}/results
+        run: |
+          test "$(git -C compiler rev-parse HEAD)" = "$GITHUB_SHA"
+          if [ "$SUITE" = packages ]; then
+            python3 bench/scripts/packages.py compiler "$GO2WASM_REPORT_DIR/packages.json"
+          else
+            sh bench/scripts/test-go.sh compiler "$SUITE"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: suite-${{ matrix.suite }}
+          path: ${{ runner.temp }}/results/
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  report:
+    needs: survey
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.read.outputs.sha }}
+      run: ${{ steps.read.outputs.run }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/go2wasm-bench
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: suite-*
+          path: out
+          merge-multiple: true
+      - id: read
+        run: |
+          python3 scripts/summary.py out "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "sha=$(jq -r .sha out/summary.json)" >> "$GITHUB_OUTPUT"
+          echo "run=$(jq -r '.run | "\(.passed)/\(.eligible)"' out/summary.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        id: upload
+        with:
+          name: benchmark-${{ github.sha }}
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
+          path: |
+            out/summary.json
+            out/testdir.csv
+            out/examples.csv
+            out/packages.json
+      - name: Enforce the suite checks after preserving the diagnostics
+        if: needs.survey.result != 'success'
+        run: exit 1

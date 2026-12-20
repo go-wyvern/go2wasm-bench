@@ -1,0 +1,9 @@
+/out/
+/public/
+/packages/vendor/
+__pycache__/
+*.wasm
+*.xbp
+*.sb[23]
+*.zip
+.DS_Store
