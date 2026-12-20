@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "sha": "10c1d44c69c889edbc5c702f996749a15de4f5de",
+  "go": "go1.26.0",
+  "run": {
+    "total": 1006,
+    "eligible": 946,
+    "passed": 946,
+    "medianBytes": 290796.5,
+    "minBytes": 35,
+    "maxBytes": 4129839,
+    "sumBytes": 308985575
+  },
+  "compile": {
+    "total": 481,
+    "eligible": 476,
+    "passed": 454,
+    "medianBytes": 17406.0,
+    "minBytes": 50,
+    "maxBytes": 1209517,
+    "sumBytes": 26446111
+  },
+  "examples": {
+    "total": 672,
+    "eligible": 610,
+    "passed": 584,
+    "medianBytes": 957661.5,
+    "minBytes": 588213,
+    "maxBytes": 3225345,
+    "sumBytes": 561552542
+  },
+  "packages": {
+    "total": 7,
+    "passed": 7,
+    "items": [
+      {
+        "name": "difflib",
+        "package": "github.com/pmezard/go-difflib/difflib",
+        "module": "github.com/pmezard/go-difflib",
+        "version": "v1.0.0",
+        "bytes": 593724,
+        "gzip": 137955,
+        "result": "pass"
+      },
+      {
+        "name": "inflection",
+        "package": "github.com/jinzhu/inflection",
+        "module": "github.com/jinzhu/inflection",
+        "version": "v1.0.0",
+        "bytes": 1427513,
+        "gzip": 344998,
+        "result": "pass"
+      },
+      {
+        "name": "lru",
+        "package": "github.com/hashicorp/golang-lru/v2/simplelru",
+        "module": "github.com/hashicorp/golang-lru/v2",
+        "version": "v2.0.7",
+        "bytes": 64044,
+        "gzip": 20935,
+        "result": "pass"
+      },
+      {
+        "name": "snappy",
+        "package": "github.com/golang/snappy",
+        "module": "github.com/golang/snappy",
+        "version": "v0.0.4",
+        "bytes": 169163,
+        "gzip": 39838,
+        "result": "pass"
+      },
+      {
+        "name": "uniseg",
+        "package": "github.com/rivo/uniseg",
+        "module": "github.com/rivo/uniseg",
+        "version": "v0.2.0",
+        "bytes": 79699,
+        "gzip": 28128,
+        "result": "pass"
+      },
+      {
+        "name": "wordwrap",
+        "package": "github.com/mitchellh/go-wordwrap",
+        "module": "github.com/mitchellh/go-wordwrap",
+        "version": "v1.0.1",
+        "bytes": 474063,
+        "gzip": 109769,
+        "result": "pass"
+      },
+      {
+        "name": "xxhash",
+        "package": "github.com/cespare/xxhash/v2",
+        "module": "github.com/cespare/xxhash/v2",
+        "version": "v2.3.0",
+        "bytes": 131857,
+        "gzip": 31505,
+        "result": "pass"
+      }
+    ]
+  }
+}

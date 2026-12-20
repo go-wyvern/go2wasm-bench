@@ -1,0 +1,84 @@
+"""Mirror verified reports from the compiler's public, main-branch CI runs."""
+import io
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import zipfile
+
+from summary import summarize
+
+REPO = "go-wyvern/go2wasm"
+ROOT = Path(__file__).resolve().parents[1] / "reports"
+FILES = ("summary.json", "testdir.csv", "examples.csv", "packages.json")
+
+
+def api(path, *, binary=False):
+    data = subprocess.check_output(["gh", "api", f"repos/{REPO}/actions/{path}"])
+    return data if binary else json.loads(data)
+
+
+
+def coverage(artifact):
+    raw = api(f"artifacts/{int(artifact['id'])}/zip", binary=True)
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        if z.getinfo("coverage.out").file_size > 64 << 20:
+            raise ValueError("oversized coverage profile")
+        profile = z.read("coverage.out").decode().splitlines()
+    # -coverpkg records a block once for each binary. Count each statement once.
+    blocks = {}
+    for line in profile[1:]:
+        key, statements, count = line.rsplit(" ", 2)
+        blocks[key] = (int(statements), int(count) > 0 or blocks.get(key, (0, False))[1])
+    return dict(covered=sum(n for n, ok in blocks.values() if ok), total=sum(n for n, _ in blocks.values()))
+
+
+def mirror(run, artifact, profile):
+    sha = run["head_sha"]
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        data = api(f"artifacts/{int(artifact['id'])}/zip", binary=True)
+        # Never extract arbitrary archive paths or execute code in a report.
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for name in FILES:
+                info = z.getinfo(name)
+                if info.file_size > 8 << 20:
+                    raise ValueError("oversized result")
+                (folder / name).write_bytes(z.read(info))
+        if summarize(folder, sha) != json.loads((folder / "summary.json").read_text()):
+            raise ValueError("the summary does not match the downloaded data")
+        meta = dict(id=run["id"], date=run["created_at"], platform="linux/amd64",
+                    attempt=run["run_attempt"], conclusion=run["conclusion"])
+        if profile:
+            meta["coverage"] = coverage(profile)
+        (folder / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
+        shutil.copytree(folder, ROOT / sha, dirs_exist_ok=True)
+    print("Archived", sha, run["id"])
+
+
+def main():
+    # One report per SHA. Never publish PR artifacts or replace a newer rerun.
+    runs = api("workflows/ci.yml/runs?branch=main&status=completed&per_page=50")
+    for run in reversed(runs["workflow_runs"]):
+        sha = run["head_sha"]
+        if (run["event"] not in ("push", "workflow_dispatch") or
+                run["head_branch"] != "main" or run["head_repository"]["full_name"] != REPO or
+                not re.fullmatch("[0-9a-f]{40}", sha) or run["conclusion"] not in ("success", "failure")):
+            continue
+        path = ROOT / sha / "run.json"
+        if path.exists():
+            old = json.loads(path.read_text())
+            if (old["id"], old["attempt"]) >= (run["id"], run["run_attempt"]):
+                continue
+        items = api(f"runs/{run['id']}/artifacts")["artifacts"]
+        for item in items:
+            if item["name"] == f"benchmark-{sha}" and not item["expired"]:
+                profile = next((a for a in items if a["name"] == "coverage" and not a["expired"]), None)
+                mirror(run, item, profile)
+                break
+
+
+if __name__ == "__main__":
+    main()
