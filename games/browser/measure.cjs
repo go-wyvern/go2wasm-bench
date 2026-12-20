@@ -322,6 +322,7 @@ async function visible(page, mixed) {
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     const ctx = canvas.getContext('2d')
     ctx.drawImage(bitmap, 0, 0)
+    if (bitmap.width !== 480 || bitmap.height !== 360) return false
     // Exclude the material buttons, logo and border from the sand/water check.
     if (mixed) {
       const rgba = ctx.getImageData(52, 52, 376, 218).data
@@ -331,7 +332,7 @@ async function visible(page, mixed) {
         if (r > 220 && g > 220 && b < 180) sand++
         if (r < 45 && g < 45 && b > 220) water++
       }
-      return sand > 100 && water > 100
+      return sand > 100 && water > 100 && {sand, water}
     }
     const pixels = new Uint32Array(ctx.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer)
     return pixels.some(value => value !== pixels[0])
@@ -378,7 +379,12 @@ async function sample(browser, origin, replay) {
       for (let attempt = 0; attempt < 4; attempt++) {
         if (attempt) await page.waitForTimeout(500)
         if (error) return { status: error }
-        if (await visible(page, values.pointer || replay?.info.kind === 'sand-water')) {
+        const mixed = values.pointer || replay?.info.kind === 'sand-water'
+        const evidence = await visible(page, mixed)
+        if (evidence) {
+          // The compositor readback is outside the FPS window. Its area is
+          // a visual check, not a count of particles or simulation steps.
+          if (mixed) result.materialPixels = evidence
           const running = await page.evaluate(() => gameRunner.gameLifecycle?.completed === false)
           return error || !running ? { status: error || 'game_exit' } : result
         }

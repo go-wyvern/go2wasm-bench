@@ -1,5 +1,11 @@
 name: SPX sand and water controls
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      compiler:
+        description: Full SHA of an archived go2wasm revision (defaults to games/go.mod)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -32,7 +38,16 @@ jobs:
           curl -fsSL --retry 4 https://github.com/goplus/spx/releases/download/v4.0.4/spx_web.zip -o spx_web.zip
           echo "335d3112ec3257294f194e06489f9a3c10bfae336d44129ca9ac2e3d58285a17  spx_web.zip" | sha256sum -c -
           unzip -q spx_web.zip -d web
-      - name: Build the pinned player and guest
+      - name: Select archived compiler for this experiment
+        if: inputs.compiler != ''
+        working-directory: games
+        env:
+          COMPILER: ${{ inputs.compiler }}
+        run: |
+          [[ "$COMPILER" =~ ^[0-9a-f]{40}$ ]]
+          test -f "../data/runner-games/$COMPILER.json"
+          go get "github.com/go-wyvern/go2wasm@$COMPILER"
+      - name: Build the selected player and guest
         working-directory: games
         run: |
           work="$RUNNER_TEMP/probe"

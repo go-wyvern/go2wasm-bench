@@ -61,7 +61,7 @@ Use `--idle` instead of `--replay-dir` on both commands to reproduce the older s
 
 ## Sand and water controls
 
-The [manual workflow](../../.github/workflows/spx-profile.yml) builds the pinned version in `games/go.mod`, then alternates ixgo and go2wasm in three rounds on a single Linux runner. All runs check for both sand and water. [Raw round summaries](https://go-wyvern.github.io/go2wasm-bench/api/sand-water.json) identify the player, module, input and compiler revisions. The profile is an independent experiment excluded from the per-commit comparison.
+The [manual workflow](../../.github/workflows/spx-profile.yml) builds the pinned version in `games/go.mod` or a specified full compiler SHA with an existing Runner archive, then alternates ixgo and go2wasm in three rounds on a single Linux runner. All runs check for both sand and water. [Raw round summaries](https://go-wyvern.github.io/go2wasm-bench/api/sand-water.json) identify the player, module, input and compiler revisions. The profile is an independent experiment excluded from the per-commit comparison.
 
 | Mode | Canvas | Input and clock |
 | --- | --- | --- |
@@ -69,6 +69,8 @@ The [manual workflow](../../.github/workflows/spx-profile.yml) builds the pinned
 | Default | 480 × 360 | SPX fixed replay. Each engine update consumes a simulation tick. |
 
 In interactive play the go2wasm adapter runs frame-based script loops at the original 30 Hz cadence. At 60 draws per second there can be two draws per loop step. Fixed playback advances those loops on each update. `updateMeanMs` is wall time inside the synchronous `OnEngineUpdate` callback divided by the number of measured frames. It includes host calls. Subtracting that value from mean frame time leaves other engine work, rendering, browser scheduling and refresh waits. It cannot isolate GPU time. P90 frame time and the mean answer different questions about smoothness.
+
+After timing, the player checks the 480 × 360 screenshot and counts yellow and blue pixels in the 376 × 218 interior at (52, 52). The `materialPixels` fields exclude the buttons and walls. These areas can reveal different simulation progress under identical input. They measure visible coverage, not particle counts. The stock SPX scheduler may suspend a long loop across multiple engine updates. An engine draw therefore does not guarantee a completed particle update.
 
 To refresh the control panel, run the manual workflow and download the `spx-controls` artifact. The workflow validates every round and writes `sand-water.json`. Copy it to `data/sand-water.json` only after the corresponding compiler revision has a Runner archive. Pages cross-checks the engine, player, guest and input digests.
 

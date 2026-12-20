@@ -3,7 +3,7 @@
 set -euo pipefail
 work=$1
 report="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
-printf '### 30746682 · Chrome\n\n|Round|Mode|Player|FPS|Update ms/frame|Remaining ms/frame|P90 frame ms|\n|---|---|---|---:|---:|---:|---:|\n' >> "$report"
+printf '### 30746682 · Chrome\n\n|Round|Mode|Player|FPS|Update ms/frame|Remaining ms/frame|P90 frame ms|Sand px|Water px|\n|---|---|---|---:|---:|---:|---:|---:|---:|\n' >> "$report"
 for round in 1 2 3; do
     players=(ixgo go2wasm)
     if ((round % 2 == 0)); then players=(go2wasm ixgo); fi
@@ -24,11 +24,12 @@ filename, n, mode, name = sys.argv[1:]
 with open(filename) as f:
     row, = json.load(f)["games"]
 if row["status"] != "ok":
-    print(f'|{n}|{mode}|{name}|{row["status"]}|—|—|—|')
+    print(f'|{n}|{mode}|{name}|{row["status"]}|—|—|—|—|—|')
 else:
     work = sum(row["updatesMs"]) / row["frames"]
     rest = row["elapsedMs"] / row["frames"] - work
-    print(f'|{n}|{mode}|{name}|{row["fps"]:.2f}|{work:.2f}|{rest:.2f}|{row["frameTimeP90Ms"]:.2f}|')
+    px = row["materialPixels"]
+    print(f'|{n}|{mode}|{name}|{row["fps"]:.2f}|{work:.2f}|{rest:.2f}|{row["frameTimeP90Ms"]:.2f}|{px["sand"]}|{px["water"]}|')
 PY
         done
     done
