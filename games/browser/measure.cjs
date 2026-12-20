@@ -21,11 +21,11 @@ if ([replayDir, values.idle, values.auto, values.pointer].filter(Boolean).length
   throw Error('Use --auto, --replay-dir TESTDATA or --idle')
 }
 const captureDir = values['capture-dir']
-if (captureDir && !replayDir) throw Error('--capture-dir requires --replay-dir')
+if (captureDir && !replayDir && !values.auto) throw Error('--capture-dir requires --replay-dir or --auto')
 const useReplay = !values.idle && !values.pointer
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
-  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA [--capture-dir NEW_DIR] | --idle]')
+  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--capture-dir NEW_DIR] [--half-size]')
 }
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -79,7 +79,7 @@ function prepare(id) {
 
 const viewport = values['half-size'] ? { width: 240, height: 180 } : { width: 480, height: 360 }
 const timing = values.pointer ? { protocol: 'wall-clock-pointer-v1' } : useReplay ? { protocol: 'spx-input-replay-v1' } : {}
-if (values.auto || values.idle) Object.assign(timing, { warmupMs: 1000, windowMs: 3000 })
+if (values.idle) Object.assign(timing, { warmupMs: 1000, windowMs: 3000 })
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.zip': 'application/zip', '.png': 'image/png' }
 let selected, prepared
 const serve = http.createServer((req, res) => {
@@ -105,7 +105,7 @@ const serve = http.createServer((req, res) => {
 })
 
 // Executed entirely inside the official runner. No edits to the game or the runtime files.
-async function measure({ warmupMs, windowMs, replacement, replay, capture, pointer }) {
+async function measure({ warmupMs, windowMs, replacement, replay, capture, pointer, replayTimeout }) {
   const pause = ms => new Promise(r => setTimeout(r, ms))
   const canvas = document.getElementById('game-canvas')
   // Keep normal SPX timing for this separate control. Deliver the same
@@ -134,6 +134,7 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
     }
     await pause(Math.max(0, due(stop) - performance.now()))
   }
+  let confirmation
   let failure
   let phase = 'engine_error'
   const fail = status => { failure ||= status }
@@ -192,7 +193,14 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
       if (event === 'OnEngineUpdate') {
         pendingMs += performance.now() - start
         updates++
-        if (replay) tick = gameRunner.getInputSessionStatus().currentTick
+        if (replay) {
+          tick = gameRunner.getInputSessionStatus().currentTick
+          // Native SPX prompts consume browser keyboard events outside the
+          // input replay. Only allow the designated Enter during setup.
+          if (replay.info.confirmTick != null && tick === replay.info.confirmTick && !confirmation) {
+            confirmation = window.confirmPrompt().catch(() => fail('prompt_error'))
+          }
+        }
       }
       return result
     }
@@ -242,7 +250,11 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
     let before, guestStart, elapsedMs
     if (replay) {
       phase = 'replay_error'
-      const done = await gameRunner.waitInputSessionCompleted({timeoutMs:90000})
+      const done = await gameRunner.waitInputSessionCompleted({timeoutMs:replayTimeout})
+      if (replay.info.confirmTick != null) {
+        if (!confirmation) return { status: 'prompt_error' }
+        await confirmation
+      }
       const count = replay.info.frames
       if (done.phase !== 'completed' || !done.exhausted || !done.completed ||
           done.nextFrame !== count || done.currentTick !== count - 1 || done.frameCount !== count) {
@@ -250,7 +262,7 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
       }
       // A paused game can still receive display refreshes after EOF.
       // Use only real intervals between the first and last in-range draws.
-      if (draws.length < 3 || firstDraw !== replay.info.firstTick || lastTick !== count - 2) {
+      if (draws.length < 3 || draws.length !== count - 1 - replay.info.firstTick || firstDraw !== replay.info.firstTick || lastTick !== count - 2) {
         return { status: 'incomplete_draws', firstDraw, lastTick, frames }
       }
       before = startUpdates
@@ -331,6 +343,10 @@ async function sample(browser, origin, replay) {
   try {
     await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort())
     const page = await ctx.newPage()
+    const replayTimeout = Math.max(90000, Math.min(240000, (replay?.info.frames ?? 0) * 100))
+    if (replay?.info.confirmTick != null) {
+      await page.exposeFunction('confirmPrompt', () => page.keyboard.press('Enter', {delay:70}))
+    }
     if (process.env.SPX_TRACE) {
       page.on('console', msg=>console.error(msg.text().slice(0,500)))
       page.on('pageerror', e=>console.error(e))
@@ -341,7 +357,7 @@ async function sample(browser, origin, replay) {
     async function launch() {
       await page.goto(origin + '/runner.html')
       await page.addScriptTag({ url: origin + '/fflate.js' })
-      const result = await page.evaluate(measure, { ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replacement: !!guestDir, replay, capture: !!captureDir })
+      const result = await page.evaluate(measure, { ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replayTimeout, replacement: !!guestDir, replay, capture: !!captureDir })
       if (result.shots) {
         result.ticks = []
         for (const [tick,url] of result.shots) {
@@ -370,7 +386,7 @@ async function sample(browser, origin, replay) {
     }
     return await Promise.race([
       launch().catch(() => ({ status: error || 'runner_error' })),
-      new Promise(resolve => { timeout = setTimeout(() => resolve({ status: error || 'timeout' }), replay || values.pointer ? 115000 : 25000) })
+      new Promise(resolve => { timeout = setTimeout(() => resolve({ status: error || 'timeout' }), replay || values.pointer ? replayTimeout + 25000 : 25000) })
     ])
   } finally {
     clearTimeout(timeout)
@@ -417,7 +433,8 @@ async function run() {
       const replay = useReplay ? inputFor(replayDir, id, values.auto) : null
       if (replay) row.input = replay.info
       if (values.pointer) row.pathSHA256 = inputFor(null, id).info.sha256
-      if (useReplay && !values.auto && !replay) row.status = 'no_replay'
+      if (values.auto && !replay) throw Error('Missing gameplay input for ' + id)
+      if (useReplay && !replay) row.status = 'no_replay'
       if (!row.status) Object.assign(row, await sample(browser, origin, replay))
       prepared = undefined
       report.games.push(row)

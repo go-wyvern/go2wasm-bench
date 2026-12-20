@@ -74,6 +74,19 @@ def runtime(row, compiled, replacement):
                                   "frameTimeP90Ms", "intervalCount", *counters]}
     if replay:
         result.update(firstDraw=row["firstDraw"], lastTick=row["lastTick"])
+    if "updatesMs" in row:
+        # This is elapsed time inside the synchronous SPX update, including
+        # host calls. The remainder includes rendering, waits and scheduling.
+        costs = row["updatesMs"]
+        if (len(costs) != row["frames"] or any(type(t) not in (int, float)
+                or not math.isfinite(t) or t < 0 for t in costs)):
+            raise ValueError(f"{row['id']}: invalid dispatch timing")
+        if replay and (sum(costs) > row["elapsedMs"] + .01 or
+                       row["frames"] != row["lastTick"] - row["firstDraw"]):
+            raise ValueError(f"{row['id']}: inconsistent draw and update window")
+        result.update(updateMeanMs=sum(costs) / len(costs), updateP90Ms=sorted(costs)[math.ceil(.9*len(costs))-1],
+                      overBudget=sum(dt > 1000/60 for dt in intervals),
+                      buffer=row["buffer"], renderer=row["renderer"])
     if "retry" in row:
         result["retry"] = row["retry"]
     return result
@@ -88,6 +101,8 @@ def merge(compiled, original, replacement, web, build, browser):
             or compiled["ixgo"] != original["ixgo"] or replacement["player"] != "replacement"
             or any(r["spx"] != "v4.0.4" for r in (compiled, original, replacement))):
         raise ValueError("invalid build count or incompatible SPX releases")
+    if original.get("diagnostic") or replacement.get("diagnostic"):
+        raise ValueError("diagnostics are excluded from commit measurements")
     replay = original.get("protocol") == "spx-input-replay-v1"
     keys = ["chrome", "platform", "headless", "viewport"]
     if replay:
@@ -150,7 +165,8 @@ def merge(compiled, original, replacement, web, build, browser):
             raise ValueError(f"{key}: different replay inputs")
         if replay:
             if source:
-                game["replay"] = {k: source[k] for k in ("kind", "sha256", "firstTick", "frames", "fixedTimestep")}
+                game["replay"] = {k: source[k] for k in ("kind", "sha256", "firstTick", "frames", "fixedTimestep",
+                                                          "description", "confirmTick") if k in source}
             elif left[key]["status"] != "no_replay" or trial["status"] != "no_replay":
                 raise ValueError(f"{key}: missing replay input")
         game["runtime"] = {

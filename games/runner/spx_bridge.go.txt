@@ -185,6 +185,18 @@ func (s GuestStamp) apply(p *SpriteImpl) {
 	p.SetXYpos(s.X, s.Y)
 }
 
+// GuestEdgeAt borrows the prototype only during a synchronous query.
+// Restore both its pose and the engine proxy before any other query.
+func (p *SpriteImpl) GuestEdgeAt(s GuestStamp) bool {
+	saved := GuestStamp{X: p.Xpos(), Y: p.Ypos(), Heading: p.Heading(), Size: p.Size(), Rotation: p.GuestRotation(), Costume: p.CostumeIndex()}
+	defer func() {
+		saved.apply(p)
+		p.syncProxyForQuery()
+	}()
+	s.apply(p)
+	return p.Touching__2(Edge)
+}
+
 // A texture stamp inherits the viewport filter while a PNG sprite uses
 // nearest sampling. Only take this path for unrotated, pixel-aligned
 // 1:1 images. All other stamps keep SPX's full sprite/material path.

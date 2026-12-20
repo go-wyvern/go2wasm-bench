@@ -69,6 +69,14 @@ func (g *stage) sense(method string, args []js.Value) bool {
 		return p != nil && p == g.clickTarget
 	}
 	if p == nil {
+		// A clone can query the edge within onCloned before sync creates
+		// its SPX sprite. A loop that moves until it hits the edge may
+		// never yield to sync, so inspect its pose using the prototype.
+		proto := int(number(g.query[:], 0))
+		if method == "TouchEdge" && proto > 0 && proto < len(g.sprites) && g.sprites[proto] != nil {
+			f := func(i int) float64 { return number(g.query[:], i) }
+			return g.sprites[proto].GuestEdgeAt(spx.GuestStamp{X: f(1), Y: f(2), Heading: f(3), Size: f(4), Rotation: rotation[int(f(6))], Costume: int(f(7))})
+		}
 		return false
 	}
 	switch method {

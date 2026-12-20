@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 from statistics import median
 
-from report import MANIFEST, index, merge, module, runtime
+from report import MANIFEST, index, merge, module
 
 
 def join(parts, name, ids):
@@ -37,29 +37,17 @@ def combine(folder, sha, run_id, attempt):
             raise ValueError(f"browser did not load the expected {key}")
     for player in (left, right):
         if (player["platform"] != "linux" or player["protocol"] != "spx-input-replay-v1"
-                or player["warmupMs"] != 1000 or player["windowMs"] != 3000):
+                or player.get("diagnostic") or player["viewport"] != {"width": 480, "height": 360}):
             raise ValueError("unexpected SPX run configuration")
 
-    # Keep missing recordings distinct from failed playbacks. Validate the raw
-    # intervals before discarding them, just like the replay path in report.py.
-    inputs = set(json.loads(Path(__file__).with_name("browser").joinpath("inputs.json").read_text()))
-    inputs.add("30746682")
-    idle = {}
+    # Both players must see the same input, including the measurement
+    # window and any pre-game browser prompt. Never substitute an idle run.
     for a, b in zip(left["games"], right["games"]):
-        key = a["id"]
-        if bool(a.get("input")) != (key in inputs) or a.get("input") != b.get("input"):
-            raise ValueError(f"{key}: missing or mismatched replay")
-        if key not in inputs:
-            idle[key] = {"ixgo": runtime(a, "ok", False), "go2wasm": runtime(b, "ok", True)}
-            a["status"] = b["status"] = "no_replay"
+        if not a.get("input") or a["input"] != b.get("input"):
+            raise ValueError(f"{a['id']}: missing or mismatched replay")
     report = merge(compiled, left, right, payload / "web", build, browser)
-    for game in report["games"]:
-        if game["id"] in idle:
-            game["idle"] = idle[game["id"]]
-    config = report["runtimeConfig"]
-    config.update(runner="github-actions", runId=run_id, attempt=attempt)
-    report["idleConfig"] = dict(config, warmupMs=1000, windowMs=3000)
-    del report["idleConfig"]["protocol"]
+    report["runtimeConfig"].update(runner="github-actions", runId=run_id, attempt=attempt,
+                                   workload="gameplay-v1")
     return report
 
 
@@ -71,13 +59,16 @@ def summarize(report):
     print("| --- | ---: | ---: |")
     print("| Median browser build |", *(f"{median(g[k] for g in rows):.2f} ms |"
                                         for k in ("ixgoMs", "wasmMs")))
-    for mode, label in (("runtime", "SPX replay"), ("idle", "No input")):
-        group = [g[mode] for g in report["games"] if ("replay" in g) == (mode == "runtime")]
-        print("|", label, "· valid FPS |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
-                                            for k in ("ixgo", "go2wasm")))
-        for engine in ("ixgo", "go2wasm"):
-            if group and not any(r[engine]["status"] == "ok" for r in group):
-                raise ValueError(f"no valid {engine} {mode} samples")
+    group = [g["runtime"] for g in report["games"]]
+    print("| SPX replay · valid FPS |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
+                                         for k in ("ixgo", "go2wasm")))
+    for engine in ("ixgo", "go2wasm"):
+        if not any(r[engine]["status"] == "ok" for r in group):
+            raise ValueError(f"no valid {engine} samples")
+        for game in report["games"]:
+            row = game["runtime"][engine]
+            if row["status"] != "ok":
+                print(f"\n{game['id']} · {engine} · {row['status']}")
 
 
 if __name__ == "__main__":

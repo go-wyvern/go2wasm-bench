@@ -116,3 +116,28 @@ func plainStampSprite() (*SpriteImpl, GuestStamp) {
 	sample := GuestStamp{X: -3, Y: 4, Heading: 90, Size: 2, Rotation: Normal}
 	return p, sample
 }
+
+func TestGuestEdgeAt(t *testing.T) {
+	mgr := newTouchingSyncSpriteMgr()
+	installTouchingSyncSpriteMgr(t, mgr)
+	physics := &fakeEdgePhysicsMgr{stageTouching: touchingScreenLeft}
+	installEdgePhysicsMgr(t, physics)
+	engine.SetScheduler(coroutine.New(nil))
+	defer engine.SetScheduler(nil)
+	p := newTouchingTestSprite("prototype", 17, 0, 1)
+	p.transform().direction = 90
+	pose := GuestStamp{X: -200, Y: 60, Heading: -45, Size: 2, Rotation: LeftRight}
+	if !p.GuestEdgeAt(pose) {
+		t.Fatal("ignored the SPX boundary result for a new clone")
+	}
+	if p.Xpos() != 17 || p.Ypos() != 0 || p.Heading() != 90 || p.Size() != 1 || p.GuestRotation() != Normal || !p.Visible() {
+		t.Fatal("prototype pose leaked from clone query")
+	}
+	if mgr.setTransformCalls[1] != 2 || mgr.positions[1].X != 17 || mgr.positions[1].Y != 0 {
+		t.Fatalf("prototype proxy after query: %v, %v transforms", mgr.positions[1], mgr.setTransformCalls[1])
+	}
+	physics.stageTouching = 0
+	if p.GuestEdgeAt(pose) {
+		t.Fatal("stale clone edge result")
+	}
+}

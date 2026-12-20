@@ -60,10 +60,16 @@ function inputFor(dir, id, bundled = false) {
   const file = dir && path.join(dir, id, 'input-replay.json')
   const local = file && fs.existsSync(file)
   const mixed = !local && id === '30746682' && sandWater()
-  const packed = bundled && require('./inputs.json')[id]
+  const packed = !local && bundled && require('./inputs.json')[id]
   let data
   if (mixed) data = mixed.data
-  else if (packed) data = recording(packed)
+  else if (packed) {
+    // Retain the recording in the fixture. Cut playback before a known
+    // results screen and hash the exact bytes submitted to SPX.
+    const ticks = (packed.lastTick ?? packed.ticks - 2) + 2
+    if (!Number.isSafeInteger(ticks) || ticks < 4 || ticks > packed.ticks) throw Error('Invalid replay end for ' + id)
+    data = recording({...packed, ticks, changes: packed.changes.filter(c => c[0] < ticks)})
+  }
   else if (local) data = fs.readFileSync(file, 'utf8')
   else return null
   const { format, version, fixedTimestep, frames } = JSON.parse(data)
@@ -75,16 +81,25 @@ function inputFor(dir, id, bundled = false) {
   let first = frames.findIndex(({state}) => state.buttons || state.keysDown?.some(key => key !== 80))
   // Some recordings steer entirely by moving the pointer. A static cursor
   // and the capture key alone still count as no input.
-  if (first < 0 && local) {
+  if (first < 0 && (local || packed)) {
     const start = frames[0].state.mouse
     first = frames.findIndex(({state}) => state.mouse.x !== start.x || state.mouse.y !== start.y)
   }
   if (first < 0 || first >= frames.length - 2) return null
-  const firstTick = mixed ? mixed.firstWater : first
-  return { data, info: {
-    kind: mixed ? 'sand-water' : 'recording', sha256: createHash('sha256').update(data).digest('hex'),
+  const firstTick = mixed ? mixed.firstWater : (packed?.firstTick ?? first)
+  const confirmTick = packed?.confirmTick
+  if (!Number.isSafeInteger(firstTick) || firstTick < first || firstTick >= frames.length - 2 ||
+      (confirmTick != null && (!Number.isSafeInteger(confirmTick) || confirmTick < 1 || confirmTick >= firstTick))) {
+    throw Error('Invalid measurement window for ' + id)
+  }
+  const info = {
+    kind: mixed ? 'sand-water' : packed?.kind || 'recording',
+    sha256: createHash('sha256').update(data).digest('hex'),
     firstTick, frames: frames.length, fixedTimestep
-  } }
+  }
+  if (packed?.description) info.description = packed.description
+  if (confirmTick != null) info.confirmTick = confirmTick
+  return { data, info }
 }
 
 module.exports = { inputFor }

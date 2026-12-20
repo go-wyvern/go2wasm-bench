@@ -26,7 +26,7 @@ if [ "${CHECK_RUNNER:-}" = 1 ]; then
     cp "$here/spx_bridge_test.go.txt" spx/go2wasm_bridge_test.go
     (cd spx && go test -c -o ../bridge.test.wasm .)
     # wasm_exec has a small fixed buffer for arguments and environment.
-    env -i PATH="$PATH" "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./bridge.test.wasm -test.run '^TestGuest(CanBatch|BatchOrder)$' -test.v
+    env -i PATH="$PATH" "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./bridge.test.wasm -test.run '^TestGuest(CanBatch|BatchOrder|EdgeAt)$' -test.v
 fi
 go mod edit -replace github.com/goplus/spx/v4=./spx
 go build -trimpath -ldflags='-s -w' -o "$out/ispx.wasm" .

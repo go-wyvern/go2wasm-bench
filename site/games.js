@@ -15,7 +15,8 @@ const range = i => i === 0 ? '< '+limits[0] : i === limits.length-1 ? '≥ '+lim
 export function gameRows(report, ready, workload, reference = report) {
   // Use one input per game for the whole chart. A missing or failed replay
   // leaves a gap, even when this commit also measured the startup screen.
-  const replays = new Map(reference.games.map(g=>[String(g.id),g.replay?.sha256]))
+  const identity = r => r && [r.sha256,r.firstTick,r.frames,r.fixedTimestep,r.confirmTick].join('/')
+  const replays = new Map(reference.games.map(g=>[String(g.id),identity(g.replay)]))
   const recorded = report.runtimeConfig?.protocol === 'spx-input-replay-v1'
   const builds = new Map((report.browserCompile?.games ?? []).map(row=>[String(row.id),row]))
   return report.games.filter(g=>!g.suite || g.suite==='favorite').map(g=>{
@@ -23,7 +24,7 @@ export function gameRows(report, ready, workload, reference = report) {
     const input = workload === 'auto' ? (digest ? 'replay' : 'idle') : workload
     let runs
     if (input === 'idle') runs = recorded ? g.idle : g.runtime
-    else if (recorded && g.replay?.sha256 === digest) runs = g.runtime
+    else if (recorded && digest && identity(g.replay) === digest) runs = g.runtime
     return game(g,builds.get(id),ready,runs,input)
   })
 }

@@ -92,7 +92,12 @@ def mirror(root, sha, run, item, validate):
         return
     if report["compilerCommitTime"] != commit_time(sha, run["head_sha"]):
         raise ValueError(f"{sha}: inconsistent compiler commit time")
-    recordings = json.loads((root / "games/browser/inputs.json").read_text())
+    if config.get("workload") == "gameplay-v1":
+        recordings = json.loads((root / "games/browser/inputs.json").read_text())
+    else:
+        # Keep the original suite reproducible when collecting a delayed run.
+        recordings = {"18756724", "419979618", "196338878", "26831455", "70814570",
+                      "355959735", "122887581", "211393717", "329220332", "103746364"}
     replayed = {g["id"] for g in report["games"] if g.get("replay")}
     if replayed != set(recordings) | {"30746682"}:
         raise ValueError(f"{sha}: expected every available SPX input replay")

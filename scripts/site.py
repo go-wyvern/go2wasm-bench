@@ -43,7 +43,7 @@ def measurements(records):
 def check_runtime(game, replay=False):
     source = game.get("replay")
     if source is not None:
-        if (not replay or source.get("kind") not in ("recording", "sand-water")
+        if (not replay or source.get("kind") not in ("recording", "sand-water", "scripted", "adapted")
                 or (source["kind"] == "sand-water" and game["id"] != "30746682")
                 or not re.fullmatch("[a-f0-9]{64}", source.get("sha256", ""))
                 or not positive_int(source.get("frames"))
@@ -100,7 +100,26 @@ def check_runner(report):
             or not all(positive_int(config.get(k)) and config[k] < 2**53 for k in ("runId", "attempt"))
             or (report.get("spx"), report.get("ixgo")) != ("v4.0.4", "v1.2.6")):
         raise ValueError("invalid SPX Runner or browser metadata")
-    if (idle.get("warmupMs") != 1000 or idle.get("windowMs") != 3000 or idle.get("protocol")
+    if config.get("workload") == "gameplay-v1":
+        if idle:
+            raise ValueError("unexpected idle configuration for gameplay")
+        for g in report["games"]:
+            source = g.get("replay")
+            if not source or "idle" in g:
+                raise ValueError(f"{g['id']}: expected a gameplay input")
+            for item in g["runtime"].values():
+                if item["status"] != "ok":
+                    continue
+                if (item["frames"] != source["frames"] - 2 - source["firstTick"]
+                        or item.get("buffer") != [480, 360]
+                        or not isinstance(item.get("renderer"), str) or not item["renderer"]
+                        or not positive_number(item.get("updateMeanMs"))
+                        or not positive_number(item.get("updateP90Ms"))
+                        or item["updateMeanMs"]*item["frames"] > item["elapsedMs"] + .01
+                        or type(item.get("overBudget")) is not int
+                        or not 0 <= item["overBudget"] <= item["frames"]):
+                    raise ValueError(f"{g['id']}: invalid SPX frame diagnostics")
+    elif (idle.get("warmupMs") != 1000 or idle.get("windowMs") != 3000 or idle.get("protocol")
             or any(idle.get(k) != config[k] for k in ("runner", "platform", "runId", "attempt",
                                                      "chrome", "headless", "maxFPS", "targetFPS"))):
         raise ValueError("inconsistent SPX Runner idle configuration")

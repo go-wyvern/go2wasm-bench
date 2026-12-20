@@ -88,20 +88,27 @@ test('SPX replay keeps missing inputs separate and times the sand/water interact
   assert.equal(frames.at(-1).state.buttons, 0)
 })
 
-test('auto uses original SPXBench recordings, the sand/water script or idle', () => {
+test('every Favorite has an active measurement window and a pinned input', () => {
   const inputs = JSON.parse(readFileSync(new URL('./inputs.json', import.meta.url), 'utf8'))
-  // Digest of the original input-replay.json files concatenated by numeric ID.
+  const ids = readFileSync(new URL('../../corpus/manifest.csv', import.meta.url), 'utf8')
+    .trim().split(/\r?\n/).slice(1).map(row=>row.split(',')[0])
+  assert.deepEqual([...Object.keys(inputs),'30746682'].sort(),ids.sort())
   const digest = createHash('sha256')
   for (const id of Object.keys(inputs)) {
     const { data, info } = inputFor(undefined, id, true)
-    assert.equal(info.kind, 'recording')
-    assert.equal(info.frames, inputs[id].ticks)
-    digest.update(data)
+    const {frames} = JSON.parse(data)
+    assert.ok(['recording','scripted','adapted'].includes(info.kind))
+    assert.ok(info.description && info.frames === frames.length)
+    assert.ok(info.frames - 2 - info.firstTick >= 60, id)
+    assert.equal(info.fixedTimestep, 1/30)
+    assert.equal(info.sha256, createHash('sha256').update(data).digest('hex'))
+    digest.update(id).update(data).update(JSON.stringify(info))
   }
-  assert.equal(digest.digest('hex'), '28b0c64e735fc40a626347286a26f7f4d4e044a91f6e6767825d7e6f02839146')
-  assert.equal(inputFor(undefined, '26831455', true).info.firstTick, 105)
+  assert.equal(digest.digest('hex'), '801a40782ad7a469d3112c5ebaa71a98c5608d420f0500b562c8461c597fa9e7')
+  assert.equal(inputFor(undefined, '510460438', true).info.firstTick,93)
+  assert.equal(inputFor(undefined, '1094936140', true).info.confirmTick,25)
   assert.equal(inputFor(undefined, '30746682', true).info.kind, 'sand-water')
-  assert.equal(inputFor(undefined, '257', true), null)
+  assert.equal(inputFor(undefined, '257', true).info.kind, 'scripted')
 })
 
 test('an explicit local replay overrides the synthetic run and can steer by mouse alone', t => {
@@ -141,4 +148,19 @@ test('commit size ratios use generated Go and keep a fixed roster across replay 
     assert.equal(row.sizeRatio,null)
     assert.equal(suiteSizes(new Map([['1',row]]),['1']),null)
   }
+})
+
+test('commit FPS requires the same sampling window and native prompt, not just the same file', () => {
+  const replay = {sha256:'abc', firstTick:40, frames:150, fixedTimestep:1/30}
+  const run = {status:'ok', fps:44, frames:108, elapsedMs:2454}
+  const report = {runtimeConfig:{protocol:'spx-input-replay-v1'}, games:[
+    {id:'1', replay, runtime:{ixgo:run,go2wasm:run}}
+  ]}
+  for (const patch of [{firstTick:30},{frames:145},{confirmTick:20},{fixedTimestep:1/60},{sha256:'def'}]) {
+    const reference = {games:[{id:'1',replay:{...replay,...patch}}]}
+    const [row] = gameRows(report,true,'auto',reference)
+    assert.equal(row.ixgoFps,null)
+    assert.equal(row.wasmFps,null)
+  }
+  assert.equal(gameRows(report,true,'auto')[0].wasmFps,44)
 })
