@@ -34,7 +34,7 @@ var strokes [][9]float64
 // between events 2 and 3 so that scripts newly parked during a frame can't
 // be woken when we drain continuations carried over from the previous frame.
 var loopDeadline float64
-var redraw, solo bool
+var redraw, solo, runnable bool
 var pendingLoops, roundEvent, roundCount int
 
 func LoopMillis() float64 { return 0 } // Browser import supplies performance.now.
@@ -55,7 +55,21 @@ func takeLoops() int {
 	return id
 }
 
+// SchedNow is independent of redraw. Yield to the browser when a script
+// has consumed the update budget, even if it only calls SchedNow.
+func SchedEvent(now float64) int {
+	if expired(now) {
+		return 1
+	}
+	runnable, solo = true, false
+	return 4
+}
+
 func NextRound(now float64) int {
+	if runnable {
+		runnable = false
+		return 4
+	}
 	if pendingLoops == 0 || redraw || expired(now) {
 		return 0
 	}

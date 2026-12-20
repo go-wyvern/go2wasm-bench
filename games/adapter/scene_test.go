@@ -601,7 +601,9 @@ func TestScriptCadence(t *testing.T) {
 	code, err := e.CompileGuest(map[string][]byte{"main.go": []byte(`package main
 import "github.com/goplus/spx/v4"
 var game spx.Game
-var steps, keys, waited, pulses, count, observed, warped int
+var steps, keys, waited, pulses, count, observed, warped, batch, yielded int
+func Batch() int { return batch }
+func Yielded() int { return yielded }
 var elapsed float64
 func Steps() int { return steps }
 func Keys() int { return keys }
@@ -624,7 +626,13 @@ func main(){
  game.OnStart(func(){spx.WaitUntil(func()bool{return count >= 4}); observed=count})
  game.OnStart(func(){for {elapsed+=game.WaitNextFrame(); pulses++}})
  game.OnStart(func(){game.Wait(0.49);waited++})
- game.OnKey__0(spx.KeySpace,func(){keys++})
+ game.OnKey__0(spx.KeySpace,func(){
+  keys++
+  // An XGo for loop can finish a drawing batch even after a redraw.
+  for i:=0;i<64;i++ { batch++; game.Step__0(1); spx.Sched() }
+  spx.SchedNow()
+  yielded++
+ })
  spx.Begin()
 }`)}, host)
 	if err != nil {
@@ -701,6 +709,10 @@ func main(){
 			dt := 1 / float64(hz)
 			call("Advance", math.Float64bits(dt))
 			dispatch(1, dt)
+			if i == 0 {
+				check("Batch", 64)
+				check("Yielded", 1)
+			}
 			if i+1 == hz/2 {
 				check("Waited", 1)
 			}

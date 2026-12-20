@@ -252,6 +252,8 @@ type task struct {
 	owner         *host.Actor
 	actorEpoch    int
 	warpStart     float64
+	schedFrame    int
+	schedDeadline float64
 	procedures    int
 	chain         *broadcast
 	receiver      *handler
@@ -315,7 +317,30 @@ func yieldLoop() {
 	}
 }
 
-func Sched() { yieldLoop() }
+// XGo inserts Sched in ordinary for loops. SPX v4.0.4 checks the
+// current script for an infinite loop here, even when a redraw is pending.
+func Sched() int {
+	if active.owner == nil {
+		return 0
+	}
+	frame, now := host.Updates(), host.LoopMillis()
+	if active.schedDeadline == 0 || active.schedFrame != frame {
+		active.schedFrame, active.schedDeadline = frame, now+3000
+	} else if now > active.schedDeadline {
+		next()
+		panic("For loop execution timed out. Please check if there is an infinite loop in the code.")
+	}
+	return 0
+}
+
+// SchedNow requeues the script behind its runnable peers in this update.
+func SchedNow() int {
+	if active.owner != nil {
+		suspend(uint32(host.SchedEvent(host.LoopMillis())))
+	}
+	return 0
+}
+
 func Warp(fn func()) {
 	warp++
 	if warp == 1 {
