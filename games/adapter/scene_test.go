@@ -591,3 +591,88 @@ func main() {
 	check("Chain", 2)
 	check("Cloned", 3) // Deleted clone scripts must not resume on reused slots.
 }
+
+func TestScriptCadence(t *testing.T) {
+	host, err := Host()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := guestEngine()
+	code, err := e.CompileGuest(map[string][]byte{"main.go": []byte(`package main
+import "github.com/goplus/spx/v4"
+var sprite spx.SpriteImpl
+var steps, keys, waited int
+func Steps() int { return steps }
+func Keys() int { return keys }
+func Waited() int { return waited }
+func main(){
+ spx.Project([]string{""},[][]string{nil})
+ sprite.Bind(0,nil)
+ sprite.OnStart(func(){spx.Forever(func(){steps++})})
+ sprite.OnStart(func(){sprite.Wait(0.49);waited++})
+ sprite.OnKey__0(spx.KeySpace,func(){keys++})
+ spx.Begin()
+}`)}, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, hz := range []int{30, 60, 90, 120, 0} {
+		ctx := t.Context()
+		h, err := e.NewHost(ctx, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		call := func(name string, args ...uint64) {
+			t.Helper()
+			if _, err := h.Call(ctx, name, args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		call("Configure", 0, 0, 0, 0, math.Float64bits(1), 1, 0, 0)
+		rate, frames, want := 30., hz, 30
+		if hz == 0 {
+			rate, frames, want = 0, 60, 60
+		}
+		call("SetLoopRate", math.Float64bits(rate))
+		guest, err := h.Load(ctx, code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = guest.Call(ctx, "main"); err != nil {
+			t.Fatal(err)
+		}
+		if err = guest.Dispatch(ctx, 0, 0); err != nil {
+			t.Fatal(err)
+		}
+		check := func(name string, want int) {
+			t.Helper()
+			v, err := guest.Call(ctx, name)
+			if err != nil || len(v) != 1 || v[0] != uint64(want) {
+				t.Fatalf("%d Hz %s=%v err=%v want %d", hz, name, v, err, want)
+			}
+		}
+		for i := range frames {
+			if i == 0 {
+				call("Key", 32, 1)
+			} else if i == 1 {
+				call("Key", 32, 0)
+			}
+			dt := 1 / float64(frames)
+			call("Advance", math.Float64bits(dt))
+			if err = guest.Dispatch(ctx, 1, dt); err != nil {
+				t.Fatal(err)
+			}
+			if i+1 == frames/2 {
+				check("Waited", 1)
+			}
+		}
+		check("Steps", want+1)
+		check("Keys", 1)
+		if err = guest.Close(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err = h.Close(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

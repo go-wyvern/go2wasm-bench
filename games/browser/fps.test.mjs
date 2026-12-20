@@ -5,6 +5,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
+import { gameRows, suiteSizes } from '../../site/games.js'
 import { monitorFrames } from '../player/fps.js'
 
 function fixture() {
@@ -120,4 +121,24 @@ test('an explicit local replay overrides the synthetic run and can steer by mous
   assert.equal(info.kind,'recording')
   assert.equal(info.firstTick,3)
   assert.equal(info.frames,8)
+})
+
+test('commit size ratios use generated Go and keep a fixed roster across replay filters', () => {
+  const sample = {xgoStatus:'ok', wasmStatus:'ok', sourceBytes:200, goBytes:100, wasmBytes:1000}
+  const games = [{...sample,id:'1'}, {...sample,id:'2',goBytes:400}]
+  const report = {games, browserCompile:{games:[{id:'1',goBytes:100}]}}
+  const roster = ['1','2']
+  for (const mode of ['replay','idle','auto']) {
+    const rows = new Map(gameRows(report,true,mode).map(g=>[g.id,g]))
+    assert.equal(rows.get('1').sizeRatio,10)
+    assert.equal(rows.get('2').sizeRatio,2.5)
+    assert.deepEqual(suiteSizes(rows,roster),{goBytes:500,wasmBytes:2000,ratio:4})
+    rows.delete('2')
+    assert.equal(suiteSizes(rows,roster),null)
+  }
+  for (const invalid of [{goBytes:0},{goBytes:undefined},{xgoStatus:'not_run'},{wasmStatus:'failed'},{wasmBytes:0}]) {
+    const [row] = gameRows({games:[{...sample,id:'1',...invalid}]},false,'auto')
+    assert.equal(row.sizeRatio,null)
+    assert.equal(suiteSizes(new Map([['1',row]]),['1']),null)
+  }
 })

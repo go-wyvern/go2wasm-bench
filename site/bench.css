@@ -204,11 +204,11 @@ footer{padding:15px 0 40px}
 #game-plots text{fill:var(--mid);font:11px var(--mono)}
 #game-plots line{stroke:var(--line);stroke-dasharray:3 3}
 #game-plots .guide{stroke:#95a7c3;stroke-dasharray:none}
-#game-plots .ixgo{--series:var(--blue)}
-#game-plots .go2wasm{--series:var(--mint)}
+#game-plots .ixgo,#game-plots .suiteRatio{--series:var(--blue)}
+#game-plots .go2wasm,#game-plots .sizeRatio{--series:var(--mint)}
 #game-plots path{stroke:var(--series);stroke-width:2.25;stroke-linejoin:round}
 #game-plots circle{stroke:var(--series);fill:white;stroke-width:2}
-#game-plots .go2wasm circle{fill:var(--mint);stroke:white;stroke-width:1.4}
+#game-plots .go2wasm circle,#game-plots .sizeRatio circle{fill:var(--mint);stroke:white;stroke-width:1.4}
 #game-plots table{table-layout:fixed;font-size:13px;text-align:right;white-space:normal}
 #game-plots th,#game-plots td{position:static;padding:7px 6px;overflow-wrap:anywhere}
 #game-plots th:first-child{width:max(78px,23%);text-align:left}
@@ -235,14 +235,10 @@ footer{padding:15px 0 40px}
 }
 
 @media(min-width:1100px){
-  #game-plots{grid-template-columns:repeat(6,minmax(0,1fr))}
-  #game-plots section:nth-child(n){grid-column:span 2;padding:18px 14px 16px;border-left:1px solid var(--line)}
-  #game-plots section:nth-child(n+4){grid-column:span 3}
+  #game-plots{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #game-plots section:nth-child(n){padding:18px 14px 16px;border-left:1px solid var(--line)}
+  #game-plots section:nth-child(-n+3) h3{min-height:3.2em}
+  #game-plots #history-host td{font-size:12px;padding-inline:2px}
   #game-plots section:nth-child(3n+1){border-left:0;padding-left:0}
-  #game-plots section:nth-child(3),#game-plots section:last-child{padding-right:0}
-}
-@media(min-width:981px) and (max-width:1099px){
-  #game-plots section:first-child{grid-column:1/-1;padding-right:0}
-  #game-plots section:nth-child(even){border-left:0;padding:18px 20px 16px 0}
-  #game-plots section:nth-child(odd):not(:first-child){border-left:1px solid var(--line);padding:18px 0 16px 20px}
+  #game-plots section:nth-child(3n){padding-right:0}
 }

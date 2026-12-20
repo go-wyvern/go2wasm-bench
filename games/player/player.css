@@ -58,9 +58,28 @@ iframe{touch-action:none}
 #startGameBtn svg{color:var(--blue)}
 #startGameBtn:hover:enabled{transform:translateY(-1px);box-shadow:0 6px 24px #0825554d}
 #startGameBtn:disabled{cursor:wait;opacity:.95}
-#player[data-state=loading] #startGameBtn svg{display:none}
-#player[data-state=loading] #startGameBtn:before{content:"";width:16px;height:16px;border:2px solid #c5d5ff;border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+#player[data-state=loading] #startGameBtn,.downloads{display:none}
+#player[data-state=loading] .launch{top:65%;margin:auto;width:min(90%,366px);border:1px solid #fff8;border-radius:18px;padding:19px 22px 15px;background:#fffffff5;box-shadow:0 8px 25px #12336130;gap:12px}
+#player[data-state=loading] .downloads{display:grid;width:100%;gap:6px}
+.downloads label{display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600}
+.downloads label span+span{font:600 13px var(--mono);color:var(--blue)}
+.downloads progress{display:block;width:100%;height:8px;appearance:none;border:none;border-radius:8px;background:#e0e9fb;overflow:hidden}
+.downloads progress+label{margin-top:7px}
+.downloads progress::-webkit-progress-bar{background:#e0e9fb}
+.downloads progress::-webkit-progress-value{background:var(--blue);border-radius:8px}
+.downloads progress::-moz-progress-bar{background:var(--blue);border-radius:8px}
+#player[data-state=loading] #message{background:none;color:var(--text);padding:0;max-width:100%;font-size:13px;font-weight:500}
+@media(max-width:600px){
+  #player[data-state=loading] .launch{top:69%;padding:12px 16px;gap:8px}
+  #player[data-state=loading] .downloads{gap:4px}
+  .downloads progress+label{margin-top:3px}
+  #player[data-state=loading] #message{font-size:12px}
+}
+@media(max-width:360px){
+  #player[data-state=loading] .launch{padding:8px 12px;gap:4px}
+  .downloads label{font-size:12px}
+  .downloads progress{height:6px}
+}
 #message{font-weight:600;color:white;background:#102958bd;padding:6px 12px;text-align:center;border-radius:8px;max-width:90%;font-size:14px;overflow-wrap:anywhere}
 #message:empty{display:none}
 .toolbar{padding:17px 21px;flex-wrap:wrap}

@@ -18,7 +18,7 @@ func (g *stage) imports() js.Value {
 	imports := jsTypeObject.Call("assign", jsTypeObject.New(), g.host)
 	clock := js.Global().Get("performance")
 	imports.Set("LoopMillis", clock.Get("now").Call("bind", clock))
-	for _, method := range []string{"Pixel", "Hit", "ClickHit", "Overlap"} {
+	for _, method := range []string{"Pixel", "Hit", "ClickHit", "Overlap", "TouchEdge"} {
 		callback := js.FuncOf(func(_ js.Value, args []js.Value) (result any) {
 			// Report errors back in the SPX coroutine after dispatch instead
 			// of letting a panic escape a syscall/js callback.
@@ -78,6 +78,8 @@ func (g *stage) sense(method string, args []js.Value) bool {
 			return p.TouchingColor__1(first, spx.NewColor(second))
 		}
 		return p.TouchingColor__0(first)
+	case "TouchEdge":
+		return p.Touching__2(spx.Edge)
 	case "Hit":
 		return p.Touching__2(spx.Mouse)
 	case "Overlap":

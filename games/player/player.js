@@ -47,7 +47,7 @@ const status = {
   idle: t('Ready', '准备就绪'), loading: t('Loading', '正在加载'), playing: t('Running', '运行中'),
   paused: t('Paused', '已暂停'), stopped: t('Stopped', '已停止'), error: t('Error', '运行失败')
 }
-let game, session, live, comparison
+let game, session, live, comparison, engineBytes
 function display(state, message = '') {
   $('player').dataset.state = state
   $('status').textContent = status[state]
@@ -161,10 +161,47 @@ function fail(run, error) {
   display('error', error?.message?.slice(0,180) || t('Unable to run this game. Try again or open Debug tools.', '运行失败，请重试或打开调试工具。'))
 }
 
-async function download(path, signal, text = false) {
+async function responseFor(path, signal) {
   const response = await fetch(path, {signal})
   if (!response.ok) throw Error(path + ' HTTP ' + response.status)
+  return response
+}
+async function download(path, signal, text = false) {
+  const response = await responseFor(path, signal)
   return text ? response.text() : response.arrayBuffer()
+}
+
+// Count decoded bytes while passing each chunk on to the consumer. In
+// particular, SPX can keep using instantiateStreaming for ispx.wasm.
+function downloads(id, total, signal) {
+  const bar = $(id+'Progress'), label = $(id+'Percent')
+  let bytes = 0, previous
+  function show(value) {
+    if (signal.aborted || value === previous) return
+    previous = value
+    if (value == null) {
+      bar.removeAttribute('value')
+      label.textContent = '—'
+    } else {
+      bar.value = value
+      label.textContent = value+'%'
+    }
+  }
+  const streaming = total > 0 && typeof TransformStream !== 'undefined'
+  show(streaming ? 0 : null)
+  async function fetchAsset(path) {
+    const response = await responseFor(path, signal)
+    if (!streaming || !response.body) return response
+    const body = response.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        bytes += chunk.byteLength
+        show(Math.min(100, Math.floor(bytes * 100 / total)))
+        controller.enqueue(chunk)
+      }
+    }))
+    return new Response(body, response)
+  }
+  return {fetchAsset, finish: () => show(100)}
 }
 
 // Selecting live mode starts the compiler without a project. Only the fixed
@@ -208,12 +245,13 @@ function prepareCompiler() {
   return job
 }
 
-async function loadProject(path, signal) {
+async function loadProject(path, run) {
+  const {signal} = run.controller
   const compiler = live ? prepared || prepareCompiler() : null
   prepared = null
   if (compiler) signal.addEventListener('abort', compiler.cancel, {once:true})
   try {
-    return await assembleProject(path, signal, compiler)
+    return await assembleProject(path, signal, compiler, run.assets)
   } finally {
     if (compiler) {
       signal.removeEventListener('abort', compiler.cancel)
@@ -222,12 +260,13 @@ async function loadProject(path, signal) {
   }
 }
 
-async function assembleProject(path, signal, compiler) {
+async function assembleProject(path, signal, compiler, assets) {
   const [raw, input] = await Promise.all([
-    download(path, signal),
-    compiler ? download('games/'+game.id+'.json', signal, true) : download('games/'+game.id+'.wasm', signal)
+    assets.fetchAsset(path).then(r => r.arrayBuffer()),
+    assets.fetchAsset('games/'+game.id+(compiler ? '.json' : '.wasm')).then(r => compiler ? r.text() : r.arrayBuffer())
   ])
   signal.throwIfAborted()
+  assets.finish()
   const contents = fflate.unzipSync(new Uint8Array(raw))
   if (!contents['assets/index.json']) throw Error('Missing SPX scene')
   let guest = input
@@ -266,7 +305,13 @@ async function initialize(run, path) {
     if (session === run) code ? fail(run, Error('Game exit ' + code)) : stop()
   })
   win.document.getElementById('game-canvas').addEventListener('webglcontextlost', () => fail(run, Error('Lost WebGL context')))
-  await win.initEngine({'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':'ispx.wasm','game.zip':path})
+  win.addEventListener('onProgress', () => {
+    if (session === run) $('message').textContent = t('Starting SPX…','正在启动 SPX…')
+  }, {once:true})
+  await win.initEngine({
+    'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':'ispx.wasm','game.zip':path
+  }, {fetchAsset:run.spx.fetchAsset})
+  run.spx.finish()
   return win
 }
 
@@ -279,15 +324,18 @@ async function launch() {
     frame: document.createElement('iframe'), started: performance.now(), controller: new AbortController(),
     meter: createMeter(), paused: false, first: true
   }
+  const {signal} = run.controller
+  run.assets = downloads('game', game.assetBytes + (live ? game.scriptBytes : game.wasmBytes), signal)
+  run.spx = downloads('spx', engineBytes, signal)
   display('loading', live ? t('Loading scripts and assets…','正在加载源码和资源…') :
     t('Loading SPX and the game package…','正在加载 SPX 和游戏包…'))
   run.timeout = setTimeout(() => fail(run, Error('Player startup timed out')), 180000)
   try {
     // Keep engine startup out of the live build measurements. Precompiled
     // runs can download the module and initialize the engine concurrently.
-    const [engine, files] = await Promise.all([live ? null : initialize(run,path), loadProject(path,run.controller.signal)])
+    const [engine, files] = await Promise.all([live ? null : initialize(run,path), loadProject(path,run)])
     if (session !== run) return
-    $('message').textContent = t('Starting SPX…','正在启动 SPX…')
+    if (live) $('message').textContent = t('Loading SPX…','正在加载 SPX…')
     const win = engine ?? await initialize(run,path)
     if (session !== run) return
     $('message').textContent = t('Connecting host and guest…', '正在连接宿主和游戏模块…')
@@ -409,6 +457,7 @@ async function compareHere(revision) {
 }
 
 function configure(data) {
+  engineBytes = data.engineBytes
   const games = data.games
   const wanted = params.get('game')
   const requested = wanted ? games.findIndex(g=>g.id === wanted) : 0
@@ -496,7 +545,12 @@ function configure(data) {
   linked(false)
 }
 
-window.addEventListener('pagehide', () => { comparison?.abort(); prepared?.cancel(); prepared = null })
+window.addEventListener('pagehide', () => {
+  if (session?.first) stop()
+  comparison?.abort()
+  prepared?.cancel()
+  prepared = null
+})
 
 fetch('catalog.json').then(response => {
   if (!response.ok) throw Error('Catalog HTTP '+response.status)

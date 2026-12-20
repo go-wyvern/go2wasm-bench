@@ -293,6 +293,18 @@ func next() {
 	resume(t, d)
 }
 
+// Delay frame-based motion independently of the render rate. Calling
+// next still lets input handlers and timed waits run between steps.
+func nextLoop() {
+	step := host.LoopStep()
+	for {
+		next()
+		if step == 0 || host.LoopStep() != step {
+			return
+		}
+	}
+}
+
 // Like SPX's redraw-aware loop waiter, let nonvisual loops finish
 // without waiting a frame for each item. Bound work for polling loops.
 var dirty bool
@@ -304,7 +316,7 @@ func Sched() {
 	}
 	iterations++
 	if dirty || iterations >= 8192 {
-		next()
+		nextLoop()
 	}
 }
 func Warp(fn func()) { warp++; fn(); warp-- }
@@ -331,7 +343,7 @@ func Procedure(fn func()) {
 func Forever(fn func()) {
 	for {
 		fn()
-		next()
+		nextLoop()
 	}
 }
 func Repeat(n int, fn func()) {
@@ -348,7 +360,7 @@ func RepeatUntil(cond func() bool, fn func()) {
 		// A single iteration may contain an entire warp procedure. Check
 		// elapsed work before polling again, even if Sched never ran.
 		if warp == 0 && (iterations >= 63 || host.LoopDeadline() > 0 && host.LoopMillis() >= host.LoopDeadline()) {
-			next()
+			nextLoop()
 		} else {
 			Sched()
 		}
@@ -597,7 +609,7 @@ func (p *SpriteImpl) Touching__2(obj int) bool {
 	if obj == Mouse {
 		return p.a.Hit(host.MouseX(), host.MouseY())
 	}
-	return math.Abs(p.a.X)+p.a.Extent(0) >= host.HalfWidth() || math.Abs(p.a.Y)+p.a.Extent(1) >= host.HalfHeight()
+	return p.a.TouchEdge()
 }
 func (p *SpriteImpl) BounceOffEdge() {
 	a := p.a

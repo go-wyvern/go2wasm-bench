@@ -235,6 +235,12 @@ func (a *Actor) MayOverlap(b *Actor) bool {
 	return !(math.Abs(a.X-b.X) > r || math.Abs(a.Y-b.Y) > r)
 }
 
+// The headless scene can only approximate a costume by its rectangle.
+// In the Web player this method is resolved by the SPX physics manager.
+func (a *Actor) TouchEdge() bool {
+	return math.Abs(a.X)+a.Extent(0) >= HalfWidth() || math.Abs(a.Y)+a.Extent(1) >= HalfHeight()
+}
+
 func (a *Actor) Overlap(b *Actor) bool {
 	return a != b && !a.Dead && a.Visible && b.Visible && !b.Dead && math.Abs(a.X-b.X) <= a.Extent(0)+b.Extent(0) && math.Abs(a.Y-b.Y) <= a.Extent(1)+b.Extent(1)
 }
@@ -298,13 +304,40 @@ func Pressed(k int) bool {
 	}
 	return k > 0 && k < 256 && keys[k]
 }
-func MouseX() float64    { return mouseX }
-func MouseY() float64    { return mouseY }
-func Down() bool         { return down }
-func Advance(dt float64) { clock += dt }
-func Clock() float64     { return clock }
-func Updated()           { updates++ }
-func Updates() int       { return updates }
+func MouseX() float64 { return mouseX }
+func MouseY() float64 { return mouseY }
+func Down() bool      { return down }
+
+// Frame-based scripts use the scene cadence. Timers and input still see
+// every engine update. A zero step follows each dispatch (fixed replays).
+var loopRate, loopPhase float64
+var loopStep int
+
+func SetLoopRate(hz float64) {
+	loopRate, loopPhase, loopStep = hz, 0, 0
+	if hz > 0 {
+		loopStep = 1
+	}
+}
+func LoopStep() int { return loopStep }
+
+func Advance(dt float64) {
+	clock += dt
+	if loopRate <= 0 {
+		return
+	}
+	loopPhase += dt * loopRate
+	if loopPhase >= 1-1e-9 {
+		// Keep the fractional remainder without replaying a backlog of
+		// movement after a long frame, pause or hidden tab.
+		loopPhase -= math.Floor(loopPhase + 1e-9)
+		loopStep++
+	}
+}
+
+func Clock() float64 { return clock }
+func Updated()       { updates++ }
+func Updates() int   { return updates }
 
 var sequence int
 

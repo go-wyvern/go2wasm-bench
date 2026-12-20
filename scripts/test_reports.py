@@ -262,7 +262,13 @@ class Reports(unittest.TestCase):
                 z.writestr("assets/index.json", "{}")
             (root / "lab").mkdir()
             (root / "lab/index.js").write_text("return fflate.unzipSync(new Uint8Array(zipped))")
-            (root / "catalog.json").write_text("{}")
+            (root / "catalog.json").write_text('{"games":[{"id":"72"}]}')
+            for file in ("engine.zip", "engine.wasm", "ispx.wasm"):
+                (root / file).write_bytes(b"runtime")
+            (root / "game.js").write_text(
+                "fetch(this.wasmURL('ispx.wasm')); fetch(this.assetURLs[this.packName]); "
+                "await fetch(url); fetch(other);"
+            )
             assets = root / "games"
             assets.mkdir()
             with zipfile.ZipFile(assets / "72.zip", "w") as z:
@@ -273,6 +279,13 @@ class Reports(unittest.TestCase):
                 sources["install"](archive, root)
             self.assertEqual(json.loads((assets / "72.json").read_text()), {"main.spx": "hello"})
             self.assertEqual((assets / "72.wasm").read_bytes(), b"module")
+            catalog = json.loads((root / "catalog.json").read_text())
+            self.assertEqual(catalog["engineBytes"], 3 * len(b"runtime"))
+            self.assertEqual(catalog["games"][0]["assetBytes"], (assets / "72.zip").stat().st_size)
+            self.assertEqual(catalog["games"][0]["scriptBytes"], (assets / "72.json").stat().st_size)
+            script = (root / "game.js").read_text()
+            self.assertEqual(script.count("this.config.fetchAsset || fetch"), 3)
+            self.assertIn("fetch(other)", script)
             with zipfile.ZipFile(assets / "72.zip") as z:
                 self.assertEqual(z.namelist(), ["assets/index.json"])
             with self.assertRaises(ValueError):

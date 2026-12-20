@@ -158,6 +158,7 @@ func (g *stage) start() {
 	if files := g.GuestMP3Files(); len(files) != 0 {
 		preloadAudio(&engine.Managers().AudioMgr, files)
 	}
+	h.Call("SetLoopRate", g.GuestLoopRate())
 	h.Call("SetHour", time.Now().Hour())
 	g.input()
 	g.guest.Call("main")

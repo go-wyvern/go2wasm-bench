@@ -92,6 +92,24 @@ def install(archive, player):
         raise ValueError("expected a pinned go2wasm pseudo-version")
     path = player / "catalog.json"
     catalog = json.loads(path.read_text(encoding="utf-8"))
+    # Response streams expose decoded bytes, even when Pages compresses
+    # the HTTP response. Record final sizes after separating the bundles.
+    catalog["engineBytes"] = sum((player / name).stat().st_size
+                                 for name in ("engine.zip", "engine.wasm", "ispx.wasm"))
+    for row in catalog["games"]:
+        row["assetBytes"] = (games / (row["id"] + ".zip")).stat().st_size
+        row["scriptBytes"] = (games / (row["id"] + ".json")).stat().st_size
+
+    # SPX 4.0.4 fetches its binaries internally. Let the player observe
+    # these streams without replacing window.fetch or downloading twice.
+    runner = player / "game.js"
+    code = runner.read_text(encoding="utf-8")
+    for call in ("fetch(this.wasmURL('ispx.wasm'))", "fetch(this.assetURLs[this.packName])",
+                 "await fetch(url)"):
+        if code.count(call) != 1:
+            raise ValueError("expected SPX 4.0.4 runtime downloads")
+        code = code.replace(call, call.replace("fetch(", "(this.config.fetchAsset || fetch)("))
+    runner.write_text(code, encoding="utf-8")
     catalog["liveCommit"] = sdk[1]
     path.write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Installed {len(keys)} Favorite games with separate scripts, assets and modules")
