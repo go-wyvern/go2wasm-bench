@@ -1,5 +1,5 @@
-// Command games compares compilation of local SPX archives. It never runs a
-// game. The only public output is a manifest-indexed set of measurements.
+// Command games builds the reference SPX host and guests from local archives.
+// Compiler timings are measured separately by the browser Workers.
 package main
 
 import (
@@ -33,39 +33,27 @@ type Report struct {
 	IXGo     string `json:"ixgo"`
 	Go2Wasm  string `json:"go2wasm"`
 	Platform string `json:"platform"`
-	Runs     int    `json:"runs"`
 	Games    []Game `json:"games"`
 }
 type Game struct {
-	ID               string  `json:"id"`
-	Suite            string  `json:"suite"`
-	SourceBytes      int     `json:"sourceBytes,omitempty"`
-	DuplicateScripts int     `json:"duplicateScripts,omitempty"`
-	XGoMS            float64 `json:"xgoMs,omitempty"`
-	XGoStatus        string  `json:"xgoStatus"`
-	Pair
-}
-type Pair struct {
-	GoBytes    int     `json:"goBytes,omitempty"`
-	IXGoMS     float64 `json:"ixgoMs,omitempty"`
-	IXGoStatus string  `json:"ixgoStatus"`
-	IXGoReason string  `json:"ixgoReason,omitempty"`
-	WasmMS     float64 `json:"wasmMs,omitempty"`
-	WasmStatus string  `json:"wasmStatus"`
-	WasmReason string  `json:"wasmReason,omitempty"`
-	WasmBytes  int     `json:"wasmBytes,omitempty"`
+	ID               string `json:"id"`
+	Suite            string `json:"suite"`
+	SourceBytes      int    `json:"sourceBytes,omitempty"`
+	DuplicateScripts int    `json:"duplicateScripts,omitempty"`
+	XGoStatus        string `json:"xgoStatus"`
+	GoBytes          int    `json:"goBytes,omitempty"`
+	GoSHA256         string `json:"goSHA256,omitempty"`
+	WasmStatus       string `json:"wasmStatus"`
+	WasmReason       string `json:"wasmReason,omitempty"`
+	WasmBytes        int    `json:"wasmBytes,omitempty"`
 }
 
 func main() {
 	manifest := flag.String("manifest", "../corpus/manifest.csv", "CSV containing id,suite")
 	dir := flag.String("xbp", "", "directory with <id>.xbp archives")
-	runs := flag.Int("runs", 3, "odd number of measured builds per backend")
 	out := flag.String("out", "", "write host.wasm and each validated <id>.wasm to this directory")
-	one := flag.String("worker", "", "internal isolated benchmark process")
+	one := flag.String("worker", "", "internal isolated build process")
 	flag.Parse()
-	if *runs < 1 || *runs > 11 || *runs%2 == 0 {
-		fatal(errors.New("runs must be odd, from 1 through 11"))
-	}
 	if *one != "" {
 		// A private file descriptor keeps compiler diagnostics out of results.
 		output := os.NewFile(3, "result")
@@ -74,23 +62,23 @@ func main() {
 		if err != nil {
 			fatal(err)
 		}
-		result := measure(*one, host, *runs, *out)
+		result := buildGuest(*one, host, *out)
 		if err := json.NewEncoder(output).Encode(result); err != nil {
 			fatal(err)
 		}
 		return
 	}
 	if *dir == "" || flag.NArg() != 0 {
-		fatal(errors.New("usage: games -xbp <dir> [-manifest file] [-runs 3] [-out dir]"))
+		fatal(errors.New("usage: games -xbp <dir> [-manifest file] [-out dir]"))
 	}
-	if err := run(*manifest, *dir, *runs, *out); err != nil {
+	if err := run(*manifest, *dir, *out); err != nil {
 		fatal(err)
 	}
 }
 
 func fatal(err error) { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
 
-func run(manifest, dir string, runs int, out string) error {
+func run(manifest, dir, out string) error {
 	f, err := os.Open(manifest)
 	if err != nil {
 		return err
@@ -111,7 +99,7 @@ func run(manifest, dir string, runs int, out string) error {
 		}
 		seen[row[0]] = true
 	}
-	report := Report{Go: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH, Runs: runs}
+	report := Report{Go: runtime.Version(), Platform: runtime.GOOS + "/" + runtime.GOARCH}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return errors.New("missing build information")
@@ -173,13 +161,13 @@ func run(manifest, dir string, runs int, out string) error {
 	}
 	for index, row := range rows[1:] {
 		file := filepath.Join(dir, row[0]+".xbp")
-		result, err := worker(self, file, host, runs, out)
+		result, err := worker(self, file, host, out)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "%s: %v\n", row[0], err)
 		}
 		result.ID, result.Suite = row[0], row[1]
 		report.Games = append(report.Games, result)
-		fmt.Fprintf(os.Stderr, "%d/%d %s %s %s %s\n", index+1, len(rows)-1, row[0], result.XGoStatus, result.IXGoStatus, result.WasmStatus)
+		fmt.Fprintf(os.Stderr, "%d/%d %s %s %s\n", index+1, len(rows)-1, row[0], result.XGoStatus, result.WasmStatus)
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
@@ -188,8 +176,8 @@ func run(manifest, dir string, runs int, out string) error {
 
 // Use a fresh process per game so that caches and SPX globals cannot leak
 // across projects. Stop pathological builds without dropping the row.
-func worker(self, file string, host []byte, runs int, out string) (Game, error) {
-	failed := Game{XGoStatus: "worker_error", Pair: Pair{IXGoStatus: "not_run", WasmStatus: "not_run"}}
+func worker(self, file string, host []byte, out string) (Game, error) {
+	failed := Game{XGoStatus: "worker_error", WasmStatus: "not_run"}
 	r, w, err := os.Pipe()
 	if err != nil {
 		return failed, err
@@ -197,7 +185,7 @@ func worker(self, file string, host []byte, runs int, out string) (Game, error) 
 	defer r.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, self, "-worker", file, "-runs", fmt.Sprint(runs), "-out", out)
+	cmd := exec.CommandContext(ctx, self, "-worker", file, "-out", out)
 	cmd.Env = append(os.Environ(), "GOMAXPROCS=2", "GOMEMLIMIT=768MiB")
 	cmd.Stdin = bytes.NewReader(host)
 	cmd.ExtraFiles = []*os.File{w}

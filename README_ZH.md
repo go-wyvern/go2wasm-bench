@@ -2,7 +2,7 @@
 
 [English](README.md) · [基准网站](https://go-wyvern.github.io/go2wasm-bench/?lang=zh) · [54 个 Favorite 游戏的编译与帧率对照](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh) · [go2wasm](https://github.com/go-wyvern/go2wasm)
 
-本仓库负责 Go 1.26.0 官方测试、开源包 Wasm 实测和 SPX 编译对照。报告按编译器提交归档，记录平台和每个适用样本的结果。
+本仓库运行 Go 1.26.0 官方测试、测量开源包的 Wasm 体积，并在浏览器 Web Worker 中对比两种 SPX 游戏编译方式。报告按编译器提交归档，记录平台和每个适用样本的结果。
 
 ## 复现测试
 
@@ -20,7 +20,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - [官方测试](suite/upstream_test.go)保留原有的构建条件、超时和逐字节输出对比。单文件运行通过代表输出匹配，三个用例提前返回或仅走到错误路径。详见[样本范围和限制](https://go-wyvern.github.io/go2wasm/zh-CN/compatibility.html)。
 - [标准库包导入与初始化](suite/audit.go)对 176 个公开的 `js/wasm` 包分别编译空导入，调用 `Engine.Run` 执行空的 `main`。结果分为通过、未提供和失败。`stdlib.csv` 记录每个包的状态，仅通过项计入体积和耗时的中位数。标准库示例单独核对程序输出。
 - [七个开源包](packages/)均固定版本和校验值。先在原生 Go 校验，再保存 Wasm 并执行相同检查。体积包含封装代码和运行时，同时记录 gzip 9 级压缩大小。
-- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。仅收录 54 个 Favorite 项目，统一使用 SPX 4.0.4 和 maxFPS 90。按编号检索宿主体积、编译耗时、无输入帧率和 Guest 体积分布。到报错的时间不计入成功耗时。CI 无需游戏素材，这些数据通过本地独立复测后更新。
+- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。仅收录 54 个 Favorite 项目，统一使用 SPX 4.0.4 和 maxFPS 90。本地构建工具负责生成和校验参考模块，编译耗时与无输入帧率均在 Chrome 中测量。每次归档记录编译器提交和浏览器版本。
 
 ## 按提交查看趋势
 
@@ -35,9 +35,16 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 若仅补测旧 Linux 提交的标准库导入与初始化，手动运行 Benchmark 时勾选 `audit_only`，下载 `suite-audit`，然后运行 `python3 scripts/replay.py --audit <解压目录> <工作流运行编号>`。补测文件和来源单独保存在 `reports/<SHA>/audit/` 下。页面优先展示原始 CI 数据。
 
-## 逐游戏历史
+## SPX 游戏浏览器对比
 
-在[提交对比页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&game=30746682#game-history)选择游戏和 A、B 两个编译器提交，可对比 ixgo 与 go2wasm 的编译耗时、平均 FPS、P90 FPS、两版 `ispx.wasm` 和游戏 `game.wasm` 的体积。[历史数据](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json)只包含实际测过的提交。[本机测试脚本](games/README.md)从相邻有效绘制的时间间隔复核 P90。[在线试玩](https://go-wyvern.github.io/go2wasm/zh-CN/showcase.html?game=30746682)支持预编译运行，也可以[在浏览器里实时编译](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=zh)。54 款 Favorite 游戏都提供 SPX 脚本。页面分别显示本机 Web Worker 的 XGo → Go、Go → Wasm 耗时和固定依赖准备时间。
+在[提交对比页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&game=30746682#game-history)选择游戏和两个提交，对比 **ixgo 的 Go → interp** 与 **go2wasm 的 Go → Wasm**。每款游戏测三轮，每轮由 XGo 生成一份 Go 源码，交给两个后端依次在新建的 Web Worker 中编译。两边轮流先跑，分别取三轮的中位数。XGo → Go 单独计时。
+
+- **含依赖**（默认）计入 ixgo 初始化 SPX 上下文、go2wasm 准备 Guest 依赖的时间。
+- **[依赖就绪后](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&game=30746682&build=ready#game-history)** 对比 ixgo 的 `LoadFile` 和 `NewInterp` 总耗时与 go2wasm 编译游戏模块的耗时。两种口径都排除 Worker 启动时间。
+
+切换计时口径后，概览、排序、游戏明细和历史曲线同步更新。[历史数据](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json)中缺少对应浏览器测量的提交会在曲线上留空，已有的平均 FPS、P90 FPS、`ispx.wasm` 和 `game.wasm` 体积仍可查看。
+
+播放器支持[预编译运行](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=zh)和[实时编译](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=zh)。点击播放器下方的 **在此浏览器中对比（Compare in this browser）**，即可在自己的浏览器里完成同样的三轮对比，结果仅保留在本地。54 款 Favorite 游戏均提供 SPX 脚本。详见[具体口径与复测步骤](games/README.md)。
 
 ## 持续集成
 

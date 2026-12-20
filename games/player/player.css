@@ -188,3 +188,29 @@ footer a{gap:4px}
   h1 svg,.switcher label{display:none}
   nav{gap:10px}
 }
+
+.comparison{margin-top:22px;border:1px solid var(--line);border-radius:18px;padding:20px 24px}
+.comparison .row{display:flex;align-items:center;flex-wrap:wrap}
+.comparison h2{font-size:19px}
+.comparison h2 svg,.comparison b{color:var(--blue)}
+.comparison p{font-size:14px;color:var(--text);margin-top:6px;overflow-wrap:anywhere}
+.comparison button{padding:10px 15px;background:var(--wash);color:var(--blue);border:1px solid var(--line);border-radius:9px;font-weight:600;font-size:14px}
+.comparison button:enabled:hover{background:#e6eeff}
+.comparison table{margin-top:15px;width:100%;border-collapse:collapse;font-size:14px}
+.comparison th,.comparison td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line)}
+.comparison tr>:first-child{text-align:left;width:43%}
+.comparison thead{background:var(--wash);color:var(--text)}
+.comparison th{font-weight:550}
+.comparison tbody span{display:inline-block;width:95px;font-weight:700}
+.comparison tbody tr:last-child span{color:var(--blue)}
+.comparison td,.comparison b{font:600 14px var(--mono);font-variant-numeric:tabular-nums}
+.comparison .note{margin-top:7px}
+#compareProgress{color:var(--blue)}
+@media(max-width:700px){
+  .comparison{padding:15px}
+  .comparison th,.comparison td{padding:8px 3px;font-size:12px}
+  .comparison tr>:first-child{width:34%}
+  .comparison tbody span{display:block;width:auto}
+  .comparison .row{gap:5px}
+  .comparison p{font-size:13px}
+}

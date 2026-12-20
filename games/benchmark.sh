@@ -19,18 +19,22 @@ if [ "$#" = 4 ]; then
     go get -modfile="$work/bench.mod" "github.com/go-wyvern/go2wasm@$4"
 fi
 CGO_ENABLED=1 go run -modfile="$work/bench.mod" -tags go2wasm_wide . \
-    -xbp "$work/xbp90" -out "$work/build" -runs 3 > "$work/compiled.json"
+    -xbp "$work/xbp90" -out "$work/build" > "$work/compiled.json"
 if [ "$#" = 4 ]; then
     python3 -c 'import json, sys
 if json.load(open(sys.argv[1]))["go2wasm"] != sys.argv[2]:
     raise SystemExit("compiler revision mismatch")' "$work/compiled.json" "$4"
 fi
 sh runner/build.sh "$work/build"
+revision=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["go2wasm"])' "$work/compiled.json")
+GOFLAGS="-modfile=$work/bench.mod" sh webcompiler/build.sh "$work/build"
+GOFLAGS="-modfile=$work/bench.mod" sh ixcompiler/build.sh "$work/build"
+node browser/compile.cjs "$web" "$work/xbp90" "$work/build" "$work/browser-compile.json" "$revision"
 cp -R "$web" "$work/replacement"
 cp "$work/build/ispx.wasm" "$work/replacement/ispx.wasm"
 node browser/measure.cjs "$web" "$work/xbp90" "$work/ixgo.json"
 node browser/measure.cjs "$work/replacement" "$work/xbp90" "$work/go2wasm.json" --guest-dir "$work/build"
-python3 report.py --compile "$work/compiled.json" --ixgo "$work/ixgo.json" \
+python3 report.py --compile "$work/compiled.json" --browser-compile "$work/browser-compile.json" --ixgo "$work/ixgo.json" \
     --go2wasm "$work/go2wasm.json" --web "$web" --build "$work/build" --publish ../data
 cd ..
 python3 -B scripts/site.py

@@ -130,11 +130,13 @@ class Reports(unittest.TestCase):
                 z.writestr("game.wasm", guest)
                 z.writestr("assets/index.json", '{"maxFPS":90}')
             commit = "a" * 40
-            row = dict(id="72", wasmStatus="ok", wasmBytes=len(guest), wasmMs=12.8,
-                       wasmSHA256=hashlib.sha256(guest).hexdigest())
+            row = dict(id="72", wasmBytes=len(guest), wasmSHA256=hashlib.sha256(guest).hexdigest(),
+                       xgoMs=20, ixgoTotalMs=123, wasmTotalMs=159, ixgoMs=91, wasmMs=72)
             recorded = dict(status="ok", bytes=len(host), sha256=hashlib.sha256(host).hexdigest())
-            report = dict(go2wasm=commit, runs=3, hosts=dict(go2wasm=recorded), games=[row])
-            archive = root / "data/games-history" / (commit + ".json")
+            browser = dict(protocol="paired-workers-v1", browser="Chrome 159", go2wasm=commit,
+                           ixgo="v1.2.6", runs=3, games=[row])
+            report = dict(go2wasm=commit, runs=3, hosts=dict(go2wasm=recorded),
+                          games=[dict(row, wasmStatus="ok", wasmMs=12.8)])
             current = root / "data/games.json"
 
             def render():
@@ -145,19 +147,33 @@ class Reports(unittest.TestCase):
                 return json.loads((player / "catalog.json").read_text())
 
             current.write_text(json.dumps(report))
+            self.assertNotIn("comparison", render()["games"][0])  # Native timings alone.
+            current.write_text(json.dumps(dict(report, browserCompile=browser)))
             result = render()
-            self.assertEqual(result, dict(commit=commit, runs=3, hostBytes=len(host),
-                                          games=[dict(id="72", wasmBytes=len(guest), wasmMs=12.8)]))
-            current.write_text(json.dumps(dict(report, go2wasm="b" * 40)))
-            self.assertIsNone(render()["games"][0]["wasmMs"])
-            archive.write_text(json.dumps(report))
-            self.assertEqual(render(), result)
+            self.assertEqual(result["games"][0]["comparison"]["wasmMs"], 72)
+            self.assertEqual(result["games"][0]["comparison"]["ixgoTotalMs"], 123)
             (player / "ispx.wasm").write_bytes(b"HOST")
-            self.assertIsNone(render()["games"][0]["wasmMs"])
+            self.assertNotIn("comparison", render()["games"][0])
             (player / "ispx.wasm").write_bytes(host)
             row["wasmSHA256"] = "0" * 64
-            archive.write_text(json.dumps(report))
-            self.assertIsNone(render()["games"][0]["wasmMs"])
+            current.write_text(json.dumps(dict(report, browserCompile=browser)))
+            self.assertNotIn("comparison", render()["games"][0])
+
+    def test_browser_medians_and_input_identity(self):
+        from browser_builds import public_games, validate_builds
+        times = dict(xgoMs=50, ixgoMs=95, wasmMs=90, ixgoTotalMs=130, wasmTotalMs=190)
+        game = dict(id="12", goBytes=100, goSHA256="1"*64, wasmBytes=1000, wasmSHA256="2"*64)
+        row = dict(game, samples=[dict(times) for _ in range(3)], **times)
+        versions = dict(go2wasm="a"*40, runs=3, spx="v4.0.4", ixgo="v1.2.6")
+        bench = dict(versions, protocol="paired-workers-v1", browser="Chrome 159", compilerSHA256="4"*64,
+                     ixcompilerSHA256="5"*64, games=[row])
+        report = dict(versions, games=[dict(game, ixgoMs=1, wasmMs=3, xgoMs=2)], browserCompile=bench)
+        validate_builds(report)
+        self.assertEqual(public_games(report)["games"], [game])
+        for change in (dict(wasmMs=2), dict(goSHA256="3"*64), dict(ixgoMs=0),
+                       dict(samples=row["samples"][:1]), dict(wasmSHA256="6"*64)):
+            with self.assertRaises(ValueError):
+                validate_builds(dict(report, browserCompile=dict(bench, games=[dict(row, **change)])))
 
     def test_game_report_follows_the_favorite_manifest(self):
         check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_games"]

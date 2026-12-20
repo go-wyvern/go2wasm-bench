@@ -134,7 +134,7 @@
             <div class="row metric"><span>XGo → Go</span><b id="xgoTime">—</b></div>
             <div class="row metric"><span data-zh="场景准备">Scene setup</span><b id="sceneTime">—</b></div>
           </div>
-          <div class="row metric"><span>Go → Wasm</span><b id="compileTime">—</b></div>
+          <div id="liveBackend" class="row metric" hidden><span>Go → Wasm</span><b id="compileTime">—</b></div>
           <div class="row metric total"><span data-zh="Go → Wasm（含依赖）">Incl. packages</span><b id="goTotal">—</b></div>
           <p id="method"></p>
         </div>
@@ -144,6 +144,29 @@
         </div>
       </aside>
     </div>
+    <section class="comparison" id="comparison" aria-labelledby="compareTitle">
+      <div class="row">
+        <div>
+          <h2 id="compareTitle"><svg><use href="#chart"/></svg><span data-zh="浏览器编译对比">Browser compilation</span></h2>
+          <p id="sampleOrigin"></p>
+        </div>
+        <button id="compareHere" disabled data-zh="在此浏览器中对比">Compare in this browser</button>
+      </div>
+      <table>
+        <thead><tr><th scope="col" data-zh="同一份 Go 源码">Same Go source</th>
+          <th scope="col" data-zh="含依赖">Including setup</th>
+          <th scope="col" data-zh="依赖就绪后">After setup</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span>ixgo</span> Go → interp</th><td id="ixgoTotalMs">—</td><td id="ixgoMs">—</td></tr>
+          <tr><th scope="row"><span>go2wasm</span> Go → Wasm</th><td id="wasmTotalMs">—</td><td id="wasmMs">—</td></tr>
+        </tbody>
+      </table>
+      <div class="row note">
+        <p><span data-zh="共享前端">Shared front end</span> · XGo → Go <b id="pairedXgo">—</b></p>
+        <p data-zh="表中均不含前端转换、下载和 Worker 启动时间。">Excludes XGo, downloads and Worker startup.</p>
+      </div>
+      <p role="status" id="compareProgress"></p>
+    </section>
     <footer>
       <div>SPX 4.0.4 <span>·</span> go2wasm <a id="commit" target="_blank" rel="noopener"></a></div>
       <div><a id="lab" target="_blank" rel="noopener"><span data-zh="调试工具">Debug tools</span> <svg><use href="#out"/></svg></a><a href="NOTICE.txt" data-zh="作品来源">Credits</a></div>

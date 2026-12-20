@@ -4,7 +4,6 @@ import argparse
 import csv
 import hashlib
 import json
-import math
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -131,34 +130,31 @@ def check_bundle(game):
 
 
 def player_catalog(player, commit, data):
-    """Join the released modules to their original measurements, even after archival."""
+    """Show browser measurements only for the exact released host and guest."""
     if not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("expected a full go2wasm commit ID")
-    report = {}
-    for path in (data / "games.json", data / "games-history" / (commit + ".json")):
-        if path.is_file():
-            sample = json.loads(path.read_text(encoding="utf-8"))
-            if sample["go2wasm"] == commit:
-                report = sample
-                break
-
+    path = data / "games.json"
+    report = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     host = (player / "ispx.wasm").read_bytes()
     recorded = report.get("hosts", {}).get("go2wasm", {})
-    runs = report.get("runs")
+    bench = report.get("browserCompile") or {}
     trusted = (recorded.get("status") == "ok" and recorded.get("bytes") == len(host)
                and recorded.get("sha256") == hashlib.sha256(host).hexdigest()
-               and type(runs) is int and runs > 0)
-    timings = {g["id"]: g for g in report.get("games", [])} if trusted else {}
+               and bench.get("protocol") == "paired-workers-v1"
+               and bench.get("go2wasm") == report.get("go2wasm") and bench.get("runs") == 3)
+    timings = {g["id"]: g for g in bench["games"]} if trusted else {}
     games = []
     for key, (size, digest) in check_player(player).items():
+        game = dict(id=key, wasmBytes=size, wasmSHA256=digest)
         row = timings.get(key, {})
-        ms = row.get("wasmMs")
-        if (row.get("wasmStatus") != "ok" or row.get("wasmBytes") != size
-                or row.get("wasmSHA256") != digest or type(ms) not in (int, float)
-                or not math.isfinite(ms) or ms <= 0):
-            ms = None
-        games.append(dict(id=key, wasmBytes=size, wasmMs=ms))
-    return dict(commit=commit, runs=runs if trusted else None, hostBytes=len(host), games=games)
+        if row.get("wasmBytes") == size and row.get("wasmSHA256") == digest:
+            game["comparison"] = {k: row[k] for k in
+                                  ("xgoMs", "ixgoTotalMs", "wasmTotalMs", "ixgoMs", "wasmMs") if k in row}
+        games.append(game)
+    result = dict(commit=commit, hostBytes=len(host), games=games)
+    if trusted:
+        result["benchmark"] = {k: bench[k] for k in ("go2wasm", "browser", "ixgo", "runs")}
+    return result
 
 
 def install_player(player, commit):

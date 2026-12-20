@@ -8,6 +8,10 @@ import json
 import math
 from pathlib import Path
 import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from browser_builds import validate_builds
 
 MANIFEST = Path(__file__).resolve().parents[1] / "corpus" / "manifest.csv"
 ORIGINAL = "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
@@ -69,12 +73,12 @@ def runtime(row, compiled, replacement):
     return result
 
 
-def merge(compiled, original, replacement, web, build):
+def merge(compiled, original, replacement, web, build, browser):
     sha = compiled["go2wasm"]
     if (not re.fullmatch("[a-f0-9]{40}", sha)
             or not positive(compiled.get("compilerCommitTime"))):
         raise ValueError("expected a versioned compiler build with a full SHA and commit time")
-    if (type(compiled["runs"]) is not int or not 1 <= compiled["runs"] <= 100
+    if (browser["browser"] != "Chrome " + original["chrome"]
             or compiled["ixgo"] != original["ixgo"] or replacement["player"] != "replacement"
             or any(r["spx"] != "v4.0.4" for r in (compiled, original, replacement))):
         raise ValueError("invalid build count or incompatible SPX releases")
@@ -100,15 +104,18 @@ def merge(compiled, original, replacement, web, build):
         ids = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
     if not ids or len(set(ids)) != len(ids) or not all(re.fullmatch("[0-9]+", key) for key in ids):
         raise ValueError("invalid Favorite manifest")
+    index(browser, ids, "browser compiler")
     builds = index(compiled, ids, "compiler")
     left = index(original, ids, "ixgo")
     right = index(replacement, ids, "go2wasm")
     games = []
     for key in ids:
-        fields = ("id", "suite", "sourceBytes", "duplicateScripts", "xgoMs", "xgoStatus",
-                  "goBytes", "ixgoMs", "ixgoStatus", "ixgoReason", "wasmMs", "wasmStatus",
+        fields = ("id", "suite", "sourceBytes", "duplicateScripts", "xgoStatus",
+                  "goBytes", "goSHA256", "wasmStatus",
                   "wasmReason", "wasmBytes")
         game = {k: builds[key][k] for k in fields if k in builds[key]}
+        # A row in the paired report requires three successful interpreter builds.
+        game["ixgoStatus"] = "ok"
         trial = right[key]
         success = game["wasmStatus"] == "ok"
         if game["suite"] != "favorite" or success != ("wasmBytes" in game):
@@ -133,8 +140,11 @@ def merge(compiled, original, replacement, web, build):
     settings.update(maxFPS=90, targetFPS=60, engine=engine,
                     measuredAt={"ixgo": original["measuredAt"], "go2wasm": replacement["measuredAt"]})
     public = {key: compiled[key] for key in ("go", "spx", "ixgo", "go2wasm", "platform",
-                                              "runs", "compilerCommitTime")}
-    return {**public, "targetOrder": "front-to-back", "hosts": hosts, "runtimeConfig": settings, "games": games}
+                                              "compilerCommitTime")}
+    result = {**public, "runs": browser["runs"], "targetOrder": "front-to-back", "hosts": hosts,
+              "runtimeConfig": settings, "games": games, "browserCompile": browser}
+    validate_builds(result)
+    return result
 
 
 def publish(folder, report, payload):
@@ -177,7 +187,7 @@ def recover_blank_frame(batch, repeat):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("compile", "ixgo", "go2wasm", "web", "build"):
+    for option in ("compile", "ixgo", "go2wasm", "web", "build", "browser-compile"):
         parser.add_argument("--" + option, type=Path, required=True)
     parser.add_argument("--publish", type=Path, help="write games.json here and archive the previous commit")
     parser.add_argument("--retry", type=Path, action="append", default=[],
@@ -188,7 +198,7 @@ def main():
         for path in args.retry:
             repeat = json.loads(path.read_text())
             recover_blank_frame(reports[1 if "ixgo" in repeat else 2], repeat)
-        result = merge(*reports, args.web, args.build)
+        result = merge(*reports, args.web, args.build, json.loads(args.browser_compile.read_text()))
         payload = json.dumps(result, indent=2, allow_nan=False)
         if args.publish:
             publish(args.publish, result, payload)

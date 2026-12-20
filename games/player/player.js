@@ -33,7 +33,7 @@ const status = {
   idle: t('Ready', '准备就绪'), loading: t('Loading', '正在加载'), playing: t('Running', '运行中'),
   paused: t('Paused', '已暂停'), stopped: t('Stopped', '已停止'), error: t('Error', '运行失败')
 }
-let game, session, live
+let game, session, live, comparison
 function display(state, message = '') {
   $('player').dataset.state = state
   $('status').textContent = status[state]
@@ -41,10 +41,13 @@ function display(state, message = '') {
   const paused = state === 'paused'
   const active = state === 'playing' || paused
   const busy = state === 'loading'
+  $('compareHere').disabled = !game || busy || active
+  if (!comparison) $('compareProgress').textContent = busy || active ?
+    t('Stop the game before measuring.', '停止游戏后可在此浏览器中复测。') : ''
   $('pauseGameBtn').disabled = !active
   $('restartGameBtn').disabled = !active
   $('stopGameBtn').disabled = !active && !busy
-  $('startGameBtn').disabled = busy || state === 'playing' || !game
+  $('startGameBtn').disabled = busy || state === 'playing' || !game || !!comparison
   button('pauseGameBtn', paused ? t('Resume','继续') : t('Pause','暂停'), paused ? 'play' : 'pause')
   button('startGameBtn', paused ? t('Resume','继续游戏') : busy ? status.loading :
     state === 'error' ? t('Retry','重试') :
@@ -337,6 +340,60 @@ button('fullscreen',t('Fullscreen','全屏'),'expand')
 $('fullscreen').hidden = !document.fullscreenEnabled
 $('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen()
 
+// The card is a paired benchmark. The live panel above it reports a single
+// playback build and must never overwrite one half of a comparison.
+function renderPair(row, origin) {
+  $('sampleOrigin').textContent = origin
+  for (const field of ['ixgoTotalMs','wasmTotalMs','ixgoMs','wasmMs']) {
+    $(field).textContent = duration(row?.[field])
+  }
+  $('pairedXgo').textContent = duration(row?.xgoMs)
+}
+
+async function compareHere(revision) {
+  if (comparison) {
+    comparison.abort()
+    return
+  }
+  if (!game || session) return
+  prepared?.cancel()
+  prepared = null
+  comparison = new AbortController()
+  const {signal} = comparison
+  const finish = () => {
+    if (comparison?.signal !== signal) return
+    comparison = null
+    $('compareHere').textContent = t('Compare in this browser','在此浏览器中对比')
+    $('startGameBtn').disabled = false
+  }
+  signal.addEventListener('abort', () => {
+    $('compareProgress').textContent = ''
+    finish()
+  }, {once:true})
+  $('startGameBtn').disabled = true
+  $('compareHere').textContent = t('Cancel','取消')
+  const note = $('compareProgress')
+  note.textContent = t('Loading both Web Worker compilers…','正在加载两套 Web Worker 编译器…')
+  try {
+    const {loadCompilers, compareProject} = await import('./compare.js')
+    const [modules, scripts, raw] = await Promise.all([
+      loadCompilers(signal), download('games/'+game.id+'.json',signal,true), download('games/'+game.id+'.zip',signal)
+    ])
+    const indexes = fflate.unzipSync(new Uint8Array(raw), {filter:e=>e.name.endsWith('/index.json')})
+    const progress = (i,step) => { signal.throwIfAborted(); note.textContent = i+' / 3 · '+step+'…' }
+    const result = await compareProject(modules,{scripts,indexes},{signal,progress})
+    signal.throwIfAborted()
+    if (result.wasmSHA256 !== game.wasmSHA256) throw Error(t('Unexpected guest output','编译产物与发布版不一致'))
+    renderPair(result, t('This browser · 3-run median','当前浏览器 · 3 次中位数')+' · go2wasm '+revision.slice(0,7))
+    note.textContent = t('Verified against the released game.wasm. Results stay on this device.',
+                         '已核对 game.wasm 一致，结果仅保留在本页。')
+  } catch (error) {
+    if (!signal.aborted) note.textContent = error.message || String(error)
+  } finally {
+    finish()
+  }
+}
+
 function configure(data) {
   const games = data.games
   const wanted = params.get('game')
@@ -349,7 +406,12 @@ function configure(data) {
   $('catalog').href = docs+'showcase.html?game='+game.id
   $('project').href = 'https://scratch.mit.edu/projects/'+game.id+'/'
   $('lab').href = 'lab.html?game='+game.id
-  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+data.commit+'#game-history'
+  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'#game-history'
+  const record = data.benchmark
+  renderPair(game.comparison, record && game.comparison ?
+    record.browser+' · '+t('3-run median','3 次中位数')+' · go2wasm '+record.go2wasm.slice(0,7) :
+    t('No matching browser record yet.','暂无匹配的浏览器记录。'))
+  $('compareHere').onclick = () => compareHere(data.liveCommit)
   $('gameID').textContent = '#'+game.id
   document.title = 'Favorite #'+game.id+' · go2wasm'
   $('position').textContent = (index+1)+' / '+games.length
@@ -373,6 +435,7 @@ function configure(data) {
   function selectMode(source) {
     if (source === live) return
     dispose()
+    comparison?.abort()
     prepared?.cancel()
     prepared = null
     live = source
@@ -387,14 +450,13 @@ function configure(data) {
     $('language').href = alternate
     $('prebuiltMode').setAttribute('aria-pressed', String(!live))
     $('sourceMode').setAttribute('aria-pressed', String(live))
-    $('scripts').hidden = $('liveMetrics').hidden = !live
+    $('scripts').hidden = $('liveMetrics').hidden = $('liveBackend').hidden = !live
     clearStats()
     if (!live) {
       size('guestSize', game.wasmBytes)
-      $('compileTime').textContent = duration(game.wasmMs)
+      $('compileTime').textContent = '—'
       $('method').removeAttribute('data-met')
-      $('method').textContent = game.wasmMs == null ? t('No matching build record.','暂无匹配的编译记录。') :
-        t(`Median of ${data.runs} desktop builds. This game is precompiled.`,`桌面端 ${data.runs} 次编译的中位数。游戏已预编译。`)
+      $('method').textContent = t('Precompiled. This run skips compilation.', '直接加载预编译的游戏，本次跳过编译。')
     }
     display('idle')
     if (live) {
@@ -414,7 +476,7 @@ function configure(data) {
   linked(false)
 }
 
-window.addEventListener('pagehide', () => { prepared?.cancel(); prepared = null })
+window.addEventListener('pagehide', () => { comparison?.abort(); prepared?.cancel(); prepared = null })
 
 fetch('catalog.json').then(response => {
   if (!response.ok) throw Error('Catalog HTTP '+response.status)

@@ -9,4 +9,4 @@ spx=$(go list -m -f '{{.Dir}}' github.com/goplus/spx/v4)
 go run -tags go2wasm_wide gen.go "$spx" "$out/ispx.wasm"
 GOOS=js GOARCH=wasm go build -tags go2wasm_wide -trimpath -ldflags='-s -w' -o "$out/compiler.wasm" .
 cp -f "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/compiler_exec.js"
-cp ../player/compiler.worker.js "$out/"
+cp ../player/compiler.worker.js ../player/compare.js ../player/compare.worker.js "$out/"

@@ -33,37 +33,58 @@ func main() {
 
 func build() error {
 	global := js.Global()
-	global.Call("progress", "ready", now())
-	start := now()
-	compile, err := adapter.Prepare(host)
-	if err != nil {
-		return err
+	// Benchmarks run XGo, ixgo and go2wasm in separate Workers. Both
+	// backends consume identical Go bytes after their setup phase.
+	stage := global.Get("benchStage")
+	live := stage.IsUndefined()
+	if live {
+		global.Call("progress", "ready", now())
 	}
-	global.Call("progress", "deps", now()-start)
-	// The scripts may arrive before or after the fixed packages are ready.
-	input := make(chan struct{})
-	ready := js.FuncOf(func(js.Value, []js.Value) any {
-		close(input)
-		return nil
-	})
-	global.Call("onProject", ready)
-	<-input
-	ready.Release()
-	var files map[string]string
-	if err := json.Unmarshal([]byte(global.Get("scripts").String()), &files); err != nil {
-		return err
+	var compile func([]byte, []string, *adapter.Scene) ([]byte, error)
+	var err error
+	if live || stage.String() == "go2wasm" {
+		start := now()
+		compile, err = adapter.Prepare(host)
+		setup := now() - start
+		if !live && err == adapter.ErrUnpreparedSDK {
+			// Previous SDKs can only measure an unsplit build.
+			compile = func(src []byte, names []string, scene *adapter.Scene) ([]byte, error) {
+				return adapter.Compile(host, src, names, scene)
+			}
+		} else if err != nil {
+			return err
+		} else if live {
+			global.Call("progress", "deps", setup)
+			waitForProject()
+		} else {
+			global.Set("setupMs", setup)
+		}
+	}
+	var src []byte
+	if live || stage.String() == "xgo" {
+		var files map[string]string
+		if err := json.Unmarshal([]byte(global.Get("scripts").String()), &files); err != nil {
+			return err
+		}
+		start := now()
+		src, err = transpile(files)
+		elapsed := now() - start
+		if err != nil {
+			return fmt.Errorf("XGo: %w", err)
+		}
+		if !live {
+			global.Set("elapsed", elapsed)
+			global.Set("source", toJS(src))
+			return nil
+		}
+		global.Call("progress", "xgo", elapsed)
+	} else {
+		source := global.Get("source")
+		src = make([]byte, source.Length())
+		js.CopyBytesToGo(src, source)
 	}
 	indexes := global.Get("indexes")
-	start = now()
-	src, err := transpile(files)
-	elapsed := now() - start
-	if err != nil {
-		return fmt.Errorf("XGo: %w", err)
-	}
-	global.Call("progress", "xgo", elapsed)
-	// Report the fixed dependencies and scene setup separately so the
-	// Go -> Wasm number includes adapter codegen, linking and byte encoding.
-	start = now()
+	start := now()
 	names, err := adapter.Sprites(src)
 	if err != nil {
 		return err
@@ -80,16 +101,39 @@ func build() error {
 	if err != nil {
 		return err
 	}
-	global.Call("progress", "scene", now()-start)
+	if live {
+		global.Call("progress", "scene", now()-start)
+	}
 	start = now()
 	module, err := compile(src, names, scene)
-	elapsed = now() - start
+	elapsed := now() - start
 	if err != nil {
 		return fmt.Errorf("Go: %w", err)
 	}
-	global.Call("progress", "wasm", elapsed)
-	data := global.Get("Uint8Array").New(len(module))
-	js.CopyBytesToJS(data, module)
-	global.Set("guest", data)
+	if live {
+		global.Call("progress", "wasm", elapsed)
+	} else {
+		global.Set("elapsed", elapsed)
+	}
+	global.Set("guest", toJS(module))
 	return nil
+}
+
+func toJS(buf []byte) js.Value {
+	data := js.Global().Get("Uint8Array").New(len(buf))
+	js.CopyBytesToJS(data, buf)
+	return data
+}
+
+func waitForProject() {
+	global := js.Global()
+	// The scripts may arrive before or after the fixed packages are ready.
+	input := make(chan struct{})
+	ready := js.FuncOf(func(js.Value, []js.Value) any {
+		close(input)
+		return nil
+	})
+	global.Call("onProject", ready)
+	<-input
+	ready.Release()
 }

@@ -2,6 +2,10 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -39,13 +43,13 @@ func TestScripts(t *testing.T) {
 	if err != nil || g.DuplicateScripts != 1 || g.SourceBytes != 2 || len(src.MapFS) != 1 {
 		t.Fatalf("archive: %+v, %v", g, err)
 	}
-	missing := measure(file+".missing", nil, 1, "")
-	if missing.XGoStatus != "missing_xbp" || missing.IXGoStatus != "not_run" || missing.WasmStatus != "not_run" {
+	missing := buildGuest(file+".missing", nil, "")
+	if missing.XGoStatus != "missing_xbp" || missing.WasmStatus != "not_run" {
 		t.Fatalf("unexpected missing-archive result: %+v", missing)
 	}
 }
 
-func TestCompare(t *testing.T) {
+func TestBuildGuest(t *testing.T) {
 	host, err := adapter.Host()
 	if err != nil {
 		t.Fatal(err)
@@ -95,10 +99,20 @@ onStart => {
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	g := measure(file, host, 1, dir)
-	if g.XGoStatus != "ok" || g.IXGoStatus != "ok" || g.WasmStatus != "ok" ||
-		g.GoBytes <= 0 || g.XGoMS <= 0 || g.IXGoMS <= 0 || g.WasmMS <= 0 {
-		t.Fatalf("game: %+v", g)
+	g := buildGuest(file, host, dir)
+	digest, err := hex.DecodeString(g.GoSHA256)
+	if g.XGoStatus != "ok" || g.WasmStatus != "ok" || g.GoBytes <= 0 ||
+		err != nil || len(digest) != sha256.Size {
+		t.Fatalf("game: %+v, digest error: %v", g, err)
+	}
+	raw, err := json.Marshal(Report{Games: []Game{g}})
+	if err != nil || !bytes.Contains(raw, []byte(`"goSHA256":"`+g.GoSHA256+`"`)) {
+		t.Fatalf("missing Go digest in %s: %v", raw, err)
+	}
+	for _, key := range []string{"runs", "xgoMs", "ixgoMs", "wasmMs", "ixgoStatus", "ixgoReason"} {
+		if bytes.Contains(raw, []byte(`"`+key+`":`)) {
+			t.Fatalf("reference build reports browser field %q", key)
+		}
 	}
 	module, err := os.ReadFile(filepath.Join(dir, "42.wasm"))
 	if err != nil || len(module) != g.WasmBytes || validate(module) != nil {
@@ -138,27 +152,11 @@ onStart => {
 }
 
 func TestFailureResults(t *testing.T) {
-	count := 0
-	ms, status, reason := sample(3, func() (func(), error) {
-		count++
-		return nil, errors.New("/private/game.go: undefined: privateGameData")
-	})
-	if count != 4 || status != "missing_symbol" || ms <= 0 || reason != "" {
-		t.Fatalf("reported %d %s %g %s", count, status, ms, reason)
+	status, reason := classify(errors.New("/private/game.go: undefined: privateGameData"))
+	if status != "missing_symbol" || reason != "" {
+		t.Fatalf("unexpected diagnostic: %s %s", status, reason)
 	}
-	count = 0
-	_, status, _ = sample(1, func() (func(), error) {
-		count++
-		if count == 1 {
-			return nil, nil
-		}
-		return nil, errors.New("repeat failed")
-	})
-	if status != "unstable" {
-		t.Fatalf("mixed sample status: %s", status)
-	}
-	_, status, reason = sample(1, func() (func(), error) { panic("private") })
-	if status != "panic" || reason != "" {
-		t.Fatalf("unexpected panic details %s %s", status, reason)
+	if err := validate([]byte("malformed wasm")); err == nil {
+		t.Fatal("accepted an invalid guest")
 	}
 }

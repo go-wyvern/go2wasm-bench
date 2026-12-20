@@ -2,7 +2,7 @@
 
 [中文](README_ZH.md) · [Benchmarks](https://go-wyvern.github.io/go2wasm-bench/) · [SPX comparison](https://go-wyvern.github.io/go2wasm-bench/games.html) · [go2wasm](https://github.com/go-wyvern/go2wasm)
 
-This repository runs Go 1.26.0 compatibility tests, measures saved WebAssembly modules and compares the compiler stages of local SPX games. Each archived report identifies its compiler commit and platform.
+This repository runs Go 1.26.0 compatibility tests, measures saved WebAssembly modules and compares ixgo and go2wasm in browser Web Workers. Each archived report identifies its compiler commit and platform.
 
 ## Reproduce
 
@@ -19,7 +19,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - The [suite](suite/upstream_test.go) preserves the original test selection, build constraints, timeouts and comparison rules. It records failures even when the regression check fails. A passing `// run` program matched expected output. Three programs take early returns or limited error paths. See [scope and limitations](https://go-wyvern.github.io/go2wasm/compatibility.html).
 - The [standard library audit](suite/audit.go) compiles a blank import of each of 176 public `js/wasm` packages, then calls `Engine.Run` with an empty `main`. It records passes, unavailable packages and failures in `stdlib.csv`. Only successful probes contribute to median Wasm size and run time. The example suite checks output separately.
 - The [seven open-source wrappers](packages/) run a native self-check and then the same check in saved Wasm. Package versions and checksums are pinned. Byte counts include the wrapper and linked runtime. gzip uses level 9.
-- [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The report JSON contains only measurements, identifiers, input digests and diagnostic labels. The 54 Favorite games use SPX 4.0.4 with maxFPS set to 90. Compare ispx.wasm sizes, compile times, idle FPS and Guest size distributions. Game timings are a manual snapshot tied to the recorded compiler version. CI does not receive the private corpus.
+- [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The report JSON contains only measurements, identifiers, input digests and diagnostic labels. The 54 Favorite games use SPX 4.0.4 with maxFPS set to 90. The local builder generates reference modules and validates the output. Chrome measures compilation and idle FPS. Each archived run records its compiler revision and browser version.
 
 ## Trends by commit
 
@@ -34,9 +34,16 @@ To measure an existing Linux archive, dispatch the Benchmark workflow in this re
 
 To measure only standard library imports and initialization on an archived Linux commit, select `audit_only` when running Benchmark. Download `suite-audit` and run `python3 scripts/replay.py --audit <directory> <run-id>`. The CSV and run ID stay under `reports/<SHA>/audit/`. The site prefers original CI data when available.
 
-## Game history
+## SPX games in the browser
 
-[Choose a game and two compiler commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) to compare ixgo and go2wasm build time, average FPS, P90 FPS, both `ispx.wasm` files and the Guest `game.wasm`. [History JSON](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) contains measured commits only. The [local benchmark](games/README.md) verifies every reported P90 against draw intervals. [Play online](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) using a precompiled guest, or [compile the game in a Web Worker](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en). The live view reports XGo → Go, Go → Wasm and the cost of preparing shared dependencies on your device. All 54 Favorite projects include their SPX scripts.
+[Choose a game and two compiler commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) to compare **ixgo Go → interp** with **go2wasm Go → Wasm**. Each game runs through three paired builds. In each round, XGo generates one Go source file for both backends. They run sequentially in fresh Web Workers, alternating which backend starts first. The page shows the median for each backend. XGo → Go is timed separately.
+
+- **Including dependencies** is the default. Each round includes SPX context initialization for ixgo and guest dependency preparation for go2wasm.
+- **[After setup](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682&build=ready#game-history)** compares `LoadFile` and `NewInterp` with compiling the game against prepared dependencies. Both views exclude Worker startup.
+
+Changing the timing scope updates the overview, sort order, game table and charts together. [History](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) leaves gaps where a commit lacks browser measurements for the selected scope. Available average FPS, P90 FPS and `ispx.wasm` and `game.wasm` sizes remain visible.
+
+[Play a precompiled guest](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) or [compile it live](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en). Below the player, **Compare in this browser** runs the same three rounds on your device. The result stays local. All 54 Favorite games include their SPX scripts. See the [timing protocol and setup guide](games/README.md).
 
 ## CI and report API
 

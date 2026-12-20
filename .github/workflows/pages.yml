@@ -73,6 +73,7 @@ jobs:
         if: steps.save.outputs.publish == 'true'
         run: |
           sh games/webcompiler/build.sh public/play
+          sh games/ixcompiler/build.sh public/play
           node games/webcompiler/verify.cjs public/play
       - uses: actions/upload-pages-artifact@v5
         if: steps.save.outputs.publish == 'true'

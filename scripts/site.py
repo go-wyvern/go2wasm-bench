@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 
 from replay import history_entry
+from browser_builds import public_games, validate_builds
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "public"
@@ -105,6 +106,7 @@ def check_games(archive=None):
                     "wasmBytes" in pair and not positive_int(pair["wasmBytes"])):
                 raise ValueError("wrong Wasm size or status")
         check_runtime(g)
+    validate_builds(report)
     return report
 
 
@@ -127,7 +129,7 @@ def game_history():
 
 
 def main():
-    games = game_history()
+    games = [public_games(g) for g in game_history()]
     shutil.copytree(ROOT / "site", SITE, dirs_exist_ok=True)
     API.mkdir(parents=True, exist_ok=True)
     history = []
@@ -153,7 +155,7 @@ def main():
         shutil.copyfile(source / "stdlib.csv", API / "stdlib.csv")
     else:
         (API / "stdlib.csv").unlink(missing_ok=True)
-    shutil.copyfile(ROOT / "data/games.json", API / "games.json")
+    write("games.json", games[-1])
     write("games-history.json", {"history": games})
     write("packages.json", latest["packages"]["items"])
     write("latest.json", latest)
