@@ -12,12 +12,15 @@ const [web, corpus, build, output, revision, one] = process.argv.slice(2)
 if (!output || !/^[a-f0-9]{40}$/.test(revision)) {
   throw Error('Usage: node compile.cjs WEB_DIR XBP_DIR BUILD_DIR OUT.json COMPILER_SHA [ID]')
 }
-const chrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 const sha256 = b => createHash('sha256').update(b).digest('hex')
 const files = new Map(['compiler.wasm','ixcompiler.wasm','compiler_exec.js','compare.js','compare.worker.js']
   .map(name=>['/'+name,fs.readFileSync(path.join(build,name))]))
 const {unzipSync} = require(path.resolve(web,'fflate.js'))
-const ids = fs.readFileSync(path.resolve(__dirname,'../../corpus/manifest.csv'),'utf8').trim()
+const manifest = process.env.SPX_MANIFEST || path.resolve(__dirname,'../../corpus/manifest.csv')
+if (!path.isAbsolute(manifest)) throw Error('SPX_MANIFEST must be an absolute path')
+const ids = fs.readFileSync(manifest,'utf8').trim()
   .split(/\r?\n/).slice(1).map(s=>s.split(',')).filter(([id,suite])=>suite==='favorite' && (!one||id===one))
   .map(([id])=>id)
 assert(ids.length && new Set(ids).size===ids.length && ids.every(id=>/^\d+$/.test(id)))

@@ -1,0 +1,126 @@
+name: SPX browser benchmarks
+on:
+  workflow_call:
+    inputs:
+      compiler:
+        type: string
+        required: true
+      revision:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  COMPILER_SHA: ${{ inputs.compiler }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: &bench
+          repository: go-wyvern/go2wasm-bench
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/go2wasm
+          ref: ${{ inputs.compiler }}
+          path: compiler
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.0'
+          cache-dependency-path: |
+            compiler/go.sum
+            games/go.sum
+            games/runner/go.sum
+      - name: Restore checksummed Favorite projects
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx"
+      - name: Build both browser compilers, replacement player and reference guests
+        run: bash games/ci-build.sh compiler "$RUNNER_TEMP/spx" "$COMPILER_SHA"
+      - name: Verify original SPX web release
+        run: |
+          cd "$RUNNER_TEMP/spx"
+          curl -fsSL --retry 4 https://github.com/goplus/spx/releases/download/v4.0.4/spx_web.zip -o spx_web.zip
+          echo "335d3112ec3257294f194e06489f9a3c10bfae336d44129ca9ac2e3d58285a17  spx_web.zip" | sha256sum -c -
+          unzip -q spx_web.zip -d payload/web
+          test -f payload/web/ispx.wasm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spx-build-${{ inputs.compiler }}
+          path: ${{ runner.temp }}/spx/payload
+          retention-days: 1
+          overwrite: true
+          compression-level: 1
+          if-no-files-found: error
+
+  chrome:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parts: ['05', '06', '07 03', '08 04', '09 12', '01 02 14', '10 11 13']
+    steps:
+      - uses: actions/checkout@v7
+        with: *bench
+      - uses: actions/download-artifact@v8
+        with: &payload
+          name: spx-build-${{ inputs.compiler }}
+          path: ${{ runner.temp }}/spx/payload
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Restore this shard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARTS: ${{ matrix.parts }}
+        run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx" $PARTS
+      - name: Compare browser workers and measure both players
+        run: |
+          node --test games/browser/fps.test.mjs
+          work="$RUNNER_TEMP/spx"
+          npm install --prefix "$work/tools" --no-save --ignore-scripts playwright-core@1.66.1
+          export NODE_PATH="$work/tools/node_modules"
+          export CHROME_PATH="$(command -v google-chrome)"
+          "$CHROME_PATH" --version
+          bash games/ci-browser.sh "$work" "$COMPILER_SHA"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: spx-part-${{ inputs.compiler }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/spx/results
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+
+  report:
+    needs: chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: *bench
+      - uses: actions/download-artifact@v8
+        with: *payload
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: spx-part-${{ inputs.compiler }}-*
+          path: ${{ runner.temp }}/spx/parts
+      - name: Verify the 54 paired measurements and publish the run summary
+        run: python3 -B games/ci_report.py "$RUNNER_TEMP/spx" "$COMPILER_SHA"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spx-${{ inputs.compiler }}
+          path: ${{ runner.temp }}/spx/games.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error

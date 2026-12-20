@@ -32,11 +32,39 @@ function sandWater() {
   return { firstWater, data: JSON.stringify({ format: 'spx-input-replay', version: 1, fixedTimestep: 1 / 30, initial, frames }) }
 }
 
-function inputFor(dir, id) {
+// Each change contains a tick, the full input state and that tick's events.
+// Keep the recorder's cumulative clock and JSON encoding for stable digests.
+function recording({ ticks, initial: start, changes }) {
+  const fixedTimestep = 1 / 30
+  let [x, y, buttons, keysDown] = start
+  const initial = { buttons, keysDown, mouse: { x, y } }
+  const frames = []
+  let cursor = 0, time = 0
+  for (let frame = 0; frame < ticks; frame++, time += fixedTimestep) {
+    const tick = { frame }
+    if (changes[cursor]?.[0] === frame) {
+      let keys, mouse
+      [, x, y, buttons, keysDown, keys, mouse] = changes[cursor++]
+      if (keys.length) tick.keyEvents = keys.map(([key, down]) => ({ key, pressed: !!down }))
+      if (mouse.length) tick.mouseEvents = mouse.map(([button, down]) => ({ button, pressed: !!down }))
+    }
+    const state = { buttons, keysDown: keysDown.length ? keysDown : null, mouse: { x, y } }
+    frames.push({ ...tick, state, time })
+  }
+  if (cursor !== changes.length) throw Error('Invalid SPX replay tick order')
+  return JSON.stringify({ fixedTimestep, format: 'spx-input-replay', frames, initial, version: 1 },
+    (_, v) => Object.is(v, -0) ? JSON.rawJSON('-0') : v, 2) + '\n'
+}
+
+function inputFor(dir, id, bundled = false) {
   const file = dir && path.join(dir, id, 'input-replay.json')
   const mixed = id === '30746682' && sandWater()
-  if (!mixed && !(file && fs.existsSync(file))) return null
-  const data = mixed ? mixed.data : fs.readFileSync(file, 'utf8')
+  const packed = bundled && require('./inputs.json')[id]
+  let data
+  if (mixed) data = mixed.data
+  else if (packed) data = recording(packed)
+  else if (file && fs.existsSync(file)) data = fs.readFileSync(file, 'utf8')
+  else return null
   const { format, version, fixedTimestep, frames } = JSON.parse(data)
   if (format !== 'spx-input-replay' || version !== 1 || !(fixedTimestep > 0) ||
       !Array.isArray(frames) || !frames.length || frames.some((f,i) => f.frame !== i)) {

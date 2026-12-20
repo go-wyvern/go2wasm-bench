@@ -10,20 +10,25 @@ const { createHash } = require('node:crypto')
 
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
-  'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' }, idle: { type: 'boolean' }
+  'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' },
+  idle: { type: 'boolean' }, auto: { type: 'boolean' }
 } })
 const [runtime, corpus, output, one] = positionals
 const replayDir = values['replay-dir']
-if (replayDir && (values.idle || !fs.statSync(replayDir).isDirectory())) {
-  throw Error('Use --replay-dir TESTDATA or --idle')
+if ([replayDir, values.idle, values.auto].filter(Boolean).length > 1 ||
+    (replayDir && !fs.statSync(replayDir).isDirectory())) {
+  throw Error('Use --auto, --replay-dir TESTDATA or --idle')
 }
 const useReplay = !values.idle
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
-  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--replay-dir TESTDATA | --idle]')
+  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA | --idle]')
 }
-const chrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const chosen = fs.readFileSync(path.resolve(__dirname, '../../corpus/manifest.csv'), 'utf8')
+const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+const manifest = process.env.SPX_MANIFEST || path.resolve(__dirname, '../../corpus/manifest.csv')
+if (!path.isAbsolute(manifest)) throw Error('SPX_MANIFEST must be an absolute path')
+const chosen = fs.readFileSync(manifest, 'utf8')
   .trim().split(/\r?\n/).slice(1).map(s => s.split(','))
   .filter(([id, group]) => group === 'favorite' && (!one || one === id)).map(([id]) => id)
 if (!chosen.length || (one && chosen.length !== 1) || new Set(chosen).size !== chosen.length || !chosen.every(id => /^\d+$/.test(id))) {
@@ -70,7 +75,8 @@ function prepare(id) {
 }
 
 const viewport = { width: 480, height: 360 }
-const timing = useReplay ? { protocol: 'spx-input-replay-v1' } : { warmupMs: 1000, windowMs: 3000 }
+const timing = useReplay ? { protocol: 'spx-input-replay-v1' } : {}
+if (values.auto || values.idle) Object.assign(timing, { warmupMs: 1000, windowMs: 3000 })
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.zip': 'application/zip', '.png': 'image/png' }
 let selected, prepared
 const serve = http.createServer((req, res) => {
@@ -307,7 +313,8 @@ async function run() {
   const origin = 'http://127.0.0.1:' + serve.address().port
   const browser = await chromium.launch({
     executablePath: chrome, headless: true, chromiumSandbox: true,
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']
+    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      ...(process.platform === 'linux' ? ['--use-angle=swiftshader'] : [])]
   })
   try {
     const report = {
@@ -334,9 +341,9 @@ async function run() {
           }
         }
       }
-      const replay = useReplay ? inputFor(replayDir, id) : null
+      const replay = useReplay ? inputFor(replayDir, id, values.auto) : null
       if (replay) row.input = replay.info
-      if (useReplay && !replay) row.status = 'no_replay'
+      if (useReplay && !values.auto && !replay) row.status = 'no_replay'
       if (!row.status) Object.assign(row, await sample(browser, origin, replay))
       prepared = undefined
       report.games.push(row)

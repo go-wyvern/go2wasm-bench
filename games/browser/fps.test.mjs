@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { inputFor } from './replay.cjs'
 import { monitorFrames } from '../player/fps.js'
 
@@ -81,4 +83,20 @@ test('SPX replay keeps missing inputs separate and times the sand/water interact
   assert.equal(frames[first].mouseEvents[0].pressed, true)
   assert.equal(frames[first].state.mouse.y, 95)
   assert.equal(frames.at(-1).state.buttons, 0)
+})
+
+test('auto uses original SPXBench recordings, the sand/water script or idle', () => {
+  const inputs = JSON.parse(readFileSync(new URL('./inputs.json', import.meta.url), 'utf8'))
+  // Digest of the original input-replay.json files concatenated by numeric ID.
+  const digest = createHash('sha256')
+  for (const id of Object.keys(inputs)) {
+    const { data, info } = inputFor(undefined, id, true)
+    assert.equal(info.kind, 'recording')
+    assert.equal(info.frames, inputs[id].ticks)
+    digest.update(data)
+  }
+  assert.equal(digest.digest('hex'), '28b0c64e735fc40a626347286a26f7f4d4e044a91f6e6767825d7e6f02839146')
+  assert.equal(inputFor(undefined, '26831455', true).info.firstTick, 105)
+  assert.equal(inputFor(undefined, '30746682', true).info.kind, 'sand-water')
+  assert.equal(inputFor(undefined, '257', true), null)
 })
