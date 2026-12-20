@@ -476,7 +476,7 @@ func runUpstreamExample(t *testing.T, size, runNS *string, fset *token.FileSet, 
 	ex.Play.Name = ast.NewIdent(name)
 	for _, decl := range ex.Play.Decls {
 		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "main" {
-			fn.Name = ast.NewIdent("RunExample")
+			fn.Name = ast.NewIdent("Example" + ex.Name)
 		}
 	}
 	var src, output bytes.Buffer
@@ -535,7 +535,7 @@ func init() {
 }
 `
 	}
-	wasm, err := engine.Compile("driver.go", []byte(driver+"func main() { example.RunExample() }\n"))
+	wasm, err := engine.Compile("driver.go", []byte(driver+"func main() { example.Example"+ex.Name+"() }\n"))
 	if err != nil {
 		return "COMPILE", err.Error()
 	}
