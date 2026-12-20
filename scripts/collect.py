@@ -42,7 +42,12 @@ def mirror(run, artifact, profile):
         data = api(f"artifacts/{int(artifact['id'])}/zip", binary=True)
         # Never extract arbitrary archive paths or execute code in a report.
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            for name in FILES:
+            names = z.namelist()
+            for name in (*FILES, "stdlib.csv"):
+                if name == "stdlib.csv" and name not in names:
+                    continue  # Legacy artifact. Its summary must also omit stdlib.
+                if names.count(name) != 1:
+                    raise ValueError(f"missing or duplicate result: {name}")
                 info = z.getinfo(name)
                 if info.file_size > 8 << 20:
                     raise ValueError("oversized result")
@@ -60,6 +65,8 @@ def mirror(run, artifact, profile):
             meta["coverage"] = coverage(profile)
         (folder / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
         shutil.copytree(folder, ROOT / sha, dirs_exist_ok=True)
+        if not (folder / "stdlib.csv").exists():
+            (ROOT / sha / "stdlib.csv").unlink(missing_ok=True)
     print("Archived", sha, run["id"])
 
 

@@ -9,6 +9,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/csv"
 	"fmt"
 	"go/importer"
 	"go/token"
@@ -20,7 +22,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-wyvern/go2wasm"
 	"github.com/go-wyvern/go2wasm/internal/frontend"
@@ -51,14 +55,18 @@ func reference(paths []string) types.Importer {
 	})
 }
 
-func probe(path string) (*types.Package, error) {
+func probe(path string, size, runNS *string) (*types.Package, error) {
 	src := []byte(fmt.Sprintf("package main\nimport _ %q\nfunc main() {}\n", path))
 	e := go2wasm.New()
 	wasm, err := e.Compile("probe.go", src)
 	if err != nil {
 		return nil, err
 	}
-	if err := e.Run(wasm); err != nil {
+	*size = strconv.Itoa(len(wasm))
+	start := time.Now()
+	err = e.Run(wasm)
+	elapsed := time.Since(start)
+	if err != nil {
 		return nil, err
 	}
 	root, err := frontend.Build(map[string][]byte{"probe.go": src})
@@ -67,10 +75,26 @@ func probe(path string) (*types.Package, error) {
 	}
 	for _, pkg := range root.Pkg.Imports() {
 		if pkg.Path() == path {
+			*runNS = strconv.FormatInt(elapsed.Nanoseconds(), 10)
 			return pkg, nil
 		}
 	}
 	return nil, fmt.Errorf("missing import after type checking")
+}
+
+func writeReport(rows [][]string) error {
+	dir := os.Getenv("GO2WASM_REPORT_DIR")
+	if dir == "" {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	if err := csv.NewWriter(&buf).WriteAll(rows); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "stdlib.csv"), buf.Bytes(), 0644)
 }
 
 func main() {
@@ -79,6 +103,7 @@ func main() {
 		log.Fatal("run with GOTOOLCHAIN=go1.26.0")
 	}
 	var paths, absent []string
+	rows := [][]string{{"package", "result", "wasm_bytes", "run_ns"}}
 	var failures int
 	found := map[string]*types.Package{}
 	for _, line := range list("-f", "{{.ImportPath}} {{.Name}}", "std") {
@@ -87,17 +112,24 @@ func main() {
 		if name == "main" || path == "builtin" || slices.Contains(parts, "internal") || slices.Contains(parts, "vendor") {
 			continue
 		}
-		pkg, err := probe(path)
+		row := []string{path, "PASS", "", ""}
+		rows = append(rows, row)
+		pkg, err := probe(path, &row[2], &row[3])
 		if err != nil {
 			if path != "runtime" && !stdlib.Has(path) && strings.Contains(err.Error(), fmt.Sprintf("no source for import %q", path)) {
+				row[1] = "UNAVAILABLE"
 				absent = append(absent, path)
 				continue
 			}
+			row[1] = "FAIL"
 			log.Printf("%s: %v", path, err)
 			failures++
 		}
 		paths = append(paths, path)
 		found[path] = pkg
+	}
+	if err := writeReport(rows); err != nil {
+		log.Fatal(err)
 	}
 	slices.Sort(paths)
 	slices.Sort(absent)

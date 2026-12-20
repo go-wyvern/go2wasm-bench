@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [run, examples, packages]
+        suite: [run, examples, packages, audit]
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
@@ -115,6 +115,11 @@ jobs:
             out/testdir.csv
             out/examples.csv
             out/packages.json
+            out/stdlib.csv
+      - name: Check the public package inventory
+        run: |
+          test -s out/stdlib.csv
+          jq -e '.stdlib.total == 176 and .stdlib.passed >= 67 and .stdlib.failed == 0' out/summary.json
       - name: Enforce the suite checks after preserving the diagnostics
         if: needs.survey.result != 'success'
         run: exit 1

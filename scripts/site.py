@@ -57,6 +57,10 @@ def main():
     latest = history[0]
     for name in ["testdir.csv", "examples.csv"]:
         shutil.copyfile(ROOT / "reports" / latest["sha"] / name, API / name)
+    if "stdlib" in latest:
+        shutil.copyfile(ROOT / "reports" / latest["sha"] / "stdlib.csv", API / "stdlib.csv")
+    else:
+        (API / "stdlib.csv").unlink(missing_ok=True)
     shutil.copyfile(ROOT / "data/games.json", API / "games.json")
     write("packages.json", latest["packages"]["items"])
     write("latest.json", latest)

@@ -1,4 +1,4 @@
-"""Produce a commit-addressed result from the three independent CI jobs."""
+"""Produce a commit-addressed result from the independent CI jobs."""
 import csv
 import json
 import math
@@ -45,6 +45,42 @@ def read_csv(path):
     return rows
 
 
+def measure_stdlib(path):
+    """Count all public js/wasm packages, including unavailable imports."""
+    with path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != ["package", "result", "wasm_bytes", "run_ns"]:
+            raise ValueError("invalid stdlib header")
+        rows = list(reader)
+    if len(rows) != 176 or len({row["package"] for row in rows}) != 176:
+        raise ValueError("expected 176 distinct standard library packages")
+    items, sizes, times = [], [], []
+    for row in rows:
+        name, status = row["package"], row["result"]
+        size, ns = row["wasm_bytes"], row["run_ns"]
+        if (None in row or None in row.values() or
+                not re.fullmatch(r"[a-z][a-z0-9]*(/[a-z][a-z0-9]*)*", name) or
+                {"builtin", "cmd", "internal", "vendor"}.intersection(name.split("/"))):
+            raise ValueError("invalid public standard library package")
+        item = dict(package=name, result=status, bytes=None, runMs=None)
+        if size and not re.fullmatch(r"[0-9]+", size):
+            raise ValueError("invalid stdlib wasm_bytes")
+        if status == "PASS":
+            if not size or int(size) <= 0 or not re.fullmatch(r"[0-9]+", ns) or not 0 < int(ns) < 2**63:
+                raise ValueError("expected positive stdlib wasm_bytes and run_ns")
+            sizes.append(int(size))
+            times.append(int(ns))
+            item.update(bytes=int(size), runMs=int(ns) / 1_000_000)
+        elif status not in ("UNAVAILABLE", "FAIL") or ns:
+            raise ValueError("invalid stdlib status or unexpected timing")
+        items.append(item)
+    return dict(total=len(items), eligible=len(items), passed=len(times),
+                unavailable=sum(i["result"] == "UNAVAILABLE" for i in items),
+                failed=sum(i["result"] == "FAIL" for i in items),
+                medianRunMs=statistics.median(times) / 1_000_000 if times else None,
+                medianBytes=statistics.median(sizes) if sizes else None, items=items)
+
+
 def summarize(folder, sha):
     if not re.fullmatch("[a-f0-9]{40}", sha):
         raise ValueError("expected a full compiler SHA")
@@ -74,6 +110,8 @@ def summarize(folder, sha):
                 raise ValueError("unexpected runMs on a failed package")
     summary["packages"] = dict(total=len(items), passed=sum(p["result"] == "pass" for p in items),
                                items=items)
+    if (folder / "stdlib.csv").exists():
+        summary["stdlib"] = measure_stdlib(folder / "stdlib.csv")
     return summary
 
 
@@ -81,6 +119,8 @@ if __name__ == "__main__":
     root = Path(sys.argv[1])
     result = summarize(root, sys.argv[2])
     (root / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
-    for key in ("run", "compile", "examples", "packages"):
+    for key in ("run", "compile", "examples", "packages", "stdlib"):
+        if key not in result:
+            continue
         s = result[key]
         print(f"{key} {s['passed']}/{s.get('eligible', s['total'])}")

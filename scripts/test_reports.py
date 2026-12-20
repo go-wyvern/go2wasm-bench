@@ -3,6 +3,7 @@ import csv
 import io
 import json
 from pathlib import Path
+import runpy
 import shutil
 import tempfile
 import unittest
@@ -11,10 +12,13 @@ import zipfile
 
 import collect
 import replay
-from summary import measure, summarize
+from summary import measure, measure_stdlib, summarize
 
 
 LEGACY = collect.ROOT / "10c1d44c69c889edbc5c702f996749a15de4f5de"
+STDLIB = ("package,result,wasm_bytes,run_ns\n"
+          "fmt,PASS,100,1250000\nio/fs,PASS,300,2500000\nnet,FAIL,400,\n" +
+          "".join(f"pkg{i},UNAVAILABLE,,\n" for i in range(173)))
 
 
 def timed_copy(folder, *, change_inputs=False):
@@ -47,6 +51,68 @@ def timed_copy(folder, *, change_inputs=False):
 
 
 class Reports(unittest.TestCase):
+    def test_stdlib_counts_all_packages_but_measures_only_passes(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "stdlib.csv"
+            path.write_text(STDLIB)
+            result = measure_stdlib(path)
+            items = result.pop("items")
+            self.assertEqual(result, dict(total=176, eligible=176, passed=2, unavailable=173,
+                                          failed=1, medianRunMs=1.875, medianBytes=200))
+            self.assertEqual(items[0], dict(package="fmt", result="PASS", bytes=100, runMs=1.25))
+            self.assertEqual(items[2], dict(package="net", result="FAIL", bytes=None, runMs=None))
+            for old, new in (("package,", "id,"), ("net,FAIL,400,\n", ""), ("net,", "fmt,"),
+                             ("net,", "io/internal/test,"), ("FAIL,", "SKIP,"), ("400,", "400,1"),
+                             ("100,", "0,"), ("1250000", ""), ("1250000", "1.5"),
+                             ("UNAVAILABLE,,", "UNAVAILABLE,,0")):
+                path.write_text(STDLIB.replace(old, new, 1))
+                with self.subTest(old=old, new=new), self.assertRaises(ValueError):
+                    measure_stdlib(path)
+
+    def test_stdlib_artifact_is_verified_and_published_only_when_present(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            artifact = root / "artifact"
+            artifact.mkdir()
+            timed_copy(artifact)
+            old_summary = (artifact / "summary.json").read_text()
+            raw = artifact / "stdlib.csv"
+            raw.write_text(STDLIB)
+            report = summarize(artifact, LEGACY.name)
+            run = dict(head_sha=LEGACY.name, id=1, run_attempt=1, created_at="2026-01-01",
+                       conclusion="success")
+
+            def mirror():
+                data = io.BytesIO()
+                with zipfile.ZipFile(data, "w") as z:
+                    for f in artifact.iterdir():
+                        z.write(f, f.name)
+                with patch.object(collect, "ROOT", root / "reports"), \
+                        patch.object(collect, "api", return_value=data.getvalue()):
+                    collect.mirror(run, {"id": 1}, None)
+
+            site = runpy.run_path(str(Path(__file__).with_name("site.py")))["main"]
+            api = root / "public/api"
+            for name in ("site", "corpus", "data"):
+                (root / name).symlink_to(LEGACY.parents[1] / name, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                mirror()  # CSV exists but the summary omits it.
+            (artifact / "summary.json").write_text(json.dumps(report))
+            mirror()
+            with patch.dict(site.__globals__, ROOT=root, SITE=api.parent, API=api):
+                site()
+                self.assertEqual((api / "stdlib.csv").read_text(), STDLIB)
+                history = json.loads((api / "history.json").read_text())
+                self.assertEqual(history[0]["stdlib"], report["stdlib"])
+                raw.unlink()
+                with self.assertRaises(ValueError):
+                    mirror()  # The summary claims stdlib but there is no CSV.
+                (artifact / "summary.json").write_text(old_summary)
+                mirror()
+                site()
+                self.assertFalse((api / "stdlib.csv").exists())
+                self.assertNotIn("stdlib", json.loads((api / "latest.json").read_text()))
+
     def test_exclusions_cannot_hide_a_regression(self):
         ref = next(p for p in collect.ROOT.iterdir() if (p / "summary.json").exists())
         with tempfile.TemporaryDirectory() as work:
