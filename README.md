@@ -11,18 +11,19 @@ Keep the two repositories next to one another. Run these commands here with Go 1
 ```sh
 sh scripts/test-go.sh ../go2wasm
 python3 scripts/packages.py ../go2wasm out/packages.json
-python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 sh scripts/test-go.sh ../go2wasm audit
+python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 ```
 
 - The runner copies the compiler into a temporary directory to exercise the exact internal package resolver. It verifies the checksum of the Go release and extracts only the fixtures. Set `GO2WASM_GO_TEST` to a trusted Go 1.26.0 source tree's `test` directory to skip the download. Use a full toolchain with `src/all.bat`.
 - The [suite](suite/upstream_test.go) preserves the original test selection, build constraints, timeouts and comparison rules. It records failures even when the regression check fails. A passing `// run` program matched expected output. Three programs take early returns or limited error paths. See [scope and limitations](https://go-wyvern.github.io/go2wasm/compatibility.html).
+- The [standard library audit](suite/audit.go) compiles a blank import of each of 176 public `js/wasm` packages, then calls `Engine.Run` with an empty `main`. It records passes, unavailable packages and failures in `stdlib.csv`. Only successful probes contribute to median Wasm size and run time. The example suite checks output separately.
 - The [seven open-source wrappers](packages/) run a native self-check and then the same check in saved Wasm. Package versions and checksums are pinned. Byte counts include the wrapper and linked runtime. gzip uses level 9.
 - [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The public data contains only measurements, identifiers, input digests and diagnostic labels. Full games and extracted arithmetic modules have separate results. Game timings are a manual snapshot tied to the recorded compiler version. CI does not receive the private corpus.
 
 ## Trends by commit
 
-The [charts](https://go-wyvern.github.io/go2wasm-bench/?lang=en#trends) track go2wasm commits. Choose Go single-file runs, standard library examples or [an individual package](https://go-wyvern.github.io/go2wasm-bench/?lang=en&workload=pkg-snappy#trends). Point at a commit or use the arrow buttons to inspect both measurements. The short SHA links to the source change.
+The [charts](https://go-wyvern.github.io/go2wasm-bench/?lang=en#trends) track go2wasm commits. Choose Go single-file runs, standard library examples, [package initialization](https://go-wyvern.github.io/go2wasm-bench/?lang=en&workload=stdlib#trends) or [an individual package](https://go-wyvern.github.io/go2wasm-bench/?lang=en&workload=pkg-snappy#trends). Point at a commit or use the arrow buttons to inspect both measurements. The short SHA links to the source change.
 
 - Size is the raw Wasm byte count. One KiB is 1024 bytes.
 - The timer surrounds `Engine.Call`. It includes Wasm loading, engine compilation, instantiation, initialization and execution. It excludes Go source compilation, CLI startup, reading the module file and checking the result.
@@ -31,12 +32,14 @@ The [charts](https://go-wyvern.github.io/go2wasm-bench/?lang=en#trends) track go
 
 To measure an existing Linux archive, dispatch the Benchmark workflow in this repository with the full compiler SHA. Download its `benchmark-<SHA>` artifact and pass the extracted directory to `python3 scripts/replay.py <directory> <run-id>`. The script writes only `reports/<SHA>/timings.json` and preserves the original report. Rebuild with `python3 scripts/site.py`.
 
+To measure only standard library imports and initialization on an archived Linux commit, select `audit_only` when running Benchmark. Download `suite-audit` and run `python3 scripts/replay.py --audit <directory> <run-id>`. The CSV and run ID stay under `reports/<SHA>/audit/`. The site prefers original CI data when available.
+
 ## CI and report API
 
-The compiler's [CI](https://github.com/go-wyvern/go2wasm/actions/workflows/ci.yml) calls the pinned [reusable workflow](.github/workflows/benchmark.yml) on every run. GitHub executes it in the caller's run with read-only repository access. Three jobs test the exact checkout, then the workflow returns the commit, run count and artifact ID. CI downloads the matching artifact, checks the SHA and requires 946/946 passing runs. The reports stay on the caller's Actions run for 30 days. Pin the same benchmark commit in both `uses` and `revision` when updating the suite.
+The compiler's [CI](https://github.com/go-wyvern/go2wasm/actions/workflows/ci.yml) calls the pinned [reusable workflow](.github/workflows/benchmark.yml) on every run. GitHub executes it in the caller's run with read-only repository access. The import audit requires at least 67 passes and no failures among available packages. Four jobs test the exact checkout, then the workflow returns the commit, run count and artifact ID. CI downloads the matching artifact, checks the SHA and requires 946/946 passing runs. The reports stay on the caller's Actions run for 30 days. Pin the same benchmark commit in both `uses` and `revision` when updating the suite.
 
 The [Page workflow](.github/workflows/pages.yml) checks completed main-branch pushes and manual runs on publication, on manual request and twice hourly. It validates the CSV totals, imports the Go coverage profile if available, and archives a report per compiler commit. Pull requests cannot replace the public baseline. Publishing can lag behind CI. Run `python3 scripts/site.py` to rebuild the static site from the checked-in data. Run `python3 -m unittest discover -s scripts` to check report selection and coverage aggregation offline.
 
-[Latest report](https://go-wyvern.github.io/go2wasm-bench/api/latest.json) · [History](https://go-wyvern.github.io/go2wasm-bench/api/history.json) · [Fixtures](https://go-wyvern.github.io/go2wasm-bench/api/testdir.csv) · [Library examples](https://go-wyvern.github.io/go2wasm-bench/api/examples.csv) · [Packages](https://go-wyvern.github.io/go2wasm-bench/api/packages.json) · [Games](https://go-wyvern.github.io/go2wasm-bench/api/games.json)
+[Latest report](https://go-wyvern.github.io/go2wasm-bench/api/latest.json) · [History](https://go-wyvern.github.io/go2wasm-bench/api/history.json) · [Fixtures](https://go-wyvern.github.io/go2wasm-bench/api/testdir.csv) · [Library examples](https://go-wyvern.github.io/go2wasm-bench/api/examples.csv) · [Library imports and initialization](https://go-wyvern.github.io/go2wasm-bench/api/stdlib.csv) · [Packages](https://go-wyvern.github.io/go2wasm-bench/api/packages.json) · [Games](https://go-wyvern.github.io/go2wasm-bench/api/games.json)
 
 The Shields endpoints [benchmark](https://go-wyvern.github.io/go2wasm-bench/api/benchmark.json) and [wasm](https://go-wyvern.github.io/go2wasm-bench/api/wasm.json) show matching single-file runs and the median size of their Wasm modules.

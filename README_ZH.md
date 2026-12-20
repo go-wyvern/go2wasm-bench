@@ -11,19 +11,20 @@
 ```sh
 sh scripts/test-go.sh ../go2wasm
 python3 scripts/packages.py ../go2wasm out/packages.json
-python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 sh scripts/test-go.sh ../go2wasm audit
+python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 ```
 
 测试脚本复制待测编译器到临时目录，复用其内部依赖解析器。它会下载并校验 Go 源码包。已有可信的 Go 1.26.0 源码时，指定 `GO2WASM_GO_TEST` 为它的 `test` 目录即可跳过下载。安装的 Go 工具链需包含 `src/all.bat`。
 
 - [官方测试](suite/upstream_test.go)保留原有的构建条件、超时和逐字节输出对比。单文件运行通过代表输出匹配，三个用例提前返回或仅走到错误路径。详见[样本范围和限制](https://go-wyvern.github.io/go2wasm/zh-CN/compatibility.html)。
+- [标准库包导入与初始化](suite/audit.go)对 176 个公开的 `js/wasm` 包分别编译空导入，调用 `Engine.Run` 执行空的 `main`。结果分为通过、未提供和失败。`stdlib.csv` 记录每个包的状态，仅通过项计入体积和耗时的中位数。标准库示例单独核对程序输出。
 - [七个开源包](packages/)均固定版本和校验值。先在原生 Go 校验，再保存 Wasm 并执行相同检查。体积包含封装代码和运行时，同时记录 gzip 9 级压缩大小。
 - 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。页面统一列出 100 个项目，可按编号检索。整游戏和提取的算术模块分开计时。到报错的时间不计入成功耗时。CI 无需游戏素材，这些数据通过本地独立复测后更新。
 
 ## 按提交查看趋势
 
-[提交趋势](https://go-wyvern.github.io/go2wasm-bench/?lang=zh#trends)以 go2wasm 的提交为横轴。可切换 Go 单文件运行、标准库示例或[具体的开源包](https://go-wyvern.github.io/go2wasm-bench/?lang=zh&workload=pkg-snappy#trends)。点选图中位置或使用左右箭头，两张图会同步显示对应提交。点击下方短 SHA 可查看源码变更。
+[提交趋势](https://go-wyvern.github.io/go2wasm-bench/?lang=zh#trends)以 go2wasm 的提交为横轴。可切换 Go 单文件运行、标准库示例、[标准库包导入与初始化](https://go-wyvern.github.io/go2wasm-bench/?lang=zh&workload=stdlib#trends)或[具体的开源包](https://go-wyvern.github.io/go2wasm-bench/?lang=zh&workload=pkg-snappy#trends)。点选图中位置或使用左右箭头，两张图会同步显示对应提交。点击下方短 SHA 可查看源码变更。
 
 - 体积按未压缩 Wasm 字节数统计，1 KiB 等于 1024 字节。
 - 计时从调用 `Engine.Call` 到返回。它包含 Wasm 的加载、引擎编译、实例化、初始化和执行，不含 Go 源码编译、启动 CLI、读取模块文件或核对输出。它反映一次完整调用的耗时。
@@ -32,12 +33,14 @@ sh scripts/test-go.sh ../go2wasm audit
 
 如需为既有 Linux 归档补测，在基准仓库手动运行 Benchmark 工作流，传入完整编译器 SHA。下载该次运行的 `benchmark-<SHA>` 产物，解压后运行 `python3 scripts/replay.py <产物目录> <运行编号>`。脚本只写入 `reports/<SHA>/timings.json`，保留首次归档的结果。再运行 `python3 scripts/site.py` 查看更新。
 
+若仅补测旧 Linux 提交的标准库导入与初始化，手动运行 Benchmark 时勾选 `audit_only`，下载 `suite-audit`，然后运行 `python3 scripts/replay.py --audit <解压目录> <工作流运行编号>`。补测文件和来源单独保存在 `reports/<SHA>/audit/` 下。页面优先展示原始 CI 数据。
+
 ## 持续集成
 
-主仓 CI 调用本仓库固定版本的[可复用工作流](.github/workflows/benchmark.yml)。三个任务在主仓当前提交上运行，返回 SHA、通过数和产物编号。主仓下载对应报告并核对 SHA，要求 946 个适用运行用例全部通过。CI 报告保留 30 天。更新测试版本时，需同步更新主仓的 `uses` 和 `revision`。
+主仓 CI 调用本仓库固定版本的[可复用工作流](.github/workflows/benchmark.yml)。四个任务在主仓当前提交上运行，返回 SHA、通过数和产物编号。主仓下载对应报告并核对 SHA，要求 946 个适用运行用例全部通过。标准库导入检查要求至少 67 个包通过，且已提供的包均能完成初始化。CI 报告保留 30 天。更新测试版本时，需同步更新主仓的 `uses` 和 `revision`。
 
 本站在发布、手动触发和每半小时检查一次主仓已完成的 main 推送与手动运行，验证 CSV 后按提交归档，不用 PR 的结果更新公开基线。用 `python3 scripts/site.py` 可在本地生成静态页面。官网与徽章可能晚于 CI 更新。用 `python3 -m unittest discover -s scripts` 可离线验证归档及覆盖率的统计规则。
 
-[最新结果](https://go-wyvern.github.io/go2wasm-bench/api/latest.json) · [历史记录](https://go-wyvern.github.io/go2wasm-bench/api/history.json) · [运行与编译明细](https://go-wyvern.github.io/go2wasm-bench/api/testdir.csv) · [标准库示例](https://go-wyvern.github.io/go2wasm-bench/api/examples.csv) · [开源包](https://go-wyvern.github.io/go2wasm-bench/api/packages.json) · [游戏](https://go-wyvern.github.io/go2wasm-bench/api/games.json)
+[最新结果](https://go-wyvern.github.io/go2wasm-bench/api/latest.json) · [历史记录](https://go-wyvern.github.io/go2wasm-bench/api/history.json) · [运行与编译明细](https://go-wyvern.github.io/go2wasm-bench/api/testdir.csv) · [标准库示例](https://go-wyvern.github.io/go2wasm-bench/api/examples.csv) · [标准库包导入与初始化](https://go-wyvern.github.io/go2wasm-bench/api/stdlib.csv) · [开源包](https://go-wyvern.github.io/go2wasm-bench/api/packages.json) · [游戏](https://go-wyvern.github.io/go2wasm-bench/api/games.json)
 
 [benchmark 徽章](https://go-wyvern.github.io/go2wasm-bench/api/benchmark.json)显示 Go 官方单文件运行的通过数。[wasm 徽章](https://go-wyvern.github.io/go2wasm-bench/api/wasm.json)显示通过项的 Wasm 原始体积中位数。

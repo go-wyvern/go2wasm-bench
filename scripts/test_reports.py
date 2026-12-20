@@ -112,6 +112,46 @@ class Reports(unittest.TestCase):
                 site()
                 self.assertFalse((api / "stdlib.csv").exists())
                 self.assertNotIn("stdlib", json.loads((api / "latest.json").read_text()))
+                raw.write_text(STDLIB)
+                (artifact / "audit.json").write_text(json.dumps({"sha": LEGACY.name}))
+                with patch.object(replay, "REPORTS", root / "reports"):
+                    replay.archive(artifact, 123, audit=True)
+                site()
+                latest = json.loads((api / "latest.json").read_text())
+                self.assertEqual(latest["stdlib"], dict(report["stdlib"], replayId=123))
+                self.assertNotIn("replayId", latest)
+                self.assertEqual((api / "stdlib.csv").read_bytes(), raw.read_bytes())
+
+    def test_audit_validates_baseline_and_uses_native_results_first(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(replay, "REPORTS", Path(work)):
+            root = Path(work)
+            folder = root / LEGACY.name
+            shutil.copytree(LEGACY, folder)
+            (root / "audit.json").write_text(json.dumps({"sha": LEGACY.name}))
+            (root / "stdlib.csv").write_text(STDLIB)
+            with self.assertRaisesRegex(ValueError, "linux/amd64"):
+                replay.archive(root, 7, audit=True)
+            (folder / "run.json").write_text(json.dumps({"platform": "linux/amd64"}))
+            for bad_id in (False, 0, -1, 2**53):
+                with self.assertRaises(ValueError):
+                    replay.archive(root, bad_id, audit=True)
+            replay.archive(root, 7, audit=True)
+            self.assertFalse((folder / "stdlib.csv").exists())
+            self.assertEqual((folder / "summary.json").read_bytes(), (LEGACY / "summary.json").read_bytes())
+            audit = folder / "audit"
+            for meta in (dict(sha=LEGACY.name, replayId=True), dict(sha="a"*40, replayId=7)):
+                (audit / "run.json").write_text(json.dumps(meta))
+                with self.assertRaises(ValueError):
+                    replay.history_entry(folder)
+            replay.archive(root, 7, audit=True)
+            (audit / "stdlib.csv").write_text(STDLIB.replace("PASS", "UNKNOWN"))
+            with self.assertRaises(ValueError):
+                replay.history_entry(folder)
+            (audit / "stdlib.csv").write_text(STDLIB)
+            (folder / "stdlib.csv").write_text(STDLIB.replace("1250000", "1000000"))
+            native = summarize(folder, LEGACY.name)
+            (folder / "summary.json").write_text(json.dumps(native))
+            self.assertEqual(replay.history_entry(folder), native)
 
     def test_exclusions_cannot_hide_a_regression(self):
         ref = next(p for p in collect.ROOT.iterdir() if (p / "summary.json").exists())

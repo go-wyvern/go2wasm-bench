@@ -55,10 +55,12 @@ def main():
         history.append(result)
     history.sort(key=lambda r: r["source"].get("committedAt", r["source"]["date"]), reverse=True)
     latest = history[0]
+    folder = ROOT / "reports" / latest["sha"]
     for name in ["testdir.csv", "examples.csv"]:
-        shutil.copyfile(ROOT / "reports" / latest["sha"] / name, API / name)
+        shutil.copyfile(folder / name, API / name)
     if "stdlib" in latest:
-        shutil.copyfile(ROOT / "reports" / latest["sha"] / "stdlib.csv", API / "stdlib.csv")
+        source = folder / "audit" if "replayId" in latest["stdlib"] else folder
+        shutil.copyfile(source / "stdlib.csv", API / "stdlib.csv")
     else:
         (API / "stdlib.csv").unlink(missing_ok=True)
     shutil.copyfile(ROOT / "data/games.json", API / "games.json")

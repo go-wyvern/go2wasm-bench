@@ -6,10 +6,11 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
   const choices = new Map([
     ['run', t('Go single-file runs','Go 单文件运行')],
     ['examples', t('Standard library examples','标准库示例')],
+    ['stdlib', t('Library imports and initialization','标准库包导入与初始化')],
     ...packages.map(name => ['pkg-'+name, name]),
   ])
-  const subjects = [...choices].map(([key,name],i) =>
-    (i===2 ? `<optgroup label="${t('Open-source packages','开源包')}">` : '') +
+  const subjects = [...choices].map(([key,name]) =>
+    (key==='pkg-'+packages[0] ? `<optgroup label="${t('Open-source packages','开源包')}">` : '') +
     `<option value="${esc(key)}">${esc(name)}</option>`).join('') + (packages.length ? '</optgroup>' : '')
   const sizeLabel = t('Wasm size','Wasm 体积')
   const timeLabel = t('Run time','运行耗时')
@@ -50,6 +51,7 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
       return {report, size:p?.bytes, time:p?.result==='pass' ? p.runMs : null, version:p?.version}
     }
     const s = report[subject.value]
+    if (!s) return {report}
     return {report, size:s.medianBytes, time:s.medianRunMs, count:s.passed, timed:s.timed ?? s.passed}
   }
   function select(i) {
@@ -58,8 +60,9 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
     for (const update of focus) update(i)
     const sample = p.version ? esc(p.version) : p.count == null ? '' :
       p.count+' '+t('passed','项通过') + (p.time == null ? '' : ' · '+p.timed+' '+t('timed','项计时'))
-    const replay = r.replayId && p.time != null ?
-      `<a href="${bench}/actions/runs/${r.replayId}">${t('Remeasured','历史补测')} ↗</a>` : ''
+    const replayId = subject.value==='stdlib' ? r.stdlib?.replayId : r.replayId
+    const replay = replayId && p.time != null ?
+      `<a href="${bench}/actions/runs/${replayId}">${t('Remeasured','历史补测')} ↗</a>` : ''
     byId('commit').innerHTML = `${revision(r.sha)} <span>${utc(r.source)} UTC</span>
       <span>${esc(r.source.platform)}</span><span>${sample}</span>${replay}`
     byId('older').disabled = i===0
@@ -146,6 +149,9 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
     byId('method').textContent = (subject.value.startsWith('pkg-') ?
       t('Raw module size and median of three Check calls after one warm-up. ',
         '展示模块原始体积，Check 预热一次后测三次取中位数。') :
+      subject.value==='stdlib' ?
+      t('Medians across packages that passed a blank import and ran an empty main. ',
+        '每个点取成功空导入并运行空 main 的标准库包的中位数。') :
       t('Each point shows medians across passing cases. One timed call per case. ',
         '每个点取通过用例的中位数，每个用例计时一次。')) +
       t('SDK time includes Wasm loading, initialization and execution. Go compilation is excluded. Runner load can affect times. Gaps denote missing data.',

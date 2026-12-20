@@ -29,6 +29,13 @@ h3{font-size:17px}
 p,.note{color:var(--mid)}
 .meta{font-size:13px;display:flex;gap:5px 17px;flex-wrap:wrap;align-items:center;margin-top:16px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:22px}
+.stats.with-library{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1040px){.stats.with-library{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:660px){.stats.with-library{grid-template-columns:1fr}}
+#stdlib summary{font-size:15px;color:var(--blue);font-weight:550;cursor:pointer;width:fit-content;padding-top:16px}
+#stdlib .filters{margin:18px 0;justify-content:flex-start}
+#stdlib .scroll{max-height:400px}
+.tag.absent{background:var(--paper);color:var(--mid)}
 .stat,.panel{border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 4px 14px rgba(26,62,134,.035)}
 .stat{padding:20px 22px}
 .stat h3{font-size:15px;color:var(--mid);font-weight:570}
@@ -120,4 +127,12 @@ footer{padding:15px 0 40px}
   #commit{grid-column:1/-1;grid-row:1}
   .reading{font-size:26px;margin-bottom:0}
   .steps button{width:42px;height:36px}
+}
+@media(max-width:460px){
+  .trend-options select,#subject{flex:1 1 100%}
+  #stdlib table{table-layout:fixed;white-space:normal;font-size:12px}
+  #stdlib th,#stdlib td{padding:10px 4px;overflow-wrap:anywhere}
+  #stdlib th:first-child{width:32%}
+  #stdlib th:nth-child(2){width:25%}
+  #stdlib .tag{font:inherit;font-size:11px;padding:3px 4px;max-width:100%}
 }
