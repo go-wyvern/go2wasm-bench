@@ -2,6 +2,20 @@ import { monitorFrames } from './fps.js'
 
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
+const embedded = window.parent !== window && params.get('embed') === '1'
+if (embedded) {
+  document.querySelector('header').hidden = true
+  $('comparison').hidden = true
+  document.body.classList.add('embedded')
+}
+
+function syncDemo() {
+  if (!embedded || !game || document.fullscreenElement) return
+  window.parent.postMessage({
+    type:'spx-player', game:game.id, live, height:Math.ceil(document.body.getBoundingClientRect().height)
+  }, location.origin)
+}
+
 const zh = (params.get('lang') || navigator.language).startsWith('zh')
 const t = (en, cn) => zh ? cn : en
 const lang = t('en', 'zh')
@@ -397,7 +411,8 @@ async function compareHere(revision) {
 function configure(data) {
   const games = data.games
   const wanted = params.get('game')
-  const index = wanted ? games.findIndex(g=>g.id === wanted) : 0
+  const requested = wanted ? games.findIndex(g=>g.id === wanted) : 0
+  const index = embedded && requested < 0 ? 0 : requested
   if (index < 0 || !games.length) throw Error('Unknown Favorite game')
   game = games[index]
   const url = new URL(location.href)
@@ -421,7 +436,10 @@ function configure(data) {
   picker.disabled = false
   label(picker, t('Choose a game','选择游戏'))
   function navigate(id) {
-    location.assign('?game='+id+'&lang='+lang+(live ? '&mode=source' : ''))
+    const next = new URL(url)
+    next.searchParams.set('game',id)
+    next.hash = ''
+    location.assign(next.href)
   }
   picker.onchange = () => navigate(picker.value)
   for (const [id, delta, title] of [['previous',-1,t('Previous game','上一个游戏')],['next',1,t('Next game','下一个游戏')]]) {
@@ -445,6 +463,7 @@ function configure(data) {
     if (live) url.searchParams.set('mode','source')
     else url.searchParams.delete('mode')
     history.replaceState(null, '', url)
+    syncDemo()
     const alternate = new URL(url)
     alternate.searchParams.set('lang', t('zh','en'))
     $('language').href = alternate
@@ -470,6 +489,7 @@ function configure(data) {
   $('prebuiltMode').disabled = $('sourceMode').disabled = false
   $('prebuiltMode').onclick = () => selectMode(false)
   $('sourceMode').onclick = () => selectMode(true)
+  if (embedded) new ResizeObserver(syncDemo).observe(document.body)
   selectMode(params.get('mode') === 'source')
   label($('fps'), t('Game frames drawn in the last second','最近一秒的游戏绘制帧率'))
   label($('graph'), t('Last 30 seconds, dashed line at 60 FPS','最近 30 秒，虚线表示 60 FPS'))

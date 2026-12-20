@@ -32,8 +32,13 @@ GOFLAGS="-modfile=$work/bench.mod" sh ixcompiler/build.sh "$work/build"
 node browser/compile.cjs "$web" "$work/xbp90" "$work/build" "$work/browser-compile.json" "$revision"
 cp -R "$web" "$work/replacement"
 cp "$work/build/ispx.wasm" "$work/replacement/ispx.wasm"
-node browser/measure.cjs "$web" "$work/xbp90" "$work/ixgo.json"
-node browser/measure.cjs "$work/replacement" "$work/xbp90" "$work/go2wasm.json" --guest-dir "$work/build"
+# Both engines must receive the same recording. Missing inputs stay unmeasured.
+set --
+if [ -n "${SPX_REPLAY_DIR:-}" ]; then
+    set -- --replay-dir "$SPX_REPLAY_DIR"
+fi
+node browser/measure.cjs "$web" "$work/xbp90" "$work/ixgo.json" "$@"
+node browser/measure.cjs "$work/replacement" "$work/xbp90" "$work/go2wasm.json" --guest-dir "$work/build" "$@"
 python3 report.py --compile "$work/compiled.json" --browser-compile "$work/browser-compile.json" --ixgo "$work/ixgo.json" \
     --go2wasm "$work/go2wasm.json" --web "$web" --build "$work/build" --publish ../data
 cd ..

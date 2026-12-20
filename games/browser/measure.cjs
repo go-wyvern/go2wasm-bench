@@ -1,5 +1,6 @@
 'use strict'
 
+const { inputFor } = require('./replay.cjs')
 const { chromium } = require('playwright-core')
 const fs = require('node:fs')
 const http = require('node:http')
@@ -8,11 +9,18 @@ const { once } = require('node:events')
 const { createHash } = require('node:crypto')
 
 const { parseArgs } = require('node:util')
-const { positionals, values } = parseArgs({ allowPositionals: true, options: { 'guest-dir': { type: 'string' } } })
+const { positionals, values } = parseArgs({ allowPositionals: true, options: {
+  'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' }, idle: { type: 'boolean' }
+} })
 const [runtime, corpus, output, one] = positionals
+const replayDir = values['replay-dir']
+if (replayDir && (values.idle || !fs.statSync(replayDir).isDirectory())) {
+  throw Error('Use --replay-dir TESTDATA or --idle')
+}
+const useReplay = !values.idle
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
-  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR]')
+  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--replay-dir TESTDATA | --idle]')
 }
 const chrome = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const chosen = fs.readFileSync(path.resolve(__dirname, '../../corpus/manifest.csv'), 'utf8')
@@ -62,7 +70,7 @@ function prepare(id) {
 }
 
 const viewport = { width: 480, height: 360 }
-const timing = { warmupMs: 1000, windowMs: 3000 }
+const timing = useReplay ? { protocol: 'spx-input-replay-v1' } : { warmupMs: 1000, windowMs: 3000 }
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.zip': 'application/zip', '.png': 'image/png' }
 let selected, prepared
 const serve = http.createServer((req, res) => {
@@ -88,7 +96,7 @@ const serve = http.createServer((req, res) => {
 })
 
 // Executed entirely inside the official runner. No edits to the game or the runtime files.
-async function measure({ warmupMs, windowMs, replacement }) {
+async function measure({ warmupMs, windowMs, replacement, replay }) {
   const pause = ms => new Promise(r => setTimeout(r, ms))
   const canvas = document.getElementById('game-canvas')
   let failure
@@ -115,7 +123,7 @@ async function measure({ warmupMs, windowMs, replacement }) {
     phase = 'build_error'
     await initGame(files)
     phase = 'start_error'
-    await startGame()
+    await startGame(replay ? {input:{mode:'replay', data:replay.data, captureKey:null}} : undefined)
     phase = 'runtime_error'
 
     const lifecycle = gameRunner.gameLifecycle
@@ -125,9 +133,13 @@ async function measure({ warmupMs, windowMs, replacement }) {
 
     let updates = 0, lastDrawn = 0, frames = 0
     const draws = []
+    let tick, firstDraw, lastTick, startUpdates, startGuest, endGuest, endUpdates
     window.gdspx_dispatch = function (event, ...args) {
       const result = dispatch.call(this, event, ...args)
-      if (event === 'OnEngineUpdate') updates++
+      if (event === 'OnEngineUpdate') {
+        updates++
+        if (replay) tick = gameRunner.getInputSessionStatus().currentTick
+      }
       return result
     }
     // Count at most one default-framebuffer submission per completed SPX update.
@@ -146,27 +158,60 @@ async function measure({ warmupMs, windowMs, replacement }) {
         const result = draw.apply(this, args)
         if (output && updates > lastDrawn) {
           lastDrawn = updates
+          if (replay) {
+            // EOF freezes the scene. Stop on the penultimate SPX input tick.
+            if (tick == null || tick < replay.info.firstTick || tick > replay.info.frames - 2) return result
+            if (!draws.length) {
+              firstDraw = tick
+              startUpdates = updates
+              startGuest = window.ispx_guest_updates
+            }
+            lastTick = tick
+            endUpdates = updates
+            endGuest = window.ispx_guest_updates
+          }
           frames++
           draws.push(performance.now())
         }
         return result
       }
     }
-    const deadline = performance.now() + 5000
-    while (!failure && !frames && performance.now() < deadline) await pause(30)
-    if (failure || !frames) return { status: failure || 'no_frames' }
-    await pause(warmupMs)
-    if (failure) return { status: failure }
-    // Count every distinct submission completed inside the window.
-    // Keep lastDrawn across the boundary. An update just before the
-    // start can reach the framebuffer just after it.
-    frames = 0
-    draws.length = 0
-    const before = updates
-    const guestStart = window.ispx_guest_updates
-    const start = performance.now()
-    await pause(windowMs)
-    const elapsedMs = performance.now() - start
+    let before, guestStart, elapsedMs
+    if (replay) {
+      phase = 'replay_error'
+      const done = await gameRunner.waitInputSessionCompleted({timeoutMs:90000})
+      const count = replay.info.frames
+      if (done.phase !== 'completed' || !done.exhausted || !done.completed ||
+          done.nextFrame !== count || done.currentTick !== count - 1 || done.frameCount !== count) {
+        return { status: 'incomplete_replay' }
+      }
+      // A paused game can still receive display refreshes after EOF.
+      // Use only real intervals between the first and last in-range draws.
+      if (draws.length < 3 || firstDraw !== replay.info.firstTick || lastTick !== count - 2) {
+        return { status: 'incomplete_draws', firstDraw, lastTick, frames }
+      }
+      before = startUpdates
+      updates = endUpdates
+      guestStart = startGuest
+      elapsedMs = draws.at(-1) - draws[0]
+      frames--
+    } else {
+      const deadline = performance.now() + 5000
+      while (!failure && !frames && performance.now() < deadline) await pause(30)
+      if (failure || !frames) return { status: failure || 'no_frames' }
+      await pause(warmupMs)
+      if (failure) return { status: failure }
+      // Count every distinct submission completed inside the window.
+      // Keep lastDrawn across the boundary. An update just before the
+      // start can reach the framebuffer just after it.
+      frames = 0
+      draws.length = 0
+      before = updates
+      guestStart = window.ispx_guest_updates
+      const start = performance.now()
+      await pause(windowMs)
+      elapsedMs = performance.now() - start
+    }
     if (failure) return { status: failure }
     if (lifecycle.completed || gameRunner.gameLifecycle !== lifecycle) return { status: 'game_exit' }
     if (document.hidden || !canvas.getClientRects().length || gl.isContextLost()) return { status: 'hidden' }
@@ -176,31 +221,44 @@ async function measure({ warmupMs, windowMs, replacement }) {
     const p90 = values => values.sort((a,b) => a-b)[Math.ceil(values.length * 0.9)-1]
     const p90Fps = p90(intervals.map(dt => 1000 / dt))
     const frameTimeP90Ms = p90(intervals.slice())
-    const guestUpdates = window.ispx_guest_updates - guestStart
+    const guestUpdates = (replay ? endGuest : window.ispx_guest_updates) - guestStart
     if (replacement && window.ispx_guest_error) return { status: 'guest_error' }
     if (replacement && !(guestUpdates > 0)) return { status: 'inactive_guest' }
     return { status: 'ok', frames, elapsedMs, fps: frames * 1000 / elapsedMs, updates: updates - before, maxFPS,
       p90Fps, frameTimeP90Ms, intervalCount: intervals.length, intervals,
+      ...(replay ? {firstDraw, lastTick} : {}),
       ...(replacement ? {guestUpdates} : {}) }
-  } catch {
+  } catch (e) {
+    console.error(phase, String(e))
     return { status: failure || phase }
   }
 }
 
 // Post-window compositor check. PNG data lives only in memory.
-async function visible(page) {
+async function visible(page, mixed) {
   const image = await page.screenshot({ type: 'png' })
-  return page.evaluate(async base64 => {
+  return page.evaluate(async ({base64, mixed}) => {
     const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), ch => ch.charCodeAt(0))], { type: 'image/png' }))
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     const ctx = canvas.getContext('2d')
     ctx.drawImage(bitmap, 0, 0)
+    // Exclude the material buttons, logo and border from the sand/water check.
+    if (mixed) {
+      const rgba = ctx.getImageData(52, 52, 376, 218).data
+      let sand = 0, water = 0
+      for (let i = 0; i < rgba.length; i += 4) {
+        const r = rgba[i], g = rgba[i+1], b = rgba[i+2]
+        if (r > 220 && g > 220 && b < 180) sand++
+        if (r < 45 && g < 45 && b > 220) water++
+      }
+      return sand > 100 && water > 100
+    }
     const pixels = new Uint32Array(ctx.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer)
     return pixels.some(value => value !== pixels[0])
-  }, image.toString('base64'))
+  }, {base64:image.toString('base64'), mixed})
 }
 
-async function sample(browser, origin) {
+async function sample(browser, origin, replay) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, serviceWorkers: 'block', acceptDownloads: false })
   let timeout
   try {
@@ -216,7 +274,7 @@ async function sample(browser, origin) {
     async function launch() {
       await page.goto(origin + '/runner.html')
       await page.addScriptTag({ url: origin + '/fflate.js' })
-      const result = await page.evaluate(measure, { ...timing, replacement: !!guestDir })
+      const result = await page.evaluate(measure, { ...timing, replacement: !!guestDir, replay })
       if (process.env.SPX_TRACE) {
         console.error(result, await page.evaluate(()=>window.ispx_guest_updates))
         await page.screenshot({path:process.env.SPX_TRACE})
@@ -226,16 +284,16 @@ async function sample(browser, origin) {
       for (let attempt = 0; attempt < 4; attempt++) {
         if (attempt) await page.waitForTimeout(500)
         if (error) return { status: error }
-        if (await visible(page)) {
+        if (await visible(page, replay?.info.kind === 'sand-water')) {
           const running = await page.evaluate(() => gameRunner.gameLifecycle?.completed === false)
           return error || !running ? { status: error || 'game_exit' } : result
         }
       }
-      return { status: 'blank_canvas' }
+      return { status: replay?.info.kind === 'sand-water' ? 'missing_materials' : 'blank_canvas' }
     }
     return await Promise.race([
       launch().catch(() => ({ status: error || 'runner_error' })),
-      new Promise(resolve => { timeout = setTimeout(() => resolve({ status: error || 'timeout' }), 25000) })
+      new Promise(resolve => { timeout = setTimeout(() => resolve({ status: error || 'timeout' }), replay ? 115000 : 25000) })
     ])
   } finally {
     clearTimeout(timeout)
@@ -276,7 +334,10 @@ async function run() {
           }
         }
       }
-      if (!row.status) Object.assign(row, await sample(browser, origin))
+      const replay = useReplay && inputFor(replayDir,id)
+      if (replay) row.input = replay.info
+      if (useReplay && !replay) row.status = 'no_replay'
+      if (!row.status) Object.assign(row, await sample(browser, origin, replay))
       prepared = undefined
       report.games.push(row)
       fs.writeFileSync(output + '.tmp', JSON.stringify(report, null, 2) + '\n')

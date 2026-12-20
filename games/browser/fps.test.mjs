@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { inputFor } from './replay.cjs'
 import { monitorFrames } from '../player/fps.js'
 
 function fixture() {
@@ -65,4 +66,19 @@ test('ignore hidden or failed frames and restore methods on disposal', () => {
   assert.equal(win.gdspx_dispatch, replacement)
   gl.drawArrays()
   assert.equal(frames.length, 1)
+})
+
+test('SPX replay keeps missing inputs separate and times the sand/water interaction', () => {
+  assert.equal(inputFor(undefined, '257'), null)
+  const sample = inputFor(undefined, '30746682')
+  assert.equal(inputFor(undefined, '30746682').info.sha256, sample.info.sha256)
+  const {frames} = JSON.parse(sample.data)
+  assert.equal(sample.info.frames, frames.length)
+  assert.deepEqual(frames.filter(f => f.state.buttons && f.state.mouse.y === -115 &&
+    f.mouseEvents?.[0].pressed).map(f => f.state.mouse.x), [13,-43,13,-43])
+  const first = sample.info.firstTick
+  assert.equal(first, 268)
+  assert.equal(frames[first].mouseEvents[0].pressed, true)
+  assert.equal(frames[first].state.mouse.y, 95)
+  assert.equal(frames.at(-1).state.buttons, 0)
 })

@@ -56,7 +56,11 @@ def runtime(row, compiled, replacement):
                                 abs_tol=0.05, rel_tol=0)):
         raise ValueError(f"{row['id']}: invalid FPS sample")
     intervals = row["intervals"]
-    count = row["frames"] - 1
+    replay = row.get("input")
+    count = row["frames"] if replay else row["frames"] - 1
+    if replay and (row["firstDraw"] != replay["firstTick"] or row["lastTick"] != replay["frames"] - 2
+                   or not math.isclose(sum(intervals), row["elapsedMs"], abs_tol=0.01)):
+        raise ValueError(f"{row['id']}: invalid replay window")
     if (not count or len(intervals) != count or row["intervalCount"] != count
             or not all(map(positive, intervals)) or sum(intervals) > row["elapsedMs"] + 0.01):
         raise ValueError(f"{row['id']}: inconsistent inter-frame samples")
@@ -68,6 +72,8 @@ def runtime(row, compiled, replacement):
         raise ValueError(f"{row['id']}: invalid 90th percentile")
     result = {k: row[k] for k in ["status", "maxFPS", "elapsedMs", "fps", "p90Fps",
                                   "frameTimeP90Ms", "intervalCount", *counters]}
+    if replay:
+        result.update(firstDraw=row["firstDraw"], lastTick=row["lastTick"])
     if "retry" in row:
         result["retry"] = row["retry"]
     return result
@@ -82,10 +88,17 @@ def merge(compiled, original, replacement, web, build, browser):
             or compiled["ixgo"] != original["ixgo"] or replacement["player"] != "replacement"
             or any(r["spx"] != "v4.0.4" for r in (compiled, original, replacement))):
         raise ValueError("invalid build count or incompatible SPX releases")
-    settings = {k: original[k] for k in ("chrome", "platform", "headless", "viewport", "warmupMs", "windowMs")}
-    if (any(replacement[k] != v for k, v in settings.items())
-            or settings["warmupMs"] != 1000 or settings["windowMs"] != 3000):
-        raise ValueError("expected matching browser settings, 1 s warm-up and a 3 s window")
+    replay = original.get("protocol") == "spx-input-replay-v1"
+    keys = ["chrome", "platform", "headless", "viewport"]
+    if replay:
+        keys.append("protocol")
+    else:
+        keys.extend(("warmupMs", "windowMs"))
+        if original.get("protocol") or original.get("warmupMs") != 1000 or original.get("windowMs") != 3000:
+            raise ValueError("unknown FPS protocol")
+    settings = {k: original[k] for k in keys}
+    if original.get("protocol") != replacement.get("protocol") or any(replacement.get(k) != v for k, v in settings.items()):
+        raise ValueError("expected matching browser settings and FPS protocol")
     engine = module(web / "engine.wasm", (original, "engine"), (replacement, "engine"))
     ixgo = module(web / "ispx.wasm", (original, "ispx"))
     go2wasm = module(build / "ispx.wasm", (replacement, "ispx"))
@@ -132,6 +145,14 @@ def merge(compiled, original, replacement, web, build, browser):
             if guest["bytes"] != game["wasmBytes"]:
                 raise ValueError(f"{key}: guest size differs from compiler report")
             game["wasmSHA256"] = guest["sha256"]
+        source = left[key].get("input")
+        if source != trial.get("input") or (source and not replay):
+            raise ValueError(f"{key}: different replay inputs")
+        if replay:
+            if source:
+                game["replay"] = {k: source[k] for k in ("kind", "sha256", "firstTick", "frames", "fixedTimestep")}
+            elif left[key]["status"] != "no_replay" or trial["status"] != "no_replay":
+                raise ValueError(f"{key}: missing replay input")
         game["runtime"] = {
             "ixgo": runtime(left[key], game["ixgoStatus"], False),
             "go2wasm": runtime(trial, game["wasmStatus"], True),
@@ -158,6 +179,19 @@ def publish(folder, report, payload):
             raise ValueError("invalid previous revision")
         if previous["compilerCommitTime"] > report["compilerCommitTime"]:
             raise ValueError("refusing to replace a newer report")
+        # Keep the previous no-input sample as a separately selectable baseline
+        # only for byte-identical builds of this same compiler revision.
+        if (sha == report["go2wasm"] and report.get("runtimeConfig", {}).get("protocol") == "spx-input-replay-v1"
+                and previous.get("hosts") == report["hosts"]
+                and [(g["id"], g.get("wasmSHA256")) for g in previous["games"]] ==
+                    [(g["id"], g.get("wasmSHA256")) for g in report["games"]]):
+            idle = "idle" if previous.get("idleConfig") else "runtime"
+            config = previous.get(idle + "Config", {})
+            if config.get("windowMs") == 3000 and not config.get("protocol"):
+                report["idleConfig"] = config
+                for g, old in zip(report["games"], previous["games"]):
+                    g["idle"] = old[idle]
+                payload = json.dumps(report, indent=2, allow_nan=False)
         if sha != report["go2wasm"]:
             destination = history / (sha + ".json")
             if destination.exists() and json.loads(destination.read_text()) != previous:

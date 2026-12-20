@@ -20,7 +20,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - [官方测试](suite/upstream_test.go)保留原有的构建条件、超时和逐字节输出对比。单文件运行通过代表输出匹配，三个用例提前返回或仅走到错误路径。详见[样本范围和限制](https://go-wyvern.github.io/go2wasm/zh-CN/compatibility.html)。
 - [标准库包导入与初始化](suite/audit.go)对 176 个公开的 `js/wasm` 包分别编译空导入，调用 `Engine.Run` 执行空的 `main`。结果分为通过、未提供和失败。`stdlib.csv` 记录每个包的状态，仅通过项计入体积和耗时的中位数。标准库示例单独核对程序输出。
 - [七个开源包](packages/)均固定版本和校验值。先在原生 Go 校验，再保存 Wasm 并执行相同检查。体积包含封装代码和运行时，同时记录 gzip 9 级压缩大小。
-- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。仅收录 54 个 Favorite 项目，统一使用 SPX 4.0.4 和 maxFPS 90。本地构建工具负责生成和校验参考模块，编译耗时与无输入帧率均在 Chrome 中测量。每次归档记录编译器提交和浏览器版本。
+- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。仅收录 54 个 Favorite 项目，统一使用 SPX 4.0.4 和 maxFPS 90。本地构建工具负责生成和校验参考模块，编译耗时与回放帧率均在 Chrome 中测量。每次归档记录编译器提交和浏览器版本。
 
 ## 按提交查看趋势
 
@@ -43,6 +43,8 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - **[依赖就绪后](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&game=30746682&build=ready#game-history)** 对比 ixgo 的 `LoadFile` 和 `NewInterp` 总耗时与 go2wasm 编译游戏模块的耗时。两种口径都排除 Worker 启动时间。
 
 切换计时口径后，概览、排序、游戏明细和历史曲线同步更新。[历史数据](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json)中缺少对应浏览器测量的提交会在曲线上留空，已有的平均 FPS、P90 FPS、`ispx.wasm` 和 `game.wasm` 体积仍可查看。
+
+Go 官方用例和开源包测试在 GitHub Actions 的 Linux runner 上执行。Favorite 游戏在本地 Chrome 测量，Actions 发布归档。帧率默认使用 [SPX 回放](games/browser/README.md#spx-replay)，两端重放同一段操作。30746682 使用沙水混合脚本。缺少回放的游戏不计入均值，旧的无输入数据可以单独查看。
 
 播放器支持[预编译运行](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=zh)和[实时编译](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=zh)。点击播放器下方的 **在此浏览器中对比（Compare in this browser）**，即可在自己的浏览器里完成同样的三轮对比，结果仅保留在本地。54 款 Favorite 游戏均提供 SPX 脚本。详见[具体口径与复测步骤](games/README.md)。
 

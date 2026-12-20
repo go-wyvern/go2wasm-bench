@@ -212,6 +212,31 @@ class Reports(unittest.TestCase):
                 with self.subTest(host=host), self.assertRaises(ValueError):
                     verify()
 
+    def test_replay_coverage_and_timing(self):
+        check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_runtime"]
+        convert = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))["runtime"]
+        row = dict(id="1", ixgoStatus="ok", wasmStatus="ok")
+        absent = dict(status="no_replay")
+        check(dict(row, runtime=dict(ixgo=absent, go2wasm=absent)), replay=True)
+        source = dict(kind="recording", sha256="f"*64, firstTick=6, frames=12, fixedTimestep=1/30)
+        sample = dict(id="1", status="ok", maxFPS=90, updates=4, frames=4, intervalCount=4,
+                      elapsedMs=80, intervals=[10, 20, 20, 30], fps=50, p90Fps=100,
+                      frameTimeP90Ms=30, firstDraw=6, lastTick=10, input=source)
+        ix = convert(sample, "ok", False)
+        guest = convert(dict(sample, guestUpdates=4), "ok", True)
+        game = dict(row, runtime=dict(ixgo=ix, go2wasm=guest), replay=source)
+        check(game, replay=True)
+        for change in [dict(lastTick=9), dict(firstDraw=7), dict(intervals=[10, 19, 20, 30])]:
+            with self.assertRaises(ValueError):
+                convert(dict(sample, **change), "ok", False)
+        for change in [dict(replay=None), dict(replay=dict(source, sha256="bad")),
+                       dict(runtime=dict(ixgo=ix, go2wasm=absent)),
+                       dict(runtime=dict(ixgo=ix, go2wasm=dict(guest, lastTick=8)))]:
+            with self.assertRaises(ValueError):
+                check(dict(game, **change), replay=True)
+        with self.assertRaises(ValueError):
+            check(game)
+
     def test_frame_percentiles_are_verified_before_publication(self):
         report = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))
         # The two P90s come from opposite tails of the intervals.

@@ -214,3 +214,8 @@ footer a{gap:4px}
   .comparison .row{gap:5px}
   .comparison p{font-size:13px}
 }
+
+/* Keep embedded width independent of the enclosing page's measured height. */
+.embedded .wrap{width:min(88vw,1152px);max-width:none}
+@media(max-width:1140px){.embedded .wrap{width:91vw}}
+@media(max-width:640px){.embedded .wrap{width:94vw}}

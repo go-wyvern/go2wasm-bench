@@ -19,7 +19,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - The [suite](suite/upstream_test.go) preserves the original test selection, build constraints, timeouts and comparison rules. It records failures even when the regression check fails. A passing `// run` program matched expected output. Three programs take early returns or limited error paths. See [scope and limitations](https://go-wyvern.github.io/go2wasm/compatibility.html).
 - The [standard library audit](suite/audit.go) compiles a blank import of each of 176 public `js/wasm` packages, then calls `Engine.Run` with an empty `main`. It records passes, unavailable packages and failures in `stdlib.csv`. Only successful probes contribute to median Wasm size and run time. The example suite checks output separately.
 - The [seven open-source wrappers](packages/) run a native self-check and then the same check in saved Wasm. Package versions and checksums are pinned. Byte counts include the wrapper and linked runtime. gzip uses level 9.
-- [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The report JSON contains only measurements, identifiers, input digests and diagnostic labels. The 54 Favorite games use SPX 4.0.4 with maxFPS set to 90. The local builder generates reference modules and validates the output. Chrome measures compilation and idle FPS. Each archived run records its compiler revision and browser version.
+- [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The report JSON contains only measurements, identifiers, input digests and diagnostic labels. The 54 Favorite games use SPX 4.0.4 with maxFPS set to 90. The local builder generates reference modules and validates the output. Chrome measures compilation and replay FPS. Each archived run records its compiler revision and browser version.
 
 ## Trends by commit
 
@@ -42,6 +42,8 @@ To measure only standard library imports and initialization on an archived Linux
 - **[After setup](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682&build=ready#game-history)** compares `LoadFile` and `NewInterp` with compiling the game against prepared dependencies. Both views exclude Worker startup.
 
 Changing the timing scope updates the overview, sort order, game table and charts together. [History](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) leaves gaps where a commit lacks browser measurements for the selected scope. Available average FPS, P90 FPS and `ispx.wasm` and `game.wasm` sizes remain visible.
+
+GitHub Actions runs the Go suites and open-source examples on Linux. Local Chrome runs the Favorite benchmarks and Actions publishes the archived results. FPS defaults to [SPX Replay](games/browser/README.md#spx-replay). Both players consume the same input. Project 30746682 uses a scripted sand and water workload. Games without recordings are excluded from averages. Select **No input** for the old startup measurements.
 
 [Play a precompiled guest](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) or [compile it live](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en). Below the player, **Compare in this browser** runs the same three rounds on your device. The result stays local. All 54 Favorite games include their SPX scripts. See the [timing protocol and setup guide](games/README.md).
 

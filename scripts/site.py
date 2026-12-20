@@ -39,9 +39,24 @@ def measurements(records):
         yield backend, data
 
 
-def check_runtime(game):
+def check_runtime(game, replay=False):
+    source = game.get("replay")
+    if source is not None:
+        if (not replay or source.get("kind") not in ("recording", "sand-water")
+                or (source["kind"] == "sand-water" and game["id"] != "30746682")
+                or not re.fullmatch("[a-f0-9]{64}", source.get("sha256", ""))
+                or not positive_int(source.get("frames"))
+                or type(source.get("firstTick")) is not int
+                or not 0 <= source["firstTick"] < source["frames"] - 2
+                or not positive_number(source.get("fixedTimestep"))):
+            raise ValueError("invalid input replay metadata")
+    if replay and set(game.get("runtime", {})) != set(BACKENDS):
+        raise ValueError("missing replay result")
+
     for backend, data in measurements(game.get("runtime", {})):
         label = f"{game['id']} {backend}"
+        if replay and (source is None) != (data["status"] == "no_replay"):
+            raise ValueError(f"{label}: inconsistent replay status")
         frames, elapsed = data.get("frames"), data.get("elapsedMs")
         if data["status"] != "ok":
             if ("fps" in data or PERCENTILES.intersection(data)
@@ -59,9 +74,13 @@ def check_runtime(game):
                 or not positive_number(elapsed) or not positive_number(fps)
                 or not math.isclose(fps, 1000 * frames / elapsed, rel_tol=0, abs_tol=0.05)):
             raise ValueError(f"{label}: invalid frame rate")
+        if replay and (data.get("firstDraw") != source["firstTick"]
+                       or data.get("lastTick") != source["frames"] - 2
+                       or not PERCENTILES.issubset(data)):
+            raise ValueError(f"{label}: incomplete replay")
         # FPS and frame duration are ranked separately, so their P90s are not reciprocals.
         if PERCENTILES.intersection(data) and (
-                not positive_int(data.get("intervalCount")) or data["intervalCount"] != frames - 1
+                not positive_int(data.get("intervalCount")) or data["intervalCount"] != frames - (0 if replay else 1)
                 or not positive_number(data.get("p90Fps"))
                 or not positive_number(data.get("frameTimeP90Ms"))):
             raise ValueError(f"{label}: invalid frame percentiles")
@@ -105,7 +124,13 @@ def check_games(archive=None):
             if (pair.get("wasmStatus") == "ok") != ("wasmBytes" in pair) or (
                     "wasmBytes" in pair and not positive_int(pair["wasmBytes"])):
                 raise ValueError("wrong Wasm size or status")
-        check_runtime(g)
+        check_runtime(g, report.get("runtimeConfig", {}).get("protocol") == "spx-input-replay-v1")
+        if "idle" in g:
+            if report.get("idleConfig", {}).get("windowMs") != 3000:
+                raise ValueError("invalid idle baseline")
+            baseline = dict(g, runtime=g["idle"])
+            baseline.pop("replay", None)
+            check_runtime(baseline)
     validate_builds(report)
     return report
 

@@ -89,10 +89,11 @@ unzip -q "$work/spx_web.zip" -d "$work/web"
 npm install --prefix "$work/tools" --no-save playwright-core@1.66.1
 export NODE_PATH="$work/tools/node_modules"
 export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+export SPX_REPLAY_DIR=/path/to/spxbench/e2e/testdata
 sh games/benchmark.sh "$work/xbp" "$work/web" "$work/run"
 ```
 
-The native Go command generates and validates reference artifacts. The script runs the paired compilation benchmark in Chrome and writes the three samples per game to `$work/run/browser-compile.json`. It measures idle FPS in separate playback runs.
+The native Go command generates and validates reference artifacts. The script runs the paired compilation benchmark in Chrome and writes the three samples per game to `$work/run/browser-compile.json`. It measures gameplay with [SPX Replay](browser/README.md#spx-replay) in separate playback runs. Set `SPX_REPLAY_DIR` to a directory of `<ID>/input-replay.json` recordings. Omit it to run only the built-in sand and water replay for 30746682. Other games without an input file receive `no_replay`.
 
 Pass an optional fourth argument with a full go2wasm commit SHA to measure a new revision without editing the pinned dependency. Use a fresh work directory on every run. The builder refuses to mix new Guests with existing game binaries. The command updates `data/games.json` locally and archives the preceding report by compiler SHA in `data/games-history/`. Rerunning a revision replaces its current sample. The script never pushes or publishes. Review the JSON before committing. The games require local files and are measured separately from public compiler CI.
 
@@ -108,15 +109,15 @@ sh games/runner/build.sh "$work/run/build"
 python3 games/serve.py --web "$work/web" --xbp "$work/run/xbp90" --build "$work/run/build"
 ```
 
-Open the [demo catalog](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682), choose an ID and select a player. Alternatively open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:18747/30746682/ixgo/) and press Start. The server binds only to loopback. It can also prepare a 90 FPS copy in memory when pointed at original archives. Use only trusted game files. Code that shares a host's Wasm memory can modify its state.
+Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:18747/30746682/ixgo/) and press Start. The server binds only to loopback. It can also prepare a 90 FPS copy in memory when pointed at original archives. Use only trusted game files. Code that shares a host's Wasm memory can modify its state.
 
 ## What is measured
 
 * **Host bytes** compare raw `ispx.wasm` files. The ixgo file is the distributed player (Go 1.26.5). The replacement is built locally with Go 1.26.0, `-trimpath -ldflags='-s -w'` and includes the go2wasm host. Do not add `hostBytes` a second time. Both players load the same separate `engine.wasm`. The replacement player receives a compiled guest. Its byte count excludes the separately downloaded `compiler.wasm` and `ixcompiler.wasm` used by the browser benchmark.
 * **Compile milliseconds** use the [paired Web Worker measurements](#browser-compilation-benchmark) for the selected scope. The overview reports P50 across measured games and the paired P50 for games with valid samples on both backends.
 * **Game bytes** count the full validated Guest, including the adapter and sprite metadata. Assets, the common host and the transport envelope are excluded. ixgo builds an in-memory interpreter and produces no per-game Wasm.
-* **Average FPS** counts WebGL submissions after distinct SPX updates, after one second of warm-up over a three-second idle sample in headless Chrome at 480 × 360. The denominator is actual elapsed time. Scores at or above 60 meet the average target. The summary weights each game equally. A menu or intro can be the sampled scene.
-* **P90 FPS** uses the 90th percentile of instantaneous FPS between consecutive valid draws. The separate `frameTimeP90Ms` measures the slower end of the frame-time distribution. The report builder recalculates both from local intervals. A high FPS percentile does not establish a 60 FPS minimum. The replacement also requires guest dispatch to keep advancing. This is a startup and frame-delivery test. Gameplay, interaction and visual equivalence require separate checks.
+* **Average FPS** measures real WebGL frame intervals during SPX replay in headless Chrome at 480 × 360. Both engines consume the same input. The average weights each measured game equally. The **No input** filter selects the earlier startup baseline separately.
+* **P90 FPS** uses the 90th percentile of instantaneous FPS between consecutive valid draws. The separate `frameTimeP90Ms` measures the slower end of the frame-time distribution. The report builder recalculates both from local intervals. A high FPS percentile does not establish a 60 FPS minimum. The replacement also requires guest dispatch to keep advancing. Replay completion checks input consumption. Visual equivalence still requires separate checks.
 
 ## Execution path and limitations
 
