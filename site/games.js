@@ -360,7 +360,7 @@ async function gameHistory(current, { $, lang, t, esc, revision, issue, selectio
     }
   }
   function refresh(shareChanges=false) {
-    $('history-play').href = 'play/?game='+encodeURIComponent(selection.value)
+    $('history-play').href = 'play/?game='+encodeURIComponent(selection.value)+'&lang='+lang
     $('history-demo').href = docs+'showcase.html?game='+encodeURIComponent(selection.value)
     points = archive.map(read)
     const a = from.selectedIndex, b = to.selectedIndex

@@ -2,7 +2,9 @@
 """Build plain static files for an authorized subset of Favorite demos."""
 import argparse
 import csv
+import hashlib
 import json
+import math
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -108,9 +110,10 @@ def check_player(player):
     actual = {p.stem for p in (player / "games").glob("*.zip")}
     if expected != actual:
         raise ValueError("published set differs from the Favorite manifest")
-    for game in sorted(actual):
-        check_bundle(player / "games" / (game + ".zip"))
+    modules = {key: check_bundle(player / "games" / (key + ".zip"))
+               for key in sorted(actual, key=int)}
     print(f"Verified {len(actual)} Favorite bundles")
+    return modules
 
 
 def check_bundle(game):
@@ -121,13 +124,56 @@ def check_bundle(game):
             path = PurePosixPath(name)
             if not name.startswith("assets/") or ".." in path.parts or path.suffix.lower() not in SUFFIXES:
                 raise ValueError("unexpected entry: " + name)
-        if json.loads(z.read(INDEX))["maxFPS"] != 90 or not z.read("game.wasm").startswith(b"\x00asm"):
+        guest = z.read("game.wasm")
+        if json.loads(z.read(INDEX))["maxFPS"] != 90 or not guest.startswith(b"\x00asm"):
             raise ValueError("invalid module or frame cap: " + game.name)
+        return len(guest), hashlib.sha256(guest).hexdigest()
+
+
+def player_catalog(player, commit, data):
+    """Join the released modules to their original measurements, even after archival."""
+    if not re.fullmatch("[0-9a-f]{40}", commit):
+        raise ValueError("expected a full go2wasm commit ID")
+    report = {}
+    for path in (data / "games.json", data / "games-history" / (commit + ".json")):
+        if path.is_file():
+            sample = json.loads(path.read_text(encoding="utf-8"))
+            if sample["go2wasm"] == commit:
+                report = sample
+                break
+
+    host = (player / "ispx.wasm").read_bytes()
+    recorded = report.get("hosts", {}).get("go2wasm", {})
+    runs = report.get("runs")
+    trusted = (recorded.get("status") == "ok" and recorded.get("bytes") == len(host)
+               and recorded.get("sha256") == hashlib.sha256(host).hexdigest()
+               and type(runs) is int and runs > 0)
+    timings = {g["id"]: g for g in report.get("games", [])} if trusted else {}
+    games = []
+    for key, (size, digest) in check_player(player).items():
+        row = timings.get(key, {})
+        ms = row.get("wasmMs")
+        if (row.get("wasmStatus") != "ok" or row.get("wasmBytes") != size
+                or row.get("wasmSHA256") != digest or type(ms) not in (int, float)
+                or not math.isfinite(ms) or ms <= 0):
+            ms = None
+        games.append(dict(id=key, wasmBytes=size, wasmMs=ms))
+    return dict(commit=commit, runs=runs if trusted else None, hostBytes=len(host), games=games)
+
+
+def install_player(player, commit):
+    """Keep the release lab available while letting Pages update the UI independently."""
+    here = Path(__file__).resolve().parent
+    catalog = player_catalog(player, commit, here.parent / "data")
+    if not (player / "lab.html").exists():
+        shutil.copyfile(player / "index.html", player / "lab.html")
+    for name in ("index.html", "player.css", "player.js", "fps.js"):
+        shutil.copyfile(here / "player" / name, player / name)
+    (player / "catalog.json").write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def release_files(player, destination):
     """Publish a fixed runtime and independently downloadable groups of games."""
-    import hashlib
     destination.mkdir(parents=True, exist_ok=False)
     packages = []
     for game in sorted((player / "games").glob("*.zip")):
@@ -155,6 +201,9 @@ def release_files(player, destination):
 
 if __name__ == "__main__":
     import sys
+    if len(sys.argv) == 4 and sys.argv[1] == "--install-player":
+        install_player(Path(sys.argv[2]), sys.argv[3])
+        sys.exit(0)
     if len(sys.argv) == 3 and sys.argv[1] == "--check":
         check_player(Path(sys.argv[2]))
         sys.exit(0)

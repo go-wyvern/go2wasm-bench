@@ -1,5 +1,6 @@
 """Offline invariants for the reports published by Page."""
 import csv
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -75,6 +76,57 @@ class Reports(unittest.TestCase):
                 z.writestr("assets/foo.spx", "private")
             with self.assertRaises(ValueError):
                 player["bundle"](root / "bad.zip", source, guest)
+
+    def test_player_uses_only_measurements_matching_the_published_binaries(self):
+        games = Path(__file__).resolve().parents[1] / "games"
+        with patch.object(sys, "path", [str(games), *sys.path]):
+            install = runpy.run_path(str(games / "static.py"))["install_player"]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            manifest = root / "manifest.csv"
+            manifest.write_text("id,suite\n72,favorite\n")
+            assets = root / "games/player"
+            for folder in (assets, root / "data/games-history", root / "play/games"):
+                folder.mkdir(parents=True)
+            for name in ("index.html", "player.js", "fps.js", "player.css"):
+                (assets / name).write_text("new")
+            player = root / "play"
+            (player / "index.html").write_text("lab")
+            host = b"host"
+            (player / "ispx.wasm").write_bytes(host)
+            guest = bytes.fromhex("0061736d01000000")
+            with zipfile.ZipFile(player / "games/72.zip", "w") as z:
+                z.writestr("game.wasm", guest)
+                z.writestr("assets/index.json", '{"maxFPS":90}')
+            commit = "a" * 40
+            row = dict(id="72", wasmStatus="ok", wasmBytes=len(guest), wasmMs=12.8,
+                       wasmSHA256=hashlib.sha256(guest).hexdigest())
+            recorded = dict(status="ok", bytes=len(host), sha256=hashlib.sha256(host).hexdigest())
+            report = dict(go2wasm=commit, runs=3, hosts=dict(go2wasm=recorded), games=[row])
+            archive = root / "data/games-history" / (commit + ".json")
+            current = root / "data/games.json"
+
+            def render():
+                with patch.dict(install.__globals__, MANIFEST=manifest, __file__=root / "games/static.py"):
+                    install(player, commit)
+                self.assertEqual((player / "lab.html").read_text(), "lab")
+                self.assertEqual((player / "index.html").read_text(), "new")
+                return json.loads((player / "catalog.json").read_text())
+
+            current.write_text(json.dumps(report))
+            result = render()
+            self.assertEqual(result, dict(commit=commit, runs=3, hostBytes=len(host),
+                                          games=[dict(id="72", wasmBytes=len(guest), wasmMs=12.8)]))
+            current.write_text(json.dumps(dict(report, go2wasm="b" * 40)))
+            self.assertIsNone(render()["games"][0]["wasmMs"])
+            archive.write_text(json.dumps(report))
+            self.assertEqual(render(), result)
+            (player / "ispx.wasm").write_bytes(b"HOST")
+            self.assertIsNone(render()["games"][0]["wasmMs"])
+            (player / "ispx.wasm").write_bytes(host)
+            row["wasmSHA256"] = "0" * 64
+            archive.write_text(json.dumps(report))
+            self.assertIsNone(render()["games"][0]["wasmMs"])
 
     def test_game_report_follows_the_favorite_manifest(self):
         check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_games"]

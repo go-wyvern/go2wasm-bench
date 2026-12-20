@@ -15,7 +15,19 @@ python3 games/static.py "$work/web" "$work/run/xbp90" "$work/run/build" \
   "$work/play" 30746682 766263554 --release "$work/release" > "$work/favorite.sha256"
 ```
 
-The packager accepts only Favorite IDs. It writes a shared player and one archive per ID, with a 90 FPS cap, allowlisted asset formats and a compiled guest. Release archives contain the player in `favorite-00.zip` and game bundles in the other numbered ZIPs. Pages checks every archive against [the recorded digests](favorite.sha256) before extraction. Update the pinned tag and digests together when publishing a new set.
+The packager accepts only Favorite IDs. It writes a shared player and one archive per ID, with a 90 FPS cap, allowlisted asset formats and a compiled guest. Release archives contain the player in `favorite-00.zip` and game bundles in the other numbered ZIPs. Pages checks every archive against [the recorded digests](favorite.sha256) before extraction. When publishing a new set, update the pinned compiler commit in the Pages workflow and the digests together. The release tag uses the first seven digits of the compiler commit.
+
+After unpacking the complete release, run the same installation step locally.
+
+```sh
+python3 -B games/static.py --install-player "$work/play" ad57f778aabd0ee2754c98e3c329ce93054c5cfa
+```
+
+The installer keeps the SPX debugging controls at `lab.html` and installs the [player UI](player) at `index.html`. The generated `catalog.json` reports uncompressed module sizes from the released files. Go → Wasm build time is the median recorded for the pinned compiler revision, including archived reports. The value is null when the revision, SHA-256 digests or module sizes do not match. Online playback loads precompiled modules, so browser startup and frame measurements are separate from the compiler benchmark.
+
+The live meter counts at most one draw to the default WebGL framebuffer per SPX update, and only when the Guest has advanced. It samples once per second. The graph retains 30 samples and the dashed line marks 60 FPS. The session average excludes pauses and time spent on a hidden tab. Startup runs from the play request to the first measured draw. It includes loading the renderer, host and guest. These numbers vary with input, the device and browser caching. The separate benchmark page uses the controlled idle workload described below.
+
+Run `node --test games/browser/fps.test.mjs` with Node.js 22.7+ to check frame counting, and `python3 -m unittest discover -s scripts` to check release metadata.
 
 ## Reproduce
 
