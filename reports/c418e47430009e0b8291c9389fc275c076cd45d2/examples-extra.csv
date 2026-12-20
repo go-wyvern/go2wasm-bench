@@ -1,0 +1,216 @@
+package,example,result,detail,wasm_bytes,run_ns
+archive/tar,Example_minimal,TIMEOUT,context deadline exceeded,2693593,
+archive/zip,ExampleReader,TIMEOUT,context deadline exceeded,2877286,
+archive/zip,ExampleWriter,NO_OUTPUT,,,
+archive/zip,ExampleWriter_RegisterCompressor,NO_OUTPUT,,,
+compress/flate,Example_dictionary,TIMEOUT,context deadline exceeded,2294431,
+compress/flate,Example_reset,TIMEOUT,context deadline exceeded,2263175,
+compress/flate,Example_synchronization,TIMEOUT,context deadline exceeded,2192916,
+compress/gzip,ExampleReader_Multistream,TIMEOUT,context deadline exceeded,2670885,
+compress/gzip,Example_compressingReader,COMPILE,driver.go:2:16: could not import compress/gzip_test (compress/gzip_test: example_test.go:151: undefined: httptest.NewServer),,
+compress/gzip,Example_writerReader,TIMEOUT,context deadline exceeded,2662312,
+compress/zlib,ExampleNewReader,PASS,,1113665,4534395183
+compress/zlib,ExampleNewWriter,PASS,,1170385,4663648544
+crypto/cipher,ExampleNewCBCDecrypter,PASS,,1056918,4696149587
+crypto/cipher,ExampleNewCBCEncrypter,NO_OUTPUT,,,
+crypto/cipher,ExampleNewCFBDecrypter,PASS,,1046977,4692324126
+crypto/cipher,ExampleNewCFBEncrypter,NO_OUTPUT,,,
+crypto/cipher,ExampleNewCTR,TIMEOUT,context deadline exceeded,1424879,
+crypto/cipher,ExampleNewGCM_decrypt,PASS,,1096216,4557231535
+crypto/cipher,ExampleNewGCM_encrypt,NO_OUTPUT,,,
+crypto/cipher,ExampleNewOFB,TIMEOUT,context deadline exceeded,1405032,
+crypto/cipher,ExampleStreamReader,PASS,,1192731,4725757202
+crypto/cipher,ExampleStreamWriter,PASS,,1113560,4532105744
+crypto/des,ExampleNewTripleDESCipher,NO_OUTPUT,,,
+crypto/hkdf,Example_usage,TIMEOUT,context deadline exceeded,1607643,
+crypto/rand,ExampleInt,NO_OUTPUT,,,
+crypto/rand,ExamplePrime,NO_OUTPUT,,,
+crypto/rand,ExampleRead,NO_OUTPUT,,,
+crypto/rand,ExampleText,NO_OUTPUT,,,
+crypto/rsa,ExampleDecryptOAEP,NO_OUTPUT,,,
+crypto/rsa,ExampleDecryptPKCS1v15SessionKey,NO_OUTPUT,,,
+crypto/rsa,ExampleEncryptOAEP,NO_OUTPUT,,,
+crypto/rsa,ExampleGenerateKey,NO_OUTPUT,,,
+crypto/rsa,ExampleGenerateKey_testKey,NO_OUTPUT,,,
+crypto/rsa,ExampleSignPKCS1v15,NO_OUTPUT,,,
+crypto/rsa,ExampleVerifyPKCS1v15,NO_OUTPUT,,,
+crypto/sha1,ExampleNew,PASS,,1027196,4427121615
+crypto/sha1,ExampleNew_file,NO_OUTPUT,,,
+crypto/sha1,ExampleSum,PASS,,1026106,4461730760
+crypto/sha256,ExampleNew,PASS,,1020359,4411835317
+crypto/sha256,ExampleNew_file,NO_OUTPUT,,,
+crypto/sha256,ExampleSum256,PASS,,1021225,4560214514
+crypto/x509,ExampleCertificate_Verify,NO_OUTPUT,,,
+crypto/x509,ExampleParsePKIXPublicKey,NO_OUTPUT,,,
+database/sql,Example_openDBCLI,NO_OUTPUT,,,
+database/sql,Example_openDBService,NO_OUTPUT,,,
+database/sql,ExampleConn_ExecContext,NO_OUTPUT,,,
+database/sql,ExampleDB_BeginTx,NO_OUTPUT,,,
+database/sql,ExampleDB_ExecContext,NO_OUTPUT,,,
+database/sql,ExampleDB_PingContext,NO_OUTPUT,,,
+database/sql,ExampleDB_Prepare,NO_OUTPUT,,,
+database/sql,ExampleDB_QueryContext,NO_OUTPUT,,,
+database/sql,ExampleDB_QueryRowContext,NO_OUTPUT,,,
+database/sql,ExampleDB_Query_multipleResultSets,NO_OUTPUT,,,
+database/sql,ExampleRows,NO_OUTPUT,,,
+database/sql,ExampleStmt,NO_OUTPUT,,,
+database/sql,ExampleStmt_QueryRowContext,NO_OUTPUT,,,
+database/sql,ExampleTx_ExecContext,NO_OUTPUT,,,
+database/sql,ExampleTx_Prepare,NO_OUTPUT,,,
+database/sql,ExampleTx_Rollback,NO_OUTPUT,,,
+embed,Example,NO_OUTPUT,,,
+encoding/gob,Example_encodeDecode,TIMEOUT,context deadline exceeded,3105044,
+encoding/gob,Example_interface,TIMEOUT,context deadline exceeded,2842790,
+encoding/gob,Example_basic,TIMEOUT,context deadline exceeded,2846488,
+go/constant,ExampleBinaryOp,TIMEOUT,context deadline exceeded,1665713,
+go/constant,ExampleCompare,TIMEOUT,context deadline exceeded,1727969,
+go/constant,ExampleSign,TIMEOUT,context deadline exceeded,1666910,
+go/constant,ExampleUnaryOp,TIMEOUT,context deadline exceeded,1563104,
+go/constant,ExampleVal,TIMEOUT,context deadline exceeded,1962329,
+go/constant,Example_complexNumbers,TIMEOUT,context deadline exceeded,1684033,
+go/doc,ExampleNewFromFiles,TIMEOUT,context deadline exceeded,3230627,
+go/format,ExampleNode,TIMEOUT,context deadline exceeded,4636247,
+go/parser,ExampleParseFile,TIMEOUT,context deadline exceeded,2240864,
+go/printer,ExampleFprint,TIMEOUT,context deadline exceeded,2973472,
+hash/crc32,ExampleMakeTable,PASS,,543591,662030635
+hash/maphash,Example,NO_OUTPUT,,,
+html,ExampleEscapeString,TIMEOUT,context deadline exceeded,1340236,
+html,ExampleUnescapeString,TIMEOUT,context deadline exceeded,1282050,
+html/template,Example,TIMEOUT,context deadline exceeded,7504515,
+html/template,ExampleTemplate_Delims,TIMEOUT,context deadline exceeded,7503292,
+html/template,ExampleTemplate_block,TIMEOUT,context deadline exceeded,7553933,
+html/template,Example_autoescaping,TIMEOUT,context deadline exceeded,7508845,
+html/template,Example_escape,TIMEOUT,context deadline exceeded,4051534,
+html/template,ExampleTemplate_glob,TIMEOUT,context deadline exceeded,4515139,
+html/template,ExampleTemplate_helpers,TIMEOUT,context deadline exceeded,4522426,
+html/template,ExampleTemplate_parsefiles,TIMEOUT,context deadline exceeded,4486252,
+html/template,ExampleTemplate_share,TIMEOUT,context deadline exceeded,4545460,
+image,Example,TIMEOUT,context deadline exceeded,2368000,
+image,Example_decodeConfig,NO_OUTPUT,,,
+image/draw,ExampleDrawer_floydSteinberg,NO_OUTPUT,,,
+image/png,ExampleDecode,NO_OUTPUT,,,
+image/png,ExampleEncode,NO_OUTPUT,,,
+index/suffixarray,ExampleIndex_Lookup,PASS,,1009643,4540869681
+log/slog,ExampleHandlerOptions_customLevels,TIMEOUT,context deadline exceeded,4338936,
+log/slog,Example_discardHandler,TIMEOUT,context deadline exceeded,4330506,
+log/slog,ExampleHandler_levelHandler,TIMEOUT,context deadline exceeded,4346226,
+log/slog,ExampleSetLogLoggerLevel_log,TIMEOUT,context deadline exceeded,4240000,
+log/slog,ExampleSetLogLoggerLevel_slog,TIMEOUT,context deadline exceeded,4360604,
+log/slog,ExampleLogValuer_group,NO_OUTPUT,,,
+log/slog,ExampleLogValuer_secret,TIMEOUT,context deadline exceeded,4335679,
+log/slog,ExampleMultiHandler,TIMEOUT,context deadline exceeded,4401470,
+log/slog,ExampleGroup,TIMEOUT,context deadline exceeded,5523596,
+log/slog,ExampleGroupAttrs,TIMEOUT,context deadline exceeded,5528892,
+log/slog,Example_wrapping,TIMEOUT,context deadline exceeded,4393497,
+log/syslog,ExampleDial,NO_OUTPUT,,,
+math/rand/v2,Example,NO_OUTPUT,,,
+math/rand/v2,ExampleIntN,NO_OUTPUT,,,
+math/rand/v2,ExampleN,NO_OUTPUT,,,
+math/rand/v2,ExamplePerm,PASS,,703329,1969175168
+math/rand/v2,ExampleShuffle,NO_OUTPUT,,,
+math/rand/v2,ExampleShuffle_slicesInUnison,NO_OUTPUT,,,
+math/rand/v2,Example_rand,TIMEOUT,context deadline exceeded,1337058,
+mime,ExampleFormatMediaType,PASS,,1194380,4617235847
+mime,ExampleParseMediaType,PASS,,1195381,4603532783
+mime,ExampleWordDecoder_Decode,PASS,,1270725,4654285088
+mime,ExampleWordDecoder_DecodeHeader,PASS,,1272943,4697146025
+mime,ExampleWordEncoder_Encode,PASS,,1233726,4722246327
+mime/multipart,ExampleNewReader,TIMEOUT,context deadline exceeded,2625494,
+mime/quotedprintable,ExampleNewReader,PASS,,961670,4452854936
+mime/quotedprintable,ExampleNewWriter,PASS,,868191,4433145966
+net,ExampleCIDRMask,PASS,,957121,4384066381
+net,ExampleDialer,NO_OUTPUT,,,
+net,ExampleDialer_unix,NO_OUTPUT,,,
+net,ExampleIP_DefaultMask,PASS,,993713,4528902992
+net,ExampleIP_Equal,PASS,,991224,4430974308
+net,ExampleIP_IsGlobalUnicast,PASS,,997251,4688916005
+net,ExampleIP_IsInterfaceLocalMulticast,PASS,,990155,4403410514
+net,ExampleIP_IsLinkLocalMulticast,PASS,,992672,4476272446
+net,ExampleIP_IsLinkLocalUnicast,PASS,,992478,4443568823
+net,ExampleIP_IsLoopback,PASS,,993494,4442116553
+net,ExampleIP_IsMulticast,PASS,,993470,4494363296
+net,ExampleIP_IsPrivate,PASS,,992874,4547945959
+net,ExampleIP_IsUnspecified,PASS,,992179,4460283145
+net,ExampleIP_Mask,PASS,,1036941,4536600399
+net,ExampleIP_String,PASS,,979133,4486825751
+net,ExampleIP_To16,PASS,,1036001,4609146228
+net,ExampleIP_To4,PASS,,1036001,4510730138
+net,ExampleIPv4,PASS,,1035170,4500693470
+net,ExampleIPv4Mask,PASS,,955731,4549319236
+net,ExampleListener,NO_OUTPUT,,,
+net,ExampleParseCIDR,PASS,,1669710,4712239913
+net,ExampleParseIP,PASS,,1036498,4469725970
+net,ExampleUDPConn_WriteTo,NO_OUTPUT,,,
+net/http,ExampleFileServer_dotFileHiding,NO_OUTPUT,,,
+net/http,ExampleHandle,NO_OUTPUT,,,
+net/http,ExampleCrossOriginProtection,NO_OUTPUT,,,
+net/http,ExampleFileServer,NO_OUTPUT,,,
+net/http,ExampleFileServer_stripPrefix,NO_OUTPUT,,,
+net/http,ExampleGet,NO_OUTPUT,,,
+net/http,ExampleHandleFunc,NO_OUTPUT,,,
+net/http,ExampleHijacker,NO_OUTPUT,,,
+net/http,ExampleListenAndServe,NO_OUTPUT,,,
+net/http,ExampleListenAndServeTLS,NO_OUTPUT,,,
+net/http,ExampleNotFoundHandler,NO_OUTPUT,,,
+net/http,ExampleProtocols_http1,NO_OUTPUT,,,
+net/http,ExampleProtocols_http1or2,NO_OUTPUT,,,
+net/http,ExampleResponseWriter_trailers,NO_OUTPUT,,,
+net/http,ExampleServeMux_Handle,NO_OUTPUT,,,
+net/http,ExampleServer_Shutdown,NO_OUTPUT,,,
+net/http,ExampleStripPrefix,NO_OUTPUT,,,
+net/http/cookiejar,ExampleNew,NO_PLAY,,,
+net/http/httptest,ExampleNewTLSServer,COMPILE,driver.go:2:16: could not import net/http/httptest_test (net/http/httptest_test: example_test.go:80: undefined: httptest.NewTLSServer),,
+net/http/httptest,ExampleResponseRecorder,TIMEOUT,context deadline exceeded,4298349,
+net/http/httptest,ExampleServer,COMPILE,driver.go:2:16: could not import net/http/httptest_test (net/http/httptest_test: example_test.go:38: undefined: httptest.NewServer),,
+net/http/httptest,ExampleServer_hTTP2,COMPILE,driver.go:2:16: could not import net/http/httptest_test (net/http/httptest_test: example_test.go:58: undefined: httptest.NewUnstartedServer),,
+net/http/httptrace,Example,NO_OUTPUT,,,
+net/http/httputil,ExampleDumpRequest,COMPILE,driver.go:2:16: could not import net/http/httputil_test (net/http/httputil_test: example_test.go:19: undefined: httptest.NewServer),,
+net/http/httputil,ExampleDumpRequestOut,COMPILE,driver.go:2:16: could not import net/http/httputil_test (net/http/httputil_test: example_test.go:60: undefined: httputil.DumpRequestOut),,
+net/http/httputil,ExampleDumpResponse,COMPILE,driver.go:2:16: could not import net/http/httputil_test (net/http/httputil_test: example_test.go:73: undefined: httptest.NewServer),,
+net/http/httputil,ExampleReverseProxy,COMPILE,driver.go:2:16: could not import net/http/httputil_test (net/http/httputil_test: example_test.go:97: undefined: httptest.NewServer),,
+net/mail,ExampleParseAddress,TIMEOUT,context deadline exceeded,2030703,
+net/mail,ExampleParseAddressList,PASS,,2030235,4982195194
+net/mail,ExampleParseDate,PASS,,1983418,4996833502
+net/mail,ExampleReadMessage,PASS,,1969086,4903936966
+net/url,ExampleParseQuery,TIMEOUT,context deadline exceeded,3422981,
+net/url,ExamplePathEscape,PASS,,969809,4433436146
+net/url,ExamplePathUnescape,PASS,,1558336,4832567478
+net/url,ExampleQueryEscape,PASS,,969809,4439591076
+net/url,ExampleQueryUnescape,PASS,,1558336,4661790877
+net/url,ExampleURL,PASS,,1818150,4964889975
+net/url,ExampleURL_EscapedFragment,PASS,,1730208,4854096958
+net/url,ExampleURL_EscapedPath,PASS,,1730509,4968649449
+net/url,ExampleURL_Hostname,PASS,,1727541,4764895437
+net/url,ExampleURL_IsAbs,PASS,,967654,4370691102
+net/url,ExampleURL_JoinPath,PASS,,1814081,4862930892
+net/url,ExampleURL_MarshalBinary,PASS,,1745687,4874199904
+net/url,ExampleURL_Parse,PASS,,1815259,4971065723
+net/url,ExampleURL_Port,PASS,,1727493,4857787185
+net/url,ExampleURL_Query,PASS,,1760468,4977404190
+net/url,ExampleURL_Redacted,PASS,,1002195,4454225796
+net/url,ExampleURL_RequestURI,PASS,,1729741,4902363679
+net/url,ExampleURL_ResolveReference,PASS,,1814293,4841804707
+net/url,ExampleURL_String,PASS,,1001488,4473037780
+net/url,ExampleURL_UnmarshalBinary,TIMEOUT,context deadline exceeded,1812442,
+net/url,ExampleURL_roundtrip,PASS,,1747681,4982923543
+net/url,ExampleValues,PASS,,1001060,4504387813
+net/url,ExampleValues_Add,PASS,,967766,4608646672
+net/url,ExampleValues_Del,PASS,,968645,4416021725
+net/url,ExampleValues_Encode,PASS,,997830,4319479575
+net/url,ExampleValues_Get,PASS,,980963,4291628779
+net/url,ExampleValues_Has,PASS,,968166,4328476741
+net/url,ExampleValues_Set,PASS,,969029,4329084661
+os/signal,ExampleNotify,NO_OUTPUT,,,
+os/signal,ExampleNotify_allSignals,NO_OUTPUT,,,
+runtime/metrics,ExampleRead_readingAllMetrics,NO_OUTPUT,,,
+runtime/metrics,ExampleRead_readingOneMetric,NO_OUTPUT,,,
+testing/iotest,ExampleErrReader,PASS,,1522999,4621248215
+testing/slogtest,Example_parsing,TIMEOUT,context deadline exceeded,4750700,
+text/template,ExampleTemplate,TIMEOUT,context deadline exceeded,4403009,
+text/template,ExampleTemplate_block,TIMEOUT,context deadline exceeded,4430444,
+text/template,ExampleTemplate_glob,TIMEOUT,context deadline exceeded,4515139,
+text/template,ExampleTemplate_helpers,TIMEOUT,context deadline exceeded,4522426,
+text/template,ExampleTemplate_share,TIMEOUT,context deadline exceeded,4545460,
+text/template,ExampleTemplate_func,TIMEOUT,context deadline exceeded,4412692,
+text/template,ExampleTemplate_funcs,TIMEOUT,context deadline exceeded,4420896,
+text/template,ExampleTemplate_if,TIMEOUT,context deadline exceeded,4399819,
