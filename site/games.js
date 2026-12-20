@@ -1,3 +1,6 @@
+import { renderComparison } from './compare-games.js'
+import { gameNames } from './game-names.js'
+
 // Normalize once so the overview, histogram, ordering and table use identical samples.
 const positive = n => Number.isFinite(n) && n > 0
 const nonnegative = n => Number.isFinite(n) && n >= 0
@@ -72,6 +75,43 @@ export function suiteSizes(rows, ids) {
     goBytes += row.goBytes
   }
   return goBytes ? { wasmBytes, goBytes, ratio:wasmBytes/goBytes } : null
+}
+
+// Keep rates on paired games. Build times and the number reaching 60 FPS
+// use each engine's valid samples, just like the overview above the charts.
+export function suitePoint(report, rows, roster, median, input) {
+  const group = roster.map(id=>rows.get(id)).filter(Boolean)
+  const runs = group.filter(row=>row.input===input)
+  const counts = {}
+  const suite = suiteSizes(rows,roster)
+  const sizes = group.map(g=>g.wasmBytes).filter(size)
+  const result = {counts, total:roster.length, suitePoint:true, suite, suiteRatio:suite?.ratio,
+    wasmBytes:sizes.length===roster.length ? sizes.reduce((s,v)=>s+v,0) : null}
+  for (const name of ['ixgo','wasm']) {
+    const host = report.hosts?.[name==='wasm' ? 'go2wasm' : 'ixgo']
+    result[name+'Host'] = valid(host,host?.bytes,size)
+    const times = group.map(g=>g[name+'Ms']).filter(positive)
+    result[name+'Ms'] = times.length ? median(times) : null
+    counts[name+'Ms'] = times.length
+    const fps = runs.map(g=>g[name+'Fps']).filter(positive)
+    result[name+'Hits'] = fps.length ? fps.filter(met).length : null
+    counts[name+'Hits'] = fps.length
+  }
+  for (const suffix of ['Fps','Ups','P90','Speed']) {
+    const keys = ['ixgo'+suffix,'wasm'+suffix]
+    const pairs = runs.filter(g=>keys.every(k=>positive(g[k])))
+    for (const key of keys) {
+      result[key] = mean(pairs.map(g=>g[key]))
+      counts[key] = pairs.length
+    }
+  }
+  // Every game has the same weight, even if one recording is much longer.
+  for (const key of ['allocsPerFrame','allocBytesPerFrame','gcCycles','gcMsPerFrame','gcMs']) {
+    const values = runs.map(g=>g[key]).filter(nonnegative)
+    result[key] = mean(values)
+    counts[key] = values.length
+  }
+  return result
 }
 
 // Keep build and size history intact when a replay frequency is missing.
@@ -243,7 +283,10 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   if (dual) chosen.set('hz',hz)
   if (!complete && workload!=='auto') chosen.set('workload',workload)
   if (available.has(requested)) chosen.set('env',env)
-  for (const key of ['game','from','to']) if (pick.has(key)) chosen.set(key,pick.get(key))
+  for (const key of ['game','from','to','metric','view']) if (pick.has(key)) chosen.set(key,pick.get(key))
+  const pairPicker = prefix=>`
+    <label>A · ${t('Baseline','基准提交')}<select id="${prefix}-from" disabled></select></label>
+    <label>B · ${t('Compare','对照提交')}<select id="${prefix}-to" disabled></select></label>`
   const title = t('Game history by commit','按提交查看游戏历史')
   const platform = report.runtimeConfig?.platform
   const device = platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : esc(platform || '')
@@ -255,7 +298,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(compile?.ixgo ?? report.ixgo)}</span><span>SPX ${esc(report.spx)}</span><span>${esc(report.go)}</span>${compile ? `<span>${esc(compile.browser)}${compile.headless ? t(' (headless)','（无头模式）') : ''} · Web Worker</span>` : ''}${runLink(report)}`) +
     `<section class="panel" id="comparison">
       <div class="section-head"><h2>${t('Engine comparison','引擎对比')}</h2>${envPicker('environment')} ${modePicker('build-mode')} ${workloadPicker('workload')} ${ratePicker('hz')}
-        <div class="links"><a href="#game-history">${title} ↓</a><a href="${report.go2wasm===latest.go2wasm && env===environment(latest)?'api/games.json':'api/games-history.json'}">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>
+        <div class="links"><a href="#suite-history">${t('Suite history','总览趋势')} ↓</a><a href="#game-deltas">${t('Changes by game','各游戏变化对比')} ↓</a><a href="#game-history">${title} ↓</a><a href="${report.go2wasm===latest.go2wasm && env===environment(latest)?'api/games.json':'api/games-history.json'}">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>
       </div>
       <div class="compare" id="hosts">
         <div><h3>${t('Host size','宿主体积')}</h3><p class="note">${t('Raw bytes','原始字节数')}</p></div>
@@ -281,6 +324,21 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       </div>
       <p class="note">XGo → Go · P50 ${duration(median(samples('xgoMs')))} · ${t('Paired results include only games with valid samples on both engines.', '配对值只统计两边都有有效测量的游戏。')}</p>
     </section>
+    <section class="panel" id="suite-history" tabindex="-1">
+      <div class="section-head"><h2>${t('Suite history by commit','全部游戏的提交趋势')}</h2>
+        ${envPicker('suite-environment')} ${modePicker('suite-build-mode')} ${workloadPicker('suite-workload')} ${ratePicker('suite-hz')}
+      </div>
+      <div class="history-options paired-selects">
+        ${pairPicker('suite')}
+        <label>${t('Metrics','指标')}<select id="suite-view">
+          <option value="engines">${t('Engine comparison','引擎对比')}</option>
+          ${hasTrials ? `<option value="heap">${t('Allocations and GC','内存分配与 GC')}</option>` : ''}
+        </select></label>
+      </div>
+      <p class="note suite-note" id="suite-context"></p>
+      <div id="suite-plots" class="commit-plots"></div>
+      <div class="links"><a href="#game-deltas">${t('Compare all games','查看各游戏变化')} ↓</a><a href="#game-history">${title} ↓</a></div>
+    </section>
     <section class="panel metrics" id="guest-sizes">
       <div class="section-head"><div><h2>${t('game.wasm size distribution','game.wasm 体积分布')}</h2>
         <p>${sizes.length} / ${n} ${t('full game modules','个完整游戏模块')}${sizes.length ? ' · P50 '+bytes(median(sizes)) : ''}</p></div>
@@ -300,9 +358,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
         <div class="links"><a id="history-play" href="play/" target="_blank" rel="noopener">${t('Compare in this browser','在此浏览器中对比')} ↗</a><a id="history-demo" href="${docs}showcase.html">${t('Play online','在线试玩')} ↗</a><a href="api/games-history.json">JSON ↓</a><a href="#games">${t('All results','游戏明细')} ↓</a></div></div>
       <div class="history-options">
         <label>${byID}<select id="history-game">${[...games].sort((a,b)=>Number(a.id)-Number(b.id)).map(g=>
-          `<option value="${esc(g.id)}">${esc(g.id)}</option>`).join('')}</select></label>
-        <label>A · ${t('Baseline','基准提交')}<select id="history-from" disabled></select></label>
-        <label>B · ${t('Compare','对照提交')}<select id="history-to" disabled></select></label>
+          `<option value="${esc(g.id)}">${esc(g.id)} · ${esc(gameNames[g.id]?.[lang==='zh'?1:0]??'')}</option>`).join('')}</select></label>
+        ${pairPicker('history')}
       </div>
       <p id="history-context" class="note" role="status">${t('Loading history…','加载历史记录中…')}</p>
       <div id="frame-cost"></div>
@@ -310,7 +367,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       ${hasTrials ? `<p class="note details">${t(
         'Each engine runs three replays per game. The draw rate chart shows the median and the vertical bars span the lowest to highest FPS. Other runtime metrics use the same trial as the median. Older commits have a single run.',
         '每款游戏在每个引擎上回放三轮。绘制帧率取中位数，竖线表示最低至最高 FPS。其他运行指标来自 FPS 居中的一轮。早期提交仅测一轮。')}</p>` : ''}
-      <div id="game-plots"></div>
+      <div id="game-plots" class="commit-plots"></div>
       ${hasTrials ? `<p class="note details">${t(
         'Allocation and GC counters cover the shared go2wasm heap for the host and guest. Per-frame values use the number of draws in the replay window. GC cycles and total GC time cover that entire window. Missing counters leave gaps.',
         '分配和 GC 指标统计宿主与游戏共享的 go2wasm 堆。每帧指标按回放采样区间内的绘制帧数计算，GC 总次数和总耗时统计整个采样区间。缺少计数器的提交留空。')}</p>` : ''}
@@ -333,6 +390,13 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       </div>
       <div id="results"></div>
       <p class="note details">${compile ? t(`Build times are medians of ${esc(compile.runs)} browser builds per game. `, `每款游戏在浏览器中编译 ${esc(compile.runs)} 次，取耗时中位数。`) : ''}${repeated ? t('Each median FPS includes the range across three replays. ', '中位 FPS 下方列出三轮回放的最低和最高值。') : ''}${t('A dash indicates no valid sample.', '横线表示没有有效样本。')}</p>
+    </section>
+    <section class="panel" id="game-deltas" tabindex="-1">
+      <div class="section-head"><h2>${t('Changes by game','各游戏变化对比')}</h2>
+        ${envPicker('delta-environment')} ${modePicker('delta-build-mode')} ${workloadPicker('delta-workload')} ${ratePicker('delta-hz')}
+      </div>
+      <div class="history-options paired-selects delta-commits">${pairPicker('delta')}</div>
+      <div id="delta-content"></div>
     </section>`
 
   function outcome(g) {
@@ -376,7 +440,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     }
   }
   const mode = $('build-mode')
-  const controls = [mode,$('history-build-mode'),$('table-build-mode')]
+  const controls = [mode,$('history-build-mode'),$('table-build-mode'),$('suite-build-mode'),$('delta-build-mode')]
   search.value = pick.get('id') || ''
   if (Object.hasOwn(options,pick.get('sort'))) sort.value = pick.get('sort')
   if (Object.hasOwn(fpsFilters,pick.get('fps'))) fpsFilter.value = pick.get('fps')
@@ -497,6 +561,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
   }
   function reason(point,key) {
     if (key==='suiteRatio') return t('Incomplete suite','样本不全')
+    if (point.suitePoint) return t('No data','缺测')
     if (!point.id && !key.endsWith('Host')) return t('Game absent','未收录该游戏')
     if (key==='sizeRatio') return point.wasmBytes ? t('No Go size','缺少 Go 体积') : issue(point.wasm)
     if (key.endsWith('Ms')) return t('Not measured','未测量')
@@ -521,6 +586,11 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     const change = b-a
     if (change===0) return t('Same','不变')
     const sign = change>0 ? '+' : '−'
+    if (unit==='B' && Math.abs(change)>=1024) {
+      const mib = Math.abs(change)>=1048576
+      const short = format(Math.abs(change)/(mib?1048576:1024),mib?'MiB':'KiB')
+      return `<span title="${sign}${format(Math.abs(change),unit)}">${sign}${short}</span>`
+    }
     if (unit==='B' || a===0) return sign+format(Math.abs(change),unit)
     const pct = Math.abs(change/a)*100
     const diff = sign+(pct<.01 ? '&lt;0.01' : pct.toFixed(2))+'%'
@@ -531,6 +601,11 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     const value = p=>{
       if (p[key]==null) return `<span class="unavailable">— ${reason(p,key)}</span>`
       const text = format(p[key],unit)
+      if (unit==='B' && p[key]>=1048576) return `<span title="${text}">${format(p[key]/1048576,'MiB')}</span>`
+      if (p.suitePoint && unit!=='×') {
+        const n = p.counts[key]
+        return n==null ? text : `${text}<small>${n} / ${p.total} ${t('games','款')}</small>`
+      }
       const samples = drawTrials(p,key)
       if (samples) return `${text}<small title="${trialList(samples)} FPS">${fpsRange(samples)}</small>`
       if (key==='gcMsPerFrame') return `${text}<small>${t('Total','合计')} ${p.gcMs.toFixed(2)}&nbsp;ms</small>`
@@ -546,9 +621,10 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
   }
 
   let points
-  function drawCharts() {
+  function drawCharts(prefix,metrics,points) {
     for (const [name,title,unit,keys] of metrics) {
-      const svg = $('history-'+name).querySelector('svg')
+      const panel = $(prefix+'-'+name)
+      const svg = panel.querySelector('svg')
       const width = Math.max(svg.clientWidth,220), start = 58, end = width-26
       const base = 120, top = 14
       const x = i=>last ? start+(end-start)*i/last : (start+end)/2
@@ -556,10 +632,10 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       const max = values.length ? Math.max(...values) : 1, min = values.length ? Math.min(...values) : 0
       const factor = unit!=='B' ? 1 : max>=1048576 ? 1048576 : max>=1024 ? 1024 : 1
       const axisUnit = unit==='speed' ? '×' : factor===1048576 ? 'MiB' : factor===1024 ? 'KiB' : unit
-      $('history-'+name).querySelector('small').textContent = values.length && (unit!=='FPS' || hz) ? axisUnit : ''
+      panel.querySelector('small').textContent = values.length && (unit!=='FPS' || hz) ? axisUnit : ''
       const span = Math.max(max-min,max*.04) || 1
       let lower = Math.max(0,(max+min)/2-span*.64), upper = (max+min)/2+span*.64
-      if (name==='gc-cycles') {
+      if (name==='hits' || (name==='gc-cycles' && prefix==='history')) {
         lower = Math.floor(lower)
         upper = lower+Math.ceil((upper-lower)/2)*2
       }
@@ -581,7 +657,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
           join = true
           const active = i===to.selectedIndex || (last && i===from.selectedIndex)
           const samples = drawTrials(p,key)
-          const detail = samples ? ' · '+trialList(samples) : unit==='×' ? ' · '+ratioDetail(p,key) : ''
+          const detail = p.counts?.[key]!=null ? ` · ${p.counts[key]} / ${p.total} ${t('games','款')}` : samples ? ' · '+trialList(samples) : unit==='×' ? ' · '+ratioDetail(p,key) : ''
           if (samples) {
             const px = x(i)+(key==='ixgoFps' ? -1.5 : 1.5)
             dots += `<line class="fps-range" x1="${px}" x2="${px}" y1="${y(Math.min(...samples))}" y2="${y(Math.max(...samples))}"/>`
@@ -607,11 +683,83 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
         const i = Math.max(0,Math.min(last,Math.round(dx*last/(end-start))))
         if (i===from.selectedIndex) from.value = to.value
         to.selectedIndex = i
-        refresh(true)
+        refresh(prefix==='history' ? '#game-history' : '#suite-history')
       }
     }
   }
-  function refresh(shareChanges=false) {
+  const sections = [['history','#game-history'], ['suite','#suite-history'], ['delta','#game-deltas']]
+  const suiteView = $('suite-view')
+  if (hasTrials && chosen.get('view')==='heap') suiteView.value = 'heap'
+  const groups = [...new Set([...rows[last].values()].map(g=>g.input))]
+  if (groups.length>1) {
+    // The older local data can mix recorded and idle games. Never average
+    // those together, even if the per-game picker is set to automatic.
+    suiteView.add(new Option(inputs.idle,'idle'))
+    if (chosen.get('view')==='idle') suiteView.value = 'idle'
+  }
+  const overview = [
+    ['host',t('Host size','宿主体积'),'B',['ixgoHost','wasmHost']],
+    ...metrics.filter(([id])=>['build','average','logic','speed','p90'].includes(id)),
+    ['hits',t('Games ≥ 60 FPS','达到 60 FPS 的游戏数'),'', ['ixgoHits','wasmHits']],
+    ['guest',t('Total game.wasm size','game.wasm 总体积'),'B',['wasmBytes']],
+    ['ratio',t('Total Wasm / generated Go','Wasm / 生成的 Go 总体积'),'×',['suiteRatio']]
+  ]
+  const heapMetrics = metrics.filter(([id])=>id.startsWith('alloc') || id.startsWith('gc'))
+    .map(([id,title,unit,keys])=>[id,id==='gc-cycles' ? t('GC cycles per game','每款游戏 GC 次数') : title,unit,keys])
+  let suitePoints, suiteMetrics
+  function paint(container,prefix,defs,data,input) {
+    const a = from.selectedIndex, b = to.selectedIndex
+    container.innerHTML = defs.map(([name,title,unit,keys])=>{
+      const suffix = name==='build' ? modes[mode.value] :
+        ['FPS','UPS','speed'].includes(unit) || name==='hits' ? (hz ? hz+' Hz' : input) : ''
+      return `<section id="${prefix}-${name}"><h3>${title}${suffix ? ' · '+suffix : ''} <small></small></h3><svg role="img"></svg>
+        <table aria-label="${title}"><thead><tr><th scope="col">${unit==='×' ? t('Scope','范围') : t('Engine','引擎')}</th>
+          ${last ? `<th scope="col">A</th><th scope="col">B</th><th scope="col">${t('Change','变化')}</th>` :
+            `<th scope="col">${sha(b)}</th>`}</tr></thead>
+        <tbody>${keys.map(k=>readings(k,unit,data[a],data[b])).join('')}</tbody></table></section>`
+    }).join('')
+    drawCharts(prefix,defs,data)
+  }
+
+  function refreshSuite() {
+    for (const [prefix] of sections) {
+      $(prefix+'-from').value=from.value
+      $(prefix+'-to').value=to.value
+    }
+    const input = groups.length===1 ? groups[0] : suiteView.value==='idle' ? 'idle' : 'replay'
+    const heap = suiteView.value==='heap'
+    suitePoints = archive.map((r,i)=>suitePoint(r,rows[i],roster,median,input))
+    suiteMetrics = heap ? heapMetrics : overview
+    const note = heap ?
+      t('Mean per game on the shared go2wasm heap. Unrecorded counters leave gaps.',
+        '统计 go2wasm 共享堆，每款游戏等权取平均，未记录的提交留空。') :
+      t('Build time uses each engine’s median. Rates use the mean of paired games. Counts show coverage per commit.',
+        '编译耗时取各引擎的中位数，帧率和逻辑速度取双端有效游戏的平均值。下方标注每次提交的有效样本数。')
+    $('suite-context').textContent = note + ' ' + t('Select a point to set B.','点击曲线可选择 B。')
+    paint($('suite-plots'),'suite',suiteMetrics,suitePoints,inputs[input])
+    renderComparison($('delta-content'), {
+      a:rows[from.selectedIndex], b:rows[to.selectedIndex], roster, from:from.value, to:to.value,
+      lang,t,esc,names:gameNames,metric:chosen.get('metric') || 'fps',
+      onMetric(metric) {
+        if (metric==='fps') chosen.delete('metric')
+        else chosen.set('metric',metric)
+        share('#game-deltas')
+      },
+      onGame(id) {
+        selection.value=id
+        selection.dispatchEvent(new Event('change'))
+        $('game-history').focus({preventScroll:true})
+        $('game-history').scrollIntoView()
+      }
+    })
+  }
+  suiteView.onchange = ()=>{
+    if (suiteView.value==='engines') chosen.delete('view')
+    else chosen.set('view',suiteView.value)
+    refreshSuite()
+    share('#suite-history')
+  }
+  function refresh(hash) {
     $('history-play').href = 'play/?game='+encodeURIComponent(selection.value)+'&lang='+lang+'#comparison'
     $('history-demo').href = docs+'showcase.html?game='+encodeURIComponent(selection.value)
     points = archive.map(read)
@@ -675,29 +823,34 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       (hz ? logicPanel(points[b],sha(b),hz,t,table) : '') + frameCost(points[b],sha(b),t,esc)
     $('controls-study').innerHTML = runLink(current) && control?.id===selection.value && !idle ?
       controlStudy(control,t,revision,bench,table,median) : ''
-    plots.innerHTML = metrics.map(([name,title,unit,keys])=>
-      `<section id="history-${name}"><h3>${title}${name==='build' ? ' · '+modes[mode.value] : ['FPS','UPS','speed'].includes(unit) ? ' · '+(hz ? hz+' Hz' : idle ? inputs.idle : inputs.replay) : ''} <small></small></h3><svg role="img"></svg>
-        <table aria-label="${title}"><thead><tr><th scope="col">${unit==='×' ? t('Scope','范围') : t('Engine','引擎')}</th>
-          ${last ? `<th scope="col">A</th><th scope="col">B</th><th scope="col">${t('Change','变化')}</th>` :
-            `<th scope="col">${sha(b)}</th>`}</tr></thead>
-        <tbody>${keys.map(k=>readings(k,unit,points[a],points[b])).join('')}</tbody></table></section>`).join('')
-    drawCharts()
-    if (shareChanges) {
+    paint(plots,'history',metrics,points,idle ? inputs.idle : inputs.replay)
+    refreshSuite()
+    if (hash) {
       chosen.set('game',selection.value)
       if (last) {
         chosen.set('from',from.value)
         chosen.set('to',to.value)
       }
-      share('#game-history')
+      share(hash)
     }
   }
-  function change(control,other) {
-    if (control.value===other.value) other.selectedIndex = control.selectedIndex ? control.selectedIndex-1 : 1
-    refresh(true)
+  for (const [prefix,anchor] of sections) {
+    for (const end of ['from','to']) {
+      const control = $(prefix+'-'+end)
+      const target = end==='from' ? from : to
+      const other = target===from ? to : from
+      if (target!==control) {
+        control.innerHTML=target.innerHTML
+        control.disabled=target.disabled
+      }
+      control.onchange = ()=>{
+        target.value=control.value
+        if (target.value===other.value) other.selectedIndex = target.selectedIndex ? target.selectedIndex-1 : 1
+        refresh(anchor)
+      }
+    }
   }
-  from.onchange = ()=>change(from,to)
-  to.onchange = ()=>change(to,from)
-  selection.onchange = ()=>refresh(true)
+  selection.onchange = ()=>refresh('#game-history')
   for (const control of controls) control.addEventListener('change', ()=>{
     rows = index()
     refresh()
@@ -707,10 +860,11 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
   new ResizeObserver(()=>{
     if (plots.clientWidth!==previousWidth) {
       previousWidth = plots.clientWidth
-      drawCharts()
+      drawCharts('history',metrics,points)
+      drawCharts('suite',suiteMetrics,suitePoints)
     }
   }).observe(plots)
-  if (['#comparison','#game-history','#games'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView()
+  if (['#comparison','#game-history','#games','#suite-history','#game-deltas'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView()
 }
 
 function inputName(input,t) {

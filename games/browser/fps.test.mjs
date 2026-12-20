@@ -6,7 +6,9 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
-import { atReplayRate, gameRows, suiteSizes } from '../../site/games.js'
+import { atReplayRate, gameRows, suitePoint, suiteSizes } from '../../site/games.js'
+import { compareGame } from '../../site/compare-games.js'
+import { gameNames } from '../../site/game-names.js'
 import { monitorFrames } from '../player/fps.js'
 
 test('observe actual SPX activity independently of update and rendering counts', () => {
@@ -306,4 +308,53 @@ test('allocation and GC history preserves zeroes, rates and median trial identit
     for (const gap of [missing,failed,legacy]) assert.equal(gap[key],null)
   }
   assert.equal(legacy.wasmFps,50)
+})
+
+test('suite trends retain paired rate means, independent medians, zeros and coverage', () => {
+  const report = {hosts:{go2wasm:{status:'ok',bytes:420}}}
+  const rows = new Map([
+    ['1',{input:'replay',ixgoFps:60,wasmFps:50,ixgoUps:58,wasmUps:49,ixgoMs:10,wasmMs:4,gcCycles:0}],
+    ['2',{input:'replay',ixgoFps:70,wasmFps:null,ixgoUps:70,ixgoMs:20,wasmMs:2,gcCycles:null}],
+    ['3',{input:'replay',ixgoFps:40,wasmFps:52,ixgoMs:90,wasmMs:6,gcCycles:2}],
+    ['4',{input:'idle',ixgoFps:22,wasmFps:60,ixgoMs:1,gcCycles:9}]
+  ])
+  const middle = a=>a.sort((x,y)=>x-y)[a.length>>1]
+  const p = suitePoint(report,rows,['1','2','3','5'],middle,'replay')
+  assert.equal(p.ixgoFps,50)
+  assert.equal(p.wasmFps,51)
+  assert.equal(p.ixgoUps,58)
+  assert.equal(p.ixgoHits,2)
+  assert.equal(p.wasmHits,0)
+  assert.equal(p.counts.ixgoHits,3)
+  assert.equal(p.counts.ixgoFps,2)
+  assert.equal(p.gcCycles,1)
+  assert.equal(p.ixgoMs,20)
+  assert.equal(p.wasmMs,4)
+  assert.equal(p.wasmHost,420)
+  assert.equal(p.ixgoHost,null)
+  assert.equal(p.gcMs,null)
+  assert.equal(p.total,4)
+  const idle = suitePoint(report,rows,[...rows.keys()],middle,'idle')
+  assert.equal(idle.wasmFps,60)
+  assert.equal(idle.gcCycles,9)
+  assert.equal(suitePoint(report,rows,['2'],middle,'replay').wasmHits,null)
+})
+
+test('per-game differences keep both engine gaps separate from compiler changes', () => {
+  const row = (wasmFps,ixgoFps)=>({wasmFps,ixgoFps})
+  const a = row(42.11,43.04)
+  const check = (b,same=false)=>compareGame('329220332',a,b,'Fps',1,same)
+  const r = check(row(52.51,47.45))
+  assert.equal(r.group,'overtook')
+  assert.equal(r.b.gap.toFixed(2),'5.06')
+  assert.equal(r.a.gap.toFixed(2),'-0.93')
+  assert.equal(r.change.toFixed(2),'10.40')
+  assert.equal(check(row(43,45)).group,'improved')
+  assert.equal(check(row(43,null)).group,'missing')
+  assert.equal(check(row(42.11,43.04),true).change,null)
+  assert.equal(check(row(42,42)).group,'tied')
+  assert.equal(compareGame('257',{wasmMs:20,ixgoMs:15},{wasmMs:8,ixgoMs:12},'Ms',-1,false).group,'overtook')
+  const ids = readFileSync(new URL('../../corpus/manifest.csv',import.meta.url),'utf8')
+    .trim().split(/\r?\n/).map(row=>row.split(',')).filter(row=>row[1]==='favorite').map(row=>row[0])
+  for (const id of ids) assert.ok(gameNames[id]?.[0] && gameNames[id][1],id)
 })
