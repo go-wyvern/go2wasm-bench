@@ -6,6 +6,10 @@ on:
         description: Full go2wasm commit SHA from reports/ to remeasure
         type: string
         required: true
+      audit_only:
+        description: Measure only standard library imports and initialization
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       revision:
@@ -31,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [run, examples, packages, audit]
+        suite: ${{ fromJSON(inputs.audit_only && '["audit"]' || '["run","examples","packages","audit"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
@@ -69,6 +73,9 @@ jobs:
           else
             sh bench/scripts/test-go.sh compiler "$SUITE"
           fi
+          if [ "$SUITE" = audit ]; then
+            jq -n --arg sha "$COMPILER_SHA" '{sha: $sha}' > "$GO2WASM_REPORT_DIR/audit.json"
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -80,7 +87,7 @@ jobs:
 
   report:
     needs: survey
-    if: always() && !cancelled()
+    if: always() && !cancelled() && !inputs.audit_only
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
