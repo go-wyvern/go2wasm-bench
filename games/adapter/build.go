@@ -110,11 +110,22 @@ func Sprites(src []byte) ([]string, error) {
 
 // Compile links one game to its shared host and records the SPX sprite names.
 func Compile(host, src []byte, names []string, scene *Scene) ([]byte, error) {
+	e := guestEngine()
+	return compile(func(files map[string][]byte) ([]byte, error) {
+		return e.CompileGuest(files, host)
+	}, src, names, scene)
+}
+
+func guestEngine() *go2wasm.Engine {
+	e := go2wasm.New()
+	e.Packages = map[string]map[string][]byte{spxPath: files("api", "visual"), spxPath + "/pkg/scratchcompat": files("compat", "selectors")}
+	return e
+}
+
+func compile(build func(map[string][]byte) ([]byte, error), src []byte, names []string, scene *Scene) ([]byte, error) {
 	if scene == nil || len(names)+1 != len(scene.Costumes) || len(names) != len(scene.Order) {
 		return nil, fmt.Errorf("inconsistent sprite metadata")
 	}
-	e := go2wasm.New()
-	e.Packages = map[string]map[string][]byte{spxPath: files("api", "visual"), spxPath + "/pkg/scratchcompat": files("compat", "selectors")}
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "package main\nimport %q\n", spxPath)
 	fmt.Fprintf(&b, "func init(){spx.Project(%#v,%#v)}\n", append([]string{""}, names...), scene.Costumes)
@@ -139,7 +150,7 @@ func Compile(host, src []byte, names []string, scene *Scene) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	module, err := e.CompileGuest(map[string][]byte{"main.go": src, "bindings.go": b.Bytes()}, host)
+	module, err := build(map[string][]byte{"main.go": src, "bindings.go": b.Bytes()})
 	if err != nil {
 		return nil, err
 	}

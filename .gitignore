@@ -7,3 +7,4 @@ __pycache__/
 *.sb[23]
 *.zip
 .DS_Store
+/games/webcompiler/*.types

@@ -77,6 +77,37 @@ class Reports(unittest.TestCase):
             with self.assertRaises(ValueError):
                 player["bundle"](root / "bad.zip", source, guest)
 
+    def test_live_sources_are_separate_from_assets_and_precompiled_code(self):
+        games = Path(__file__).resolve().parents[1] / "games"
+        with patch.object(sys, "path", [str(games), *sys.path]):
+            sources = runpy.run_path(str(games / "sources.py"))
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            manifest = root / "manifest.csv"
+            manifest.write_text("id,suite\n72,favorite\n")
+            archive = root / "scripts.zip"
+            with zipfile.ZipFile(root / "72.xbp", "w") as z:
+                z.writestr("main.spx", "hello")
+                z.writestr("test.go", "unrelated")
+                z.writestr("assets/index.json", "{}")
+            (root / "lab").mkdir()
+            (root / "lab/index.js").write_text("return fflate.unzipSync(new Uint8Array(zipped))")
+            (root / "catalog.json").write_text("{}")
+            assets = root / "games"
+            assets.mkdir()
+            with zipfile.ZipFile(assets / "72.zip", "w") as z:
+                z.writestr("game.wasm", b"module")
+                z.writestr("assets/index.json", "{}")
+            with patch.dict(sources["pack"].__globals__, MANIFEST=manifest):
+                sources["pack"](root, archive)
+                sources["install"](archive, root)
+            self.assertEqual(json.loads((assets / "72.json").read_text()), {"main.spx": "hello"})
+            self.assertEqual((assets / "72.wasm").read_bytes(), b"module")
+            with zipfile.ZipFile(assets / "72.zip") as z:
+                self.assertEqual(z.namelist(), ["assets/index.json"])
+            with self.assertRaises(ValueError):
+                sources["validate"]({"main.spx": "", "../other.spx": ""})
+
     def test_player_uses_only_measurements_matching_the_published_binaries(self):
         games = Path(__file__).resolve().parents[1] / "games"
         with patch.object(sys, "path", [str(games), *sys.path]):

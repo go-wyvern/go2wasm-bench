@@ -3,10 +3,13 @@ module github.com/go-wyvern/go2wasm-bench/games
 go 1.26.0
 
 require (
-	github.com/go-wyvern/go2wasm v0.0.0-20261220041816-ad57f778aabd
+	github.com/go-wyvern/go2wasm v0.0.0-20261220053107-b79c5edb1d0d
 	github.com/goplus/ixgo v1.2.6
+	github.com/goplus/mod v0.22.1
 	github.com/goplus/spx/v4 v4.0.4
+	github.com/goplus/xgo v1.7.6-0.20260925200949-51a44c58fd65
 	github.com/tetratelabs/wazero v1.10.1
+	golang.org/x/tools v0.53.0
 )
 
 require (
@@ -15,10 +18,8 @@ require (
 	github.com/go-sourcemap/sourcemap v2.1.3+incompatible // indirect
 	github.com/google/pprof v0.0.0-20230207041349-798e818bf904 // indirect
 	github.com/goplus/gogen v1.24.7 // indirect
-	github.com/goplus/mod v0.22.1 // indirect
 	github.com/goplus/reflectx v1.8.3 // indirect
 	github.com/goplus/spbase v0.1.1 // indirect
-	github.com/goplus/xgo v1.7.6-0.20260925200949-51a44c58fd65 // indirect
 	github.com/qiniu/x v1.18.3 // indirect
 	github.com/visualfc/funcval v0.1.5 // indirect
 	github.com/visualfc/gid v0.3.6 // indirect
@@ -28,5 +29,4 @@ require (
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/tools v0.53.0 // indirect
 )

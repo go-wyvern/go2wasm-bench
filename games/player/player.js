@@ -33,7 +33,7 @@ const status = {
   idle: t('Ready', '准备就绪'), loading: t('Loading', '正在加载'), playing: t('Running', '运行中'),
   paused: t('Paused', '已暂停'), stopped: t('Stopped', '已停止'), error: t('Error', '运行失败')
 }
-let game, session
+let game, session, live
 function display(state, message = '') {
   $('player').dataset.state = state
   $('status').textContent = status[state]
@@ -47,7 +47,8 @@ function display(state, message = '') {
   $('startGameBtn').disabled = busy || state === 'playing' || !game
   button('pauseGameBtn', paused ? t('Resume','继续') : t('Pause','暂停'), paused ? 'play' : 'pause')
   button('startGameBtn', paused ? t('Resume','继续游戏') : busy ? status.loading :
-    state === 'error' ? t('Retry','重试') : t('Start','开始游戏'), 'play')
+    state === 'error' ? t('Retry','重试') :
+    live ? t('Compile & play','编译并运行') : t('Start','开始游戏'), 'play')
 }
 
 // Use the same monotonic clock for draw times, active play time and the
@@ -95,7 +96,25 @@ function createMeter() {
 function clearStats() {
   $('fps').textContent = $('avg').textContent = $('startup').textContent = '—'
   for (const id of ['area','line']) $(id).removeAttribute('d')
+  if (live) {
+    for (const id of ['guestSize','xgoTime','sceneTime','compileTime','goTotal']) $(id).textContent = '—'
+    $('guestSize').removeAttribute('title')
+    showTarget()
+  }
 }
+
+function showTarget(ms) {
+  const method = $('method')
+  const goal = t('After setup ≤ 200 ms', '依赖就绪后 ≤ 200 ms')
+  method.removeAttribute('data-met')
+  if (ms == null) {
+    method.textContent = goal
+    return
+  }
+  method.dataset.met = String(ms <= 200)
+  method.textContent = goal + ' · ' + (ms <= 200 ? t('Met','达标') : t('Over','未达标'))
+}
+
 function linked(ok) {
   $('linked').toggleAttribute('data-ok', ok)
   $('linked').textContent = ok ? t('✓ Shared memory and table verified','✓ 已验证共享内存和函数表') :
@@ -122,21 +141,93 @@ function fail(run, error) {
   if (run !== session) return
   console.error(error)
   dispose()
-  display('error', t('Unable to run this game. Try again or open Debug tools.', '运行失败，请重试或打开调试工具。'))
+  display('error', error?.message?.slice(0,180) || t('Unable to run this game. Try again or open Debug tools.', '运行失败，请重试或打开调试工具。'))
+}
+
+async function download(path, signal, text = false) {
+  const response = await fetch(path, {signal})
+  if (!response.ok) throw Error(path + ' HTTP ' + response.status)
+  return text ? response.text() : response.arrayBuffer()
+}
+
+// Selecting live mode starts the compiler without a project. Only the fixed
+// packages are built at this point. Hand this Worker to exactly one run.
+let prepared
+function prepareCompiler() {
+  $('readyTime').textContent = $('depsTime').textContent = '—'
+  const worker = new Worker('compiler.worker.js')
+  const job = {worker}
+  job.done = new Promise((resolve, reject) => {
+    worker.onerror = event => reject(Error(event.message || 'Compiler Worker failed'))
+    worker.onmessage = ({data}) => {
+      if (data.error) return reject(Error(data.error))
+      if (data.guest) return resolve(data.guest.buffer)
+      const {step, ms} = data
+      if (step === 'ready') {
+        $('readyTime').textContent = duration(ms)
+      } else if (step === 'deps') {
+        job.deps = ms
+        $('depsTime').textContent = duration(ms)
+      } else if (step === 'xgo') {
+        $('xgoTime').textContent = duration(ms)
+        $('message').textContent = t('Preparing the scene…','正在准备场景…')
+      } else if (step === 'scene') {
+        $('sceneTime').textContent = duration(ms)
+        $('message').textContent = 'Go → Wasm…'
+      } else if (step === 'wasm') {
+        $('compileTime').textContent = duration(ms)
+        $('goTotal').textContent = duration(job.deps + ms)
+        showTarget(ms)
+      }
+    }
+    job.cancel = () => {
+      worker.onmessage = worker.onerror = null
+      worker.terminate()
+      reject(new DOMException('Build canceled', 'AbortError'))
+    }
+  })
+  // A failed preload may settle before the user clicks Start.
+  job.done.catch(() => {})
+  return job
 }
 
 async function loadProject(path, signal) {
-  const response = await fetch(path, {signal})
-  if (!response.ok) throw Error('Game package HTTP ' + response.status)
-  const raw = new Uint8Array(await response.arrayBuffer())
+  const compiler = live ? prepared || prepareCompiler() : null
+  prepared = null
+  if (compiler) signal.addEventListener('abort', compiler.cancel, {once:true})
+  try {
+    return await assembleProject(path, signal, compiler)
+  } finally {
+    if (compiler) {
+      signal.removeEventListener('abort', compiler.cancel)
+      compiler.cancel()
+    }
+  }
+}
+
+async function assembleProject(path, signal, compiler) {
+  const [raw, input] = await Promise.all([
+    download(path, signal),
+    compiler ? download('games/'+game.id+'.json', signal, true) : download('games/'+game.id+'.wasm', signal)
+  ])
   signal.throwIfAborted()
-  const contents = fflate.unzipSync(raw)
+  const contents = fflate.unzipSync(new Uint8Array(raw))
+  if (!contents['assets/index.json']) throw Error('Missing SPX scene')
+  let guest = input
+  if (compiler) {
+    $('message').textContent = t('Compiling XGo → Go in a Web Worker…','正在 Web Worker 中编译 XGo → Go…')
+    const indexes = Object.fromEntries(Object.entries(contents).filter(([name]) => name.endsWith('/index.json')))
+    compiler.worker.postMessage({scripts: input, indexes})
+    guest = await compiler.done
+  }
+  signal.throwIfAborted()
+  size('guestSize', guest.byteLength)
   const files = Object.create(null)
   const modified = Date.now()
   for (const [name, data] of Object.entries(contents)) {
-    if (!name.endsWith('/')) files[name] = {lastModified: modified, content: data.buffer}
+    if (name.startsWith('assets/') && !name.endsWith('/')) files[name] = {lastModified: modified, content: data.buffer}
   }
-  if (!contents['game.wasm'] || !contents['assets/index.json']) throw Error('Incomplete SPX game')
+  files['game.wasm'] = {lastModified: modified, content: guest}
   return files
 }
 async function initialize(run, path) {
@@ -171,10 +262,16 @@ async function launch() {
     frame: document.createElement('iframe'), started: performance.now(), controller: new AbortController(),
     meter: createMeter(), paused: false, first: true
   }
-  display('loading', t('Loading SPX and the game package…','正在加载 SPX 和游戏包…'))
+  display('loading', live ? t('Loading scripts and assets…','正在加载源码和资源…') :
+    t('Loading SPX and the game package…','正在加载 SPX 和游戏包…'))
   run.timeout = setTimeout(() => fail(run, Error('Player startup timed out')), 180000)
   try {
-    const [win, files] = await Promise.all([initialize(run,path), loadProject(path,run.controller.signal)])
+    // Keep engine startup out of the live build measurements. Precompiled
+    // runs can download the module and initialize the engine concurrently.
+    const [engine, files] = await Promise.all([live ? null : initialize(run,path), loadProject(path,run.controller.signal)])
+    if (session !== run) return
+    $('message').textContent = t('Starting SPX…','正在启动 SPX…')
+    const win = engine ?? await initialize(run,path)
     if (session !== run) return
     $('message').textContent = t('Connecting host and guest…', '正在连接宿主和游戏模块…')
     await win.initGame(files)
@@ -248,8 +345,6 @@ function configure(data) {
   game = games[index]
   const url = new URL(location.href)
   url.searchParams.set('game',game.id)
-  url.searchParams.set('lang',t('zh','en'))
-  $('language').href = url
   $('home').href = docs
   $('catalog').href = docs+'showcase.html?game='+game.id
   $('project').href = 'https://scratch.mit.edu/projects/'+game.id+'/'
@@ -264,7 +359,7 @@ function configure(data) {
   picker.disabled = false
   label(picker, t('Choose a game','选择游戏'))
   function navigate(id) {
-    location.assign('?game='+id+'&lang='+lang)
+    location.assign('?game='+id+'&lang='+lang+(live ? '&mode=source' : ''))
   }
   picker.onchange = () => navigate(picker.value)
   for (const [id, delta, title] of [['previous',-1,t('Previous game','上一个游戏')],['next',1,t('Next game','下一个游戏')]]) {
@@ -272,18 +367,54 @@ function configure(data) {
     $(id).disabled = false
     $(id).onclick = () => navigate(games[(index+delta+games.length)%games.length].id)
   }
-  $('commit').href = 'https://github.com/go-wyvern/go2wasm/commit/'+data.commit
-  $('commit').textContent = data.commit.slice(0,7)
   size('hostSize', data.hostBytes)
-  size('guestSize', game.wasmBytes)
-  $('compileTime').textContent = duration(game.wasmMs)
-  $('method').textContent = game.wasmMs == null ? t('No matching build record.','暂无匹配的编译记录。') :
-    t(`Median of ${data.runs} desktop builds. This game is precompiled.`,`Go → Wasm，桌面端 ${data.runs} 次编译的中位数。游戏已预编译。`)
+  $('scripts').href = 'games/'+game.id+'.json'
+  label($('modes'), t('Build mode','编译方式'))
+  function selectMode(source) {
+    if (source === live) return
+    dispose()
+    prepared?.cancel()
+    prepared = null
+    live = source
+    const revision = live ? data.liveCommit : data.commit
+    $('commit').href = 'https://github.com/go-wyvern/go2wasm/commit/'+revision
+    $('commit').textContent = revision.slice(0,7)
+    if (live) url.searchParams.set('mode','source')
+    else url.searchParams.delete('mode')
+    history.replaceState(null, '', url)
+    const alternate = new URL(url)
+    alternate.searchParams.set('lang', t('zh','en'))
+    $('language').href = alternate
+    $('prebuiltMode').setAttribute('aria-pressed', String(!live))
+    $('sourceMode').setAttribute('aria-pressed', String(live))
+    $('scripts').hidden = $('liveMetrics').hidden = !live
+    clearStats()
+    if (!live) {
+      size('guestSize', game.wasmBytes)
+      $('compileTime').textContent = duration(game.wasmMs)
+      $('method').removeAttribute('data-met')
+      $('method').textContent = game.wasmMs == null ? t('No matching build record.','暂无匹配的编译记录。') :
+        t(`Median of ${data.runs} desktop builds. This game is precompiled.`,`桌面端 ${data.runs} 次编译的中位数。游戏已预编译。`)
+    }
+    display('idle')
+    if (live) {
+      try {
+        prepared = prepareCompiler()
+      } catch (error) {
+        display('error', error.message)
+      }
+    }
+  }
+  $('prebuiltMode').disabled = $('sourceMode').disabled = false
+  $('prebuiltMode').onclick = () => selectMode(false)
+  $('sourceMode').onclick = () => selectMode(true)
+  selectMode(params.get('mode') === 'source')
   label($('fps'), t('Game frames drawn in the last second','最近一秒的游戏绘制帧率'))
   label($('graph'), t('Last 30 seconds, dashed line at 60 FPS','最近 30 秒，虚线表示 60 FPS'))
   linked(false)
-  display('idle')
 }
+
+window.addEventListener('pagehide', () => { prepared?.cancel(); prepared = null })
 
 fetch('catalog.json').then(response => {
   if (!response.ok) throw Error('Catalog HTTP '+response.status)

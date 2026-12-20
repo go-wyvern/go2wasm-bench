@@ -43,15 +43,6 @@ func targetOrder(names []string, z []any) []int {
 
 // ReadScene reads only index.json entries from the archive.
 func ReadScene(xbp string, names []string) (*Scene, error) {
-	paths := make([]string, len(names)+1)
-	paths[0] = "assets/index.json"
-	for i, name := range names {
-		if !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "/\\:\x00") {
-			return nil, fmt.Errorf("invalid sprite name %q", name)
-		}
-		paths[i+1] = "assets/sprites/" + name + "/index.json"
-	}
-
 	z, err := zip.OpenReader(xbp)
 	if z != nil {
 		defer z.Close()
@@ -66,14 +57,11 @@ func ReadScene(xbp string, names []string) (*Scene, error) {
 		}
 	}
 
-	remaining := int64(128 << 20)
-	result := &Scene{Costumes: make([][]string, len(paths))}
-	for i, name := range paths {
+	return ReadSceneIndexes(names, func(name string, limit int64) ([]byte, error) {
 		f := indexes[name]
 		if f == nil || !f.Mode().IsRegular() {
 			return nil, fmt.Errorf("missing regular file %q", name)
 		}
-		limit := min(remaining, 2<<20)
 		if f.UncompressedSize64 > uint64(limit) {
 			return nil, fmt.Errorf("index %q exceeds size limit", name)
 		}
@@ -81,8 +69,28 @@ func ReadScene(xbp string, names []string) (*Scene, error) {
 		if err != nil {
 			return nil, err
 		}
-		data, err := io.ReadAll(io.LimitReader(r, limit+1))
-		r.Close()
+		defer r.Close()
+		return io.ReadAll(io.LimitReader(r, limit+1))
+	})
+}
+
+// ReadSceneIndexes shares the sprite ordering and costume layout between the
+// native archive reader and the browser's in-memory project.
+func ReadSceneIndexes(names []string, read func(string, int64) ([]byte, error)) (*Scene, error) {
+	paths := make([]string, len(names)+1)
+	paths[0] = "assets/index.json"
+	for i, name := range names {
+		if !fs.ValidPath(name) || name == "." || strings.ContainsAny(name, "/\\:\x00") {
+			return nil, fmt.Errorf("invalid sprite name %q", name)
+		}
+		paths[i+1] = "assets/sprites/" + name + "/index.json"
+	}
+
+	remaining := int64(128 << 20)
+	result := &Scene{Costumes: make([][]string, len(paths))}
+	for i, name := range paths {
+		limit := min(remaining, 2<<20)
+		data, err := read(name, limit)
 		if err != nil {
 			return nil, err
 		}

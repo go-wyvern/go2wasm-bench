@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Package authorized Favorite scripts and split Pages assets from prebuilt guests."""
+
+import argparse
+import csv
+import hashlib
+import json
+from pathlib import Path
+import re
+import zipfile
+
+from prepare import MANIFEST
+from serve import local_file
+
+
+def favorites():
+    with MANIFEST.open(encoding="utf-8", newline="") as f:
+        keys = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
+    if not keys or len(set(keys)) != len(keys) or not all(re.fullmatch("[0-9]+", k) for k in keys):
+        raise ValueError("expected unique numeric Favorite IDs")
+    return sorted(keys, key=int)
+
+
+def validate(scripts):
+    if not isinstance(scripts, dict) or "main.spx" not in scripts:
+        raise ValueError("missing main.spx")
+    # Sprite identifiers can contain non-ASCII letters.
+    for name, text in scripts.items():
+        if not re.fullmatch(r"\w+\.spx", name) or not isinstance(text, str):
+            raise ValueError(f"invalid script: {name!r}")
+
+
+def pack(source, archive):
+    keys = favorites()
+    with zipfile.ZipFile(archive, "x") as output:
+        for key in keys:
+            with zipfile.ZipFile(local_file(source.resolve(), key + ".xbp")) as project:
+                # ZipFile.read(name) picks the last duplicate, as in the desktop benchmark.
+                scripts = {name: project.read(name).decode("utf-8")
+                           for name in dict.fromkeys(project.namelist())
+                           if not name.startswith("assets/") and name.endswith(".spx")}
+            validate(scripts)
+            payload = json.dumps(scripts, ensure_ascii=False, sort_keys=True).encode("utf-8")
+            output.writestr(zipfile.ZipInfo(key + ".json"), payload, zipfile.ZIP_DEFLATED)
+    print(f"{len(keys)} games, {archive.stat().st_size} bytes")
+    print(hashlib.sha256(archive.read_bytes()).hexdigest(), " " + archive.name)
+
+
+def split_game(bundle):
+    # The release bundle has already passed static.py --install-player checks.
+    # Keep one asset archive shared by both modes. Only prebuilt mode fetches the guest.
+    assets = bundle.with_suffix(".tmp")
+    with zipfile.ZipFile(bundle) as src, zipfile.ZipFile(
+        assets, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=3
+    ) as dst:
+        guest = src.read("game.wasm")
+        for entry in src.infolist():
+            if entry.filename.startswith("assets/"):
+                dst.writestr(entry.filename, src.read(entry))
+    bundle.with_suffix(".wasm").write_bytes(guest)
+    assets.replace(bundle)
+
+
+def install(archive, player):
+    keys = favorites()
+    games = player / "games"
+    lab = player / "lab/index.js"
+    js = lab.read_text(encoding="utf-8")
+    old = "return fflate.unzipSync(new Uint8Array(zipped))"
+    if js.count(old) != 1:
+        raise ValueError("expected SPX 4.0.4 lab archive loader")
+    with zipfile.ZipFile(archive) as z:
+        if sorted(z.namelist()) != sorted(k + ".json" for k in keys):
+            raise ValueError("script set differs from the Favorite manifest")
+        for key in keys:
+            payload = z.read(key + ".json")
+            validate(json.loads(payload))
+            (games / (key + ".json")).write_bytes(payload)
+    for key in keys:
+        split_game(games / (key + ".zip"))
+    js = js.replace(old, """const files = fflate.unzipSync(new Uint8Array(zipped))
+    const guest = await fetch('games/' + favoriteID + '.wasm')
+    if (!guest.ok) throw new Error('Game module HTTP ' + guest.status)
+    files['game.wasm'] = new Uint8Array(await guest.arrayBuffer())
+    return files""")
+    lab.write_text(js, encoding="utf-8")
+    # The release identifies the desktop benchmark. The live SDK can advance
+    # independently if the scene host and the emitted game still match.
+    mod = Path(__file__).with_name("go.mod").read_text(encoding="utf-8")
+    sdk = re.search(r"^\s*github.com/go-wyvern/go2wasm v\S+-([0-9a-f]{12})$", mod, re.M)
+    if not sdk:
+        raise ValueError("expected a pinned go2wasm pseudo-version")
+    path = player / "catalog.json"
+    catalog = json.loads(path.read_text(encoding="utf-8"))
+    catalog["liveCommit"] = sdk[1]
+    path.write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
+    print(f"Installed {len(keys)} Favorite games with separate scripts, assets and modules")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True)
+    create = commands.add_parser("pack", help="extract approved SPX scripts from Favorite XBPs")
+    create.add_argument("xbp", type=Path)
+    create.add_argument("archive", type=Path)
+    publish = commands.add_parser("install", help="split published games after static.py --install-player")
+    publish.add_argument("archive", type=Path)
+    publish.add_argument("player", type=Path)
+    args = parser.parse_args()
+    if hasattr(args, "xbp"):
+        pack(args.xbp, args.archive)
+    else:
+        install(args.archive, args.player)

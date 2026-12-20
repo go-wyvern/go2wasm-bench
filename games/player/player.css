@@ -30,11 +30,14 @@ a,button,h2,h3{gap:8px}
 .mode{margin-left:20px;font-weight:500;color:var(--text)}
 nav{margin-left:auto;gap:26px;font-size:15px;font-weight:550}
 .heading,.toolbar,.row,footer{justify-content:space-between;gap:10px}
-.heading{padding:28px 0 22px}
+.heading{padding:28px 0 22px;flex-wrap:wrap}
 h1{font-size:clamp(28px,3.15vw,42px);line-height:1.25;letter-spacing:-.035em}
 h1 a{gap:12px}
 h1 svg{font-size:.45em;color:#667998}
-.switcher{background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:4px}
+.switcher,.modes{background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:4px}
+.modes{margin-left:auto;display:flex;gap:3px}
+.modes button{font-size:14px;font-weight:600;color:var(--text);padding:0 16px;height:34px;justify-content:center;border-radius:8px}
+.modes button[aria-pressed=true]{color:white;background:var(--blue);box-shadow:0 2px 5px #214ff124}
 .switcher button{width:36px;height:34px;justify-content:center;border-radius:8px;background:white;border:1px solid #e2e9f7}
 .switcher button:enabled:hover{background:var(--blue);color:white;border-color:var(--blue)}
 #previous svg{transform:rotate(180deg)}
@@ -95,6 +98,16 @@ a.filename{text-decoration:underline;text-decoration-color:#a4badf;text-underlin
 aside p,.metric{font-size:14px;line-height:1.55;color:var(--text);margin-top:9px}
 .metric{margin-top:16px;font-weight:550;color:var(--ink)}
 #compileTime{font-size:16px;color:var(--blue)}
+#scripts{margin-left:auto;font:550 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0}
+#scripts:hover{text-decoration:underline}
+#liveMetrics:not([hidden]) .metric,#liveMetrics:not([hidden])+.metric{margin-top:8px}
+#liveMetrics[hidden]~.total{display:none}
+#liveMetrics .metric:nth-child(1),#liveMetrics .metric:nth-child(2),#liveMetrics .metric:nth-child(4),.metric.total{font-weight:400;color:var(--text)}
+#xgoTime{color:var(--blue);font-size:16px}
+.metric.total{margin-top:6px}
+#method[data-met=true]{color:#087057}
+#method[data-met=false]{color:#9e5007}
+aside:has(#liveMetrics:not([hidden]))>div{padding-block:16px}
 .timing h2{font-size:15px}
 #linked[data-ok]{color:#087057;font-weight:600;display:flex;align-items:center;gap:6px}
 footer{padding:19px 2px 36px;font-size:14px;color:var(--text)}
@@ -125,6 +138,10 @@ footer a{gap:4px}
   .trace{grid-row:1/3;grid-column:2;align-self:center;margin:0}
   .layout .stats{margin-top:8px}
 }
+@media(max-width:850px){
+  .modes{order:1;flex-basis:100%}
+  .modes button{flex:1}
+}
 @media(max-width:700px){
   .top{min-height:58px}
   .brand{font-size:21px}
@@ -138,6 +155,7 @@ footer a{gap:4px}
   .switcher{padding:2px;border-radius:9px}
   .switcher button{width:29px;height:29px}
   .switcher label{padding-inline:5px;font-size:12px}
+  .modes button{font-size:13px;padding-inline:8px}
   .launch{top:58%;gap:6px}
   #startGameBtn{font-size:16px;min-width:124px;padding:10px 17px}
   #message{font-size:12px}
@@ -152,6 +170,7 @@ footer a{gap:4px}
   .live strong{font-size:26px}
   .module .row{flex-wrap:wrap;gap:5px}
   .module b,.filename{font-size:13px}
+  #xgoTime,#compileTime{font-size:14px}
   .module p,.metric{font-size:13px}
   aside{padding-inline:16px;column-gap:16px}
   footer{font-size:13px;flex-wrap:wrap}

@@ -45,7 +45,12 @@ jobs:
             exit 0
           fi
           echo 'publish=true' >> "$GITHUB_OUTPUT"
-      - name: Restore the precompiled Favorite games
+      - uses: actions/setup-go@v7
+        if: steps.save.outputs.publish == 'true'
+        with:
+          go-version-file: games/go.mod
+          cache-dependency-path: games/go.sum
+      - name: Restore the Favorite guest modules, sources and assets
         if: steps.save.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,7 +59,7 @@ jobs:
           bundles="$RUNNER_TEMP/favorite"
           mkdir -p "$bundles" public/play
           compiler=ad57f778aabd0ee2754c98e3c329ce93054c5cfa
-          gh release download "spx-favorite-${compiler:0:7}" -p 'favorite-*.zip' --dir "$bundles"
+          gh release download "spx-favorite-${compiler:0:7}" -p 'favorite-*.zip' -p 'scripts.zip' --dir "$bundles"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/favorite.sha256")
           while read -r digest archive; do
             unzip -qn "$bundles/$archive" -d public/play
@@ -62,6 +67,13 @@ jobs:
           test -f public/play/ispx.wasm
           test -f public/play/index.html
           python3 -B games/static.py --install-player public/play "$compiler"
+          (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/scripts.sha256")
+          python3 -B games/sources.py install "$bundles/scripts.zip" public/play
+      - name: Build the browser compiler and verify a live guest
+        if: steps.save.outputs.publish == 'true'
+        run: |
+          sh games/webcompiler/build.sh public/play
+          node games/webcompiler/verify.cjs public/play
       - uses: actions/upload-pages-artifact@v5
         if: steps.save.outputs.publish == 'true'
         with:

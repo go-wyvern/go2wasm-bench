@@ -36,7 +36,7 @@ To measure only standard library imports and initialization on an archived Linux
 
 ## Game history
 
-[Choose a game and two compiler commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) to compare ixgo and go2wasm build time, average FPS, P90 FPS, both `ispx.wasm` files and the Guest `game.wasm`. [History JSON](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) contains measured commits only. The [local benchmark](games/README.md) verifies every reported P90 against draw intervals. [Play online](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) with the shared player, game assets and compiled guests. Project sources stay local.
+[Choose a game and two compiler commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) to compare ixgo and go2wasm build time, average FPS, P90 FPS, both `ispx.wasm` files and the Guest `game.wasm`. [History JSON](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) contains measured commits only. The [local benchmark](games/README.md) verifies every reported P90 against draw intervals. [Play online](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) using a precompiled guest, or [compile the game in a Web Worker](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en). The live view reports XGo → Go, Go → Wasm and the cost of preparing shared dependencies on your device. All 54 Favorite projects include their SPX scripts.
 
 ## CI and report API
 

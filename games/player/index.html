@@ -41,6 +41,10 @@
   <main class="wrap">
     <div class="heading">
       <h1><a id="project" target="_blank" rel="noopener noreferrer"><span>Favorite <span id="gameID"></span></span><svg><use href="#out"/></svg></a></h1>
+      <div class="modes" role="group" id="modes">
+        <button id="prebuiltMode" disabled data-zh="预编译运行">Precompiled</button>
+        <button id="sourceMode" disabled data-zh="实时编译">Compile live</button>
+      </div>
       <div class="switcher">
         <button id="previous" disabled><svg><use href="#chevron"/></svg></button>
         <label><span id="position">— / —</span><select id="games" disabled></select></label>
@@ -122,9 +126,16 @@
           <p data-zh="提供 SPX 运行时、共享内存和函数表。">Runs SPX and shares memory and the function table with the guest.</p>
         </div>
         <div class="module">
-          <h3><svg><use href="#cube"/></svg>GUEST</h3>
+          <h3><svg><use href="#cube"/></svg>GUEST<a id="scripts" hidden download data-zh="下载源码">Download source</a></h3>
           <div class="row"><span class="filename">game.wasm</span><b id="guestSize">—</b></div>
-          <div class="row metric"><span data-zh="编译耗时">Go → Wasm</span><b id="compileTime">—</b></div>
+          <div id="liveMetrics" hidden>
+            <div class="row metric"><span data-zh="编译器加载与初始化">Compiler setup</span><b id="readyTime">—</b></div>
+            <div class="row metric"><span data-zh="固定依赖预编译">Shared packages</span><b id="depsTime">—</b></div>
+            <div class="row metric"><span>XGo → Go</span><b id="xgoTime">—</b></div>
+            <div class="row metric"><span data-zh="场景准备">Scene setup</span><b id="sceneTime">—</b></div>
+          </div>
+          <div class="row metric"><span>Go → Wasm</span><b id="compileTime">—</b></div>
+          <div class="row metric total"><span data-zh="Go → Wasm（含依赖）">Incl. packages</span><b id="goTotal">—</b></div>
           <p id="method"></p>
         </div>
         <div class="timing">

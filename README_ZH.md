@@ -37,7 +37,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 ## 逐游戏历史
 
-在[提交对比页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&game=30746682#game-history)选择游戏和 A、B 两个编译器提交，可对比 ixgo 与 go2wasm 的编译耗时、平均 FPS、P90 FPS、两版 `ispx.wasm` 和游戏 `game.wasm` 的体积。[历史数据](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json)只包含实际测过的提交。[本机测试脚本](games/README.md)从相邻有效绘制的时间间隔复核 P90。[在线试玩](https://go-wyvern.github.io/go2wasm/zh-CN/showcase.html?game=30746682)使用统一的播放器、游戏素材与编译后的 Guest。游戏源码保留在本机。
+在[提交对比页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&game=30746682#game-history)选择游戏和 A、B 两个编译器提交，可对比 ixgo 与 go2wasm 的编译耗时、平均 FPS、P90 FPS、两版 `ispx.wasm` 和游戏 `game.wasm` 的体积。[历史数据](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json)只包含实际测过的提交。[本机测试脚本](games/README.md)从相邻有效绘制的时间间隔复核 P90。[在线试玩](https://go-wyvern.github.io/go2wasm/zh-CN/showcase.html?game=30746682)支持预编译运行，也可以[在浏览器里实时编译](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=zh)。54 款 Favorite 游戏都提供 SPX 脚本。页面分别显示本机 Web Worker 的 XGo → Go、Go → Wasm 耗时和固定依赖准备时间。
 
 ## 持续集成
 
