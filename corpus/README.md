@@ -1,6 +1,6 @@
 # Local Scratch corpus
 
-[manifest.csv](manifest.csv) pins the Scratch archives for the Favorite games comparison. Each row records the benchmark ID, suite, local Scratch folder ID and SHA-256 of the input archive. The comparison uses private local copies. Neither the game files nor their converted programs are included here.
+[manifest.csv](manifest.csv) pins the Scratch archives for the Favorite games comparison. Each row records the benchmark ID, suite, local Scratch folder ID and SHA-256 of the input archive. The comparison uses private local copies. The repository excludes project sources and XBP archives. The [hosted demos](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) use a separate release of authorized assets and compiled modules.
 
 ## Reproduce the conversion
 

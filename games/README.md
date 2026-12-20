@@ -1,8 +1,21 @@
 # Favorite game benchmarks
 
-[Compare a game across commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) · [Local demos](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) · [Browser measurement](browser/README.md)
+[Compare a game across commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) · [Play online](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) · [Browser measurement](browser/README.md)
 
 The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. Only `ispx.wasm` changes between players. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
+
+## Hosted player
+
+[Choose a Favorite](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682), open the online player and press **Start**. Each project uses the same SPX 4.0.4 renderer and replacement `ispx.wasm`. The selected ZIP contains its own `game.wasm` and assets. The player uses project-relative URLs and forwards the precompiled guest directly to `ispx_build`.
+
+To prepare authorized demos from the artifacts in the next section, list the approved game IDs explicitly.
+
+```sh
+python3 games/static.py "$work/web" "$work/run/xbp90" "$work/run/build" \
+  "$work/play" 30746682 766263554 --release "$work/release" > "$work/favorite.sha256"
+```
+
+The packager accepts only Favorite IDs. It writes a shared player and one archive per ID, with a 90 FPS cap, allowlisted asset formats and a compiled guest. Release archives contain the player in `favorite-00.zip` and game bundles in the other numbered ZIPs. Pages checks every archive against [the recorded digests](favorite.sha256) before extraction. Update the pinned tag and digests together when publishing a new set.
 
 ## Reproduce
 
@@ -52,8 +65,10 @@ The adapter is experimental. Collision bounds, suspended events, clone timing, i
 
 ## History
 
-[History API](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) orders reports by the compiler commit timestamp. Select a game and any two measured commits to compare compilation, P90 FPS, player bytes and Guest bytes. Missing values leave gaps. Commits without a local run have no data point.
+[History API](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) orders reports by the compiler commit timestamp. Select a game and any two measured commits to compare compilation, average FPS, P90 FPS, player bytes and Guest bytes. Missing values leave gaps. Commits without a local run have no data point.
 
 The first two archives (10c1d44 and 361e125) preserve only the Favorite entries from the original standalone attempt. Those builds stopped at an unavailable runtime symbol, so they contribute ixgo compilation results only. The linked comparison replays 136b50e with its original 255 slots and 28990f5 with the optional 4,095-slot layout. Both use identical adapter code and the same original SPX 4.0.4 browser sample as the ixgo control. Each compiler has its own build and replacement-player run. Browser measurements include the sampled Chrome version and collection time.
 
-SPX-derived code is distributed under the [Apache 2.0 license](adapter/LICENSE.spx). Game source, game modules, assets, input archives and raw browser traces stay local.
+The ad57f77 sample retains the same compiler backend as 28990f5. It changes the benchmark adapter's sprite startup order, custom procedure cancellation, list comparisons and restart handling. The ixgo browser sample is shared across these measurements. On 30746682 the early adapter stopped the particle loop while rendering continued. Use the later run for comparisons involving this game. The three-second test includes startup and does not simulate player input.
+
+SPX-derived code is distributed under the [Apache 2.0 license](adapter/LICENSE.spx). Source files, original XBP archives and raw browser traces stay local. Only compiled game modules and assets approved for distribution are used by the online player.

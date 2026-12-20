@@ -135,7 +135,7 @@ export function renderGames(report, { $, root, lang, t, intro, revision, esc, me
     </section>
     <section class="panel" id="game-history" tabindex="-1">
       <div class="section-head"><h2>${title}</h2>
-        <div class="links"><a id="history-demo" href="${docs}showcase.html">${t('Open demo','打开 Demo')} ↗</a><a href="api/games-history.json">JSON ↓</a><a href="#games">${t('All results','游戏明细')} ↓</a></div></div>
+        <div class="links"><a id="history-play" href="play/" target="_blank" rel="noopener">${t('Play online','在线试玩')} ↗</a><a id="history-demo" href="${docs}showcase.html">${t('Open demo','打开 Demo')} ↗</a><a href="api/games-history.json">JSON ↓</a><a href="#games">${t('All results','游戏明细')} ↓</a></div></div>
       <div class="history-options">
         <label>${byID}<select id="history-game">${[...games].sort((a,b)=>Number(a.id)-Number(b.id)).map(g=>
           `<option value="${esc(g.id)}">${esc(g.id)}</option>`).join('')}</select></label>
@@ -360,6 +360,7 @@ async function gameHistory(current, { $, lang, t, esc, revision, issue, selectio
     }
   }
   function refresh(shareChanges=false) {
+    $('history-play').href = 'play/?game='+encodeURIComponent(selection.value)
     $('history-demo').href = docs+'showcase.html?game='+encodeURIComponent(selection.value)
     points = archive.map(read)
     const a = from.selectedIndex, b = to.selectedIndex

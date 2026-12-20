@@ -45,6 +45,22 @@ jobs:
             exit 0
           fi
           echo 'publish=true' >> "$GITHUB_OUTPUT"
+      - name: Restore the precompiled Favorite games
+        if: steps.save.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          bundles="$RUNNER_TEMP/favorite"
+          mkdir -p "$bundles" public/play
+          gh release download spx-favorite-ad57f77 -p 'favorite-*.zip' --dir "$bundles"
+          (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/favorite.sha256")
+          while read -r digest archive; do
+            unzip -qn "$bundles/$archive" -d public/play
+          done < games/favorite.sha256
+          test -f public/play/ispx.wasm
+          test -f public/play/index.html
+          python3 -B games/static.py --check public/play
       - uses: actions/upload-pages-artifact@v5
         if: steps.save.outputs.publish == 'true'
         with:

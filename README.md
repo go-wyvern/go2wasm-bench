@@ -19,7 +19,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - The [suite](suite/upstream_test.go) preserves the original test selection, build constraints, timeouts and comparison rules. It records failures even when the regression check fails. A passing `// run` program matched expected output. Three programs take early returns or limited error paths. See [scope and limitations](https://go-wyvern.github.io/go2wasm/compatibility.html).
 - The [standard library audit](suite/audit.go) compiles a blank import of each of 176 public `js/wasm` packages, then calls `Engine.Run` with an empty `main`. It records passes, unavailable packages and failures in `stdlib.csv`. Only successful probes contribute to median Wasm size and run time. The example suite checks output separately.
 - The [seven open-source wrappers](packages/) run a native self-check and then the same check in saved Wasm. Package versions and checksums are pinned. Byte counts include the wrapper and linked runtime. gzip uses level 9.
-- [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The public data contains only measurements, identifiers, input digests and diagnostic labels. The 54 Favorite games use SPX 4.0.4 with maxFPS set to 90. Compare ispx.wasm sizes, compile times, idle FPS and Guest size distributions. Game timings are a manual snapshot tied to the recorded compiler version. CI does not receive the private corpus.
+- [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The report JSON contains only measurements, identifiers, input digests and diagnostic labels. The 54 Favorite games use SPX 4.0.4 with maxFPS set to 90. Compare ispx.wasm sizes, compile times, idle FPS and Guest size distributions. Game timings are a manual snapshot tied to the recorded compiler version. CI does not receive the private corpus.
 
 ## Trends by commit
 
@@ -36,7 +36,7 @@ To measure only standard library imports and initialization on an archived Linux
 
 ## Game history
 
-[Choose a game and two compiler commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) to compare ixgo and go2wasm build time, P90 FPS, both `ispx.wasm` files and the Guest `game.wasm`. [History JSON](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) contains measured commits only. The [local benchmark](games/README.md) verifies every reported P90 against draw intervals. Project archives and executable modules stay on the machine running the benchmark.
+[Choose a game and two compiler commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) to compare ixgo and go2wasm build time, average FPS, P90 FPS, both `ispx.wasm` files and the Guest `game.wasm`. [History JSON](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) contains measured commits only. The [local benchmark](games/README.md) verifies every reported P90 against draw intervals. [Play online](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) with the shared player, game assets and compiled guests. Project sources stay local.
 
 ## CI and report API
 
