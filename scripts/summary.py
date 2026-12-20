@@ -1,5 +1,6 @@
 """Produce a commit-addressed result from the independent CI jobs."""
 import csv
+from collections import Counter
 import json
 import math
 from pathlib import Path
@@ -8,7 +9,7 @@ import statistics
 import sys
 
 
-def measure(rows, *, examples=False):
+def measure(rows, *, examples=False, allow_no_passes=False):
     excluded = {"NO_OUTPUT", "NO_PLAY"} if examples else {"BUILD"}
     valid = {"PASS", "COMPILE", "IMPORT", "TRAP", "TIMEOUT", "INVALID", "MISMATCH", "PANIC"}
     if any(row["result"] not in valid | excluded for row in rows):
@@ -16,13 +17,13 @@ def measure(rows, *, examples=False):
     eligible = [r for r in rows if r["result"] not in excluded]
     passed = [r for r in eligible if r["result"] == "PASS"]
     sizes = sorted(int(r["wasm_bytes"]) for r in passed)
-    if not sizes or sizes[0] < 8:
+    if (not sizes and not allow_no_passes) or (sizes and sizes[0] < 8):
         raise ValueError("missing Wasm sizes")
     result = dict(total=len(rows), eligible=len(eligible), passed=len(passed),
-                  medianBytes=statistics.median(sizes), minBytes=min(sizes),
-                  maxBytes=max(sizes), sumBytes=sum(sizes))
+                  medianBytes=statistics.median(sizes) if sizes else None,
+                  minBytes=min(sizes, default=None), maxBytes=max(sizes, default=None), sumBytes=sum(sizes))
     # Old archives lack the column. Never interpret missing measurements as zero.
-    if "run_ns" in rows[0]:
+    if rows and "run_ns" in rows[0]:
         times = []
         for row in rows:
             raw = row["run_ns"]
@@ -93,10 +94,20 @@ def summarize(folder, sha):
         if result["total"] != total or result["eligible"] != eligible:
             raise ValueError(f"incomplete {key} report")
         summary[key] = result
-    examples = measure(read_csv(folder / "examples.csv"), examples=True)
+    original = read_csv(folder / "examples.csv")
+    examples = measure(original, examples=True)
     if examples["total"] != 672 or examples["eligible"] != 610:
         raise ValueError("incomplete examples report")
     summary["examples"] = examples
+    extra_file = folder / "examples-extra.csv"
+    if extra_file.exists():
+        rows = read_csv(extra_file)
+        ids = {(row["package"], row["example"]) for row in original}
+        if any(not row["package"] or not row["example"].startswith("Example")
+               or (row["package"], row["example"]) in ids or "run_ns" not in row for row in rows):
+            raise ValueError("invalid or overlapping extra example")
+        summary["examplesExtra"] = measure(rows, examples=True, allow_no_passes=True)
+        summary["examplesExtra"]["outcomes"] = dict(Counter(row["result"] for row in rows))
     items = json.loads((folder / "packages.json").read_text())
     if len(items) != len(set(p["name"] for p in items)) or not items:
         raise ValueError("invalid package list")
@@ -119,7 +130,7 @@ if __name__ == "__main__":
     root = Path(sys.argv[1])
     result = summarize(root, sys.argv[2])
     (root / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
-    for key in ("run", "compile", "examples", "packages", "stdlib"):
+    for key in ("run", "compile", "examples", "examplesExtra", "packages", "stdlib"):
         if key not in result:
             continue
         s = result[key]

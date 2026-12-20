@@ -14,6 +14,7 @@ from summary import summarize
 REPO = "go-wyvern/go2wasm"
 ROOT = Path(__file__).resolve().parents[1] / "reports"
 FILES = ("summary.json", "testdir.csv", "examples.csv", "packages.json")
+OPTIONAL = ("stdlib.csv", "examples-extra.csv")
 
 
 def api(path, *, binary=False):
@@ -43,9 +44,9 @@ def mirror(run, artifact, profile):
         # Never extract arbitrary archive paths or execute code in a report.
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             names = z.namelist()
-            for name in (*FILES, "stdlib.csv"):
-                if name == "stdlib.csv" and name not in names:
-                    continue  # Legacy artifact. Its summary must also omit stdlib.
+            for name in (*FILES, *OPTIONAL):
+                if name in OPTIONAL and name not in names:
+                    continue  # Missing suites must also be absent from the summary.
                 if names.count(name) != 1:
                     raise ValueError(f"missing or duplicate result: {name}")
                 info = z.getinfo(name)
@@ -65,8 +66,9 @@ def mirror(run, artifact, profile):
             meta["coverage"] = coverage(profile)
         (folder / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
         shutil.copytree(folder, ROOT / sha, dirs_exist_ok=True)
-        if not (folder / "stdlib.csv").exists():
-            (ROOT / sha / "stdlib.csv").unlink(missing_ok=True)
+        for name in OPTIONAL:
+            if not (folder / name).exists():
+                (ROOT / sha / name).unlink(missing_ok=True)
     print("Archived", sha, run["id"])
 
 

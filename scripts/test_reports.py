@@ -550,7 +550,28 @@ class Reports(unittest.TestCase):
                 with self.subTest(old=old, new=new), self.assertRaises(ValueError):
                     measure_stdlib(path)
 
-    def test_stdlib_artifact_is_verified_and_published_only_when_present(self):
+    def test_extra_examples_keep_failures_outside_the_original_cohort(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            timed_copy(root)
+            baseline = summarize(root, LEGACY.name)
+            path = root / "examples-extra.csv"
+            header = "package,example,result,detail,wasm_bytes,run_ns\n"
+            path.write_text(header + "net,ExamplePipe,TIMEOUT,timeout,40,\nnet,ExampleIP,IMPORT,netip,,\n")
+            current = summarize(root, LEGACY.name)
+            extra = current.pop("examplesExtra")
+            self.assertEqual(current, baseline)
+            self.assertEqual(extra, dict(total=2, eligible=2, passed=0, medianBytes=None,
+                                         minBytes=None, maxBytes=None, sumBytes=0,
+                                         outcomes={"TIMEOUT": 1, "IMPORT": 1}))
+            for bad in ("bytes,ExampleBuffer,PASS,,40,1000\n", "net,ExampleIP,TRAP,,40,1\n",
+                        "net,ExampleIP,PASS,,40,\n", "net,ExampleIP,SKIP,,,\n",
+                        "net,ExampleIP,PASS,,40,1000\n" * 2):
+                path.write_text(header + bad)
+                with self.subTest(row=bad), self.assertRaises(ValueError):
+                    summarize(root, LEGACY.name)
+
+    def test_optional_suites_are_verified_and_published_only_when_present(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             artifact = root / "artifact"
@@ -559,6 +580,9 @@ class Reports(unittest.TestCase):
             old_summary = (artifact / "summary.json").read_text()
             raw = artifact / "stdlib.csv"
             raw.write_text(STDLIB)
+            extra = artifact / "examples-extra.csv"
+            extra.write_text("package,example,result,detail,wasm_bytes,run_ns\n"
+                             "net,ExamplePipe,PASS,,40,1234000\nnet,ExampleIP,TIMEOUT,timeout,40,\n")
             report = summarize(artifact, LEGACY.name)
             run = dict(head_sha=LEGACY.name, id=1, run_attempt=1, created_at="2026-01-01",
                        conclusion="success")
@@ -588,6 +612,12 @@ class Reports(unittest.TestCase):
                 self.assertEqual((api / "stdlib.csv").read_text(), STDLIB)
                 history = json.loads((api / "history.json").read_text())
                 self.assertEqual(history[0]["stdlib"], report["stdlib"])
+                self.assertEqual(history[0]["examplesExtra"]["outcomes"], {"PASS": 1, "TIMEOUT": 1})
+                self.assertEqual(history[0]["examplesExtra"]["medianRunMs"], 1.234)
+                self.assertEqual((api / "examples-extra.csv").read_bytes(), extra.read_bytes())
+                extra.unlink()
+                with self.assertRaises(ValueError):
+                    mirror()  # The summary claims more examples but there is no CSV.
                 raw.unlink()
                 with self.assertRaises(ValueError):
                     mirror()  # The summary claims stdlib but there is no CSV.
@@ -595,6 +625,8 @@ class Reports(unittest.TestCase):
                 mirror()
                 site()
                 self.assertFalse((api / "stdlib.csv").exists())
+                self.assertFalse((api / "examples-extra.csv").exists())
+                self.assertNotIn("examplesExtra", json.loads((api / "latest.json").read_text()))
                 self.assertNotIn("stdlib", json.loads((api / "latest.json").read_text()))
                 raw.write_text(STDLIB)
                 (artifact / "audit.json").write_text(json.dumps({"sha": LEGACY.name}))

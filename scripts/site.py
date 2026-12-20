@@ -228,6 +228,10 @@ def main():
     folder = ROOT / "reports" / latest["sha"]
     for name in ["testdir.csv", "examples.csv"]:
         shutil.copyfile(folder / name, API / name)
+    if "examplesExtra" in latest:
+        shutil.copyfile(folder / "examples-extra.csv", API / "examples-extra.csv")
+    else:
+        (API / "examples-extra.csv").unlink(missing_ok=True)
     if "stdlib" in latest:
         source = folder / "audit" if "replayId" in latest["stdlib"] else folder
         shutil.copyfile(source / "stdlib.csv", API / "stdlib.csv")

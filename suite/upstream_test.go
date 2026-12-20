@@ -3,8 +3,10 @@ package suite_test
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/csv"
 	"fmt"
+	"go/ast"
 	"go/build"
 	"go/build/constraint"
 	"go/doc"
@@ -273,7 +275,7 @@ func writeUpstreamReport(t *testing.T, filename string, rows [][]string) {
 		t.Fatal(err)
 	}
 	header := []string{"recipe", "file", "result", "detail", "wasm_bytes", "run_ns"}
-	if filename == "examples.csv" {
+	if filename == "examples.csv" || filename == "examples-extra.csv" {
 		header[0], header[1] = "package", "example"
 	}
 	var buf bytes.Buffer
@@ -289,11 +291,41 @@ func writeUpstreamReport(t *testing.T, filename string, rows [][]string) {
 	}
 }
 
-// TestUpstreamExamples uses the Go distribution's own example programs and
-// output comments. Each playable example with a reference result goes
-// through the standalone SDK exactly as synthesized by go/doc.
+// Original example IDs and eligibility only. Results and expected output
+// always come from compiling the reference toolchain's actual programs.
+//
+//go:embed examples-go1.26.0.csv
+var exampleManifest string
+
+type exampleID struct{ pkg, name string }
+
+func baselineExamples(t *testing.T) map[exampleID]string {
+	t.Helper()
+	rows, err := csv.NewReader(strings.NewReader(exampleManifest)).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := make(map[exampleID]string)
+	counts := map[string]int{}
+	for _, row := range rows[1:] {
+		key := exampleID{row[0], row[1]}
+		if _, ok := entries[key]; ok {
+			t.Fatalf("duplicate example %v", key)
+		}
+		entries[key] = row[2]
+		counts[row[2]]++
+	}
+	if len(entries) != 672 || counts["ELIGIBLE"] != 610 || counts["NO_PLAY"] != 2 || counts["NO_OUTPUT"] != 60 {
+		t.Fatalf("unexpected Go 1.26.0 example inventory: %v", counts)
+	}
+	return entries
+}
+
+// TestUpstreamExamples keeps the original report comparable as the SDK adds
+// packages. The extra run selects the complement before running any examples.
 func TestUpstreamExamples(t *testing.T) {
-	if os.Getenv("GO2WASM_EXAMPLES") != "1" {
+	mode := os.Getenv("GO2WASM_EXAMPLES")
+	if mode != "1" && mode != "extra" {
 		t.Skip("set GO2WASM_EXAMPLES=1 to check bundled packages against Go examples")
 	}
 	if runtime.Version() != "go1.26.0" {
@@ -302,6 +334,8 @@ func TestUpstreamExamples(t *testing.T) {
 	target := build.Default
 	target.GOOS, target.GOARCH, target.CgoEnabled = "js", "wasm", false
 	target.ToolTags = nil
+	baseline := baselineExamples(t)
+	extra := mode == "extra"
 	packages := []string{"runtime", "unsafe"}
 	err := fs.WalkDir(os.DirFS("../internal/stdlib/src"), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -332,7 +366,7 @@ func TestUpstreamExamples(t *testing.T) {
 			t.Run(strconv.Itoa(worker), func(t *testing.T) {
 				t.Parallel()
 				for i := range jobs {
-					results[i] = upstreamPackageExamples(t, target, packages[i])
+					results[i] = upstreamPackageExamples(t, target, packages[i], baseline, extra)
 				}
 			})
 		}
@@ -351,21 +385,38 @@ func TestUpstreamExamples(t *testing.T) {
 		rows = append(rows, results[i]...)
 		passed := counts["PASS"] - oldPassed
 		t.Logf("%-20s PASS=%d TOTAL=%d", pkg, passed, len(results[i]))
-		if min := minimum[pkg]; passed < min {
+		if min := minimum[pkg]; !extra && passed < min {
 			t.Errorf("%s: matched %d examples, want at least %d", pkg, passed, min)
 		}
 	}
-	writeUpstreamReport(t, "examples.csv", rows)
+	if extra {
+		writeUpstreamReport(t, "examples-extra.csv", rows)
+	} else {
+		for _, row := range rows {
+			key := exampleID{row[0], row[1]}
+			status := row[2]
+			if status != "NO_OUTPUT" && status != "NO_PLAY" {
+				status = "ELIGIBLE"
+			}
+			if want := baseline[key]; status != want {
+				t.Fatalf("example %v eligibility changed: %q, want %q", key, status, want)
+			}
+			delete(baseline, key)
+		}
+		if len(baseline) != 0 {
+			t.Fatalf("missing %d original examples", len(baseline))
+		}
+		writeUpstreamReport(t, "examples.csv", rows)
+	}
 	t.Logf("Go 1.26.0 examples PACKAGES=%d TOTAL=%d NO_OUTPUT=%d NO_PLAY=%d IMPORT=%d COMPILE=%d PANIC=%d TRAP=%d TIMEOUT=%d MISMATCH=%d PASS=%d",
 		len(packages), len(rows), counts["NO_OUTPUT"], counts["NO_PLAY"], counts["IMPORT"], counts["COMPILE"], counts["PANIC"], counts["TRAP"], counts["TIMEOUT"], counts["MISMATCH"], counts["PASS"])
-	// Allow newly supported packages to add examples and expose more gaps.
-	const baseline = 537
-	if counts["PASS"] < baseline {
-		t.Errorf("matched %d examples, want at least %d", counts["PASS"], baseline)
+	const minimumPassed = 537
+	if !extra && counts["PASS"] < minimumPassed {
+		t.Errorf("matched %d examples, want at least %d", counts["PASS"], minimumPassed)
 	}
 }
 
-func upstreamPackageExamples(t *testing.T, target build.Context, pkg string) [][]string {
+func upstreamPackageExamples(t *testing.T, target build.Context, pkg string, baseline map[exampleID]string, extra bool) [][]string {
 	var rows [][]string
 	dir := filepath.Join(runtime.GOROOT(), "src", pkg)
 	files, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
@@ -392,9 +443,13 @@ func upstreamPackageExamples(t *testing.T, target build.Context, pkg string) [][
 			t.Fatal(err)
 		}
 		for _, ex := range doc.Examples(f) {
+			name := "Example" + ex.Name
+			if _, original := baseline[exampleID{pkg, name}]; original == extra {
+				continue
+			}
 			var size, runNS string
-			status, reason := runUpstreamExample(t, &size, &runNS, fset, ex)
-			rows = append(rows, []string{pkg, "Example" + ex.Name, status, reason, size, runNS})
+			status, reason := runUpstreamExample(t, &size, &runNS, fset, ex, pkg, f.Name.Name)
+			rows = append(rows, []string{pkg, name, status, reason, size, runNS})
 			if status != "PASS" {
 				t.Logf("%-10s %s.Example%s %s", status, pkg, ex.Name, reason)
 			}
@@ -403,7 +458,7 @@ func upstreamPackageExamples(t *testing.T, target build.Context, pkg string) [][
 	return rows
 }
 
-func runUpstreamExample(t *testing.T, size, runNS *string, fset *token.FileSet, ex *doc.Example) (status, detail string) {
+func runUpstreamExample(t *testing.T, size, runNS *string, fset *token.FileSet, ex *doc.Example, pkg, name string) (status, detail string) {
 	t.Helper()
 	defer func() {
 		if v := recover(); v != nil {
@@ -416,6 +471,14 @@ func runUpstreamExample(t *testing.T, size, runNS *string, fset *token.FileSet, 
 	if ex.Play == nil {
 		return "NO_PLAY", ""
 	}
+	// go/doc renames the test package to main, changing %T for local
+	// types. Restore its identity and invoke it from a small test driver.
+	ex.Play.Name = ast.NewIdent(name)
+	for _, decl := range ex.Play.Decls {
+		if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil && fn.Name.Name == "main" {
+			fn.Name = ast.NewIdent("RunExample")
+		}
+	}
 	var src, output bytes.Buffer
 	cfg := printer.Config{Mode: printer.SourcePos | printer.RawFormat}
 	if err := cfg.Fprint(&src, fset, ex.Play); err != nil {
@@ -427,6 +490,7 @@ func runUpstreamExample(t *testing.T, size, runNS *string, fset *token.FileSet, 
 	if err != nil {
 		t.Fatal(err)
 	}
+	usesFiles := false
 	for _, imp := range file.Imports {
 		path, err := strconv.Unquote(imp.Path.Value)
 		if err != nil {
@@ -435,10 +499,43 @@ func runUpstreamExample(t *testing.T, size, runNS *string, fset *token.FileSet, 
 		if path != "runtime" && !stdlib.Has(path) {
 			return "IMPORT", path
 		}
+		usesFiles = usesFiles || path == "os" || path == "io/ioutil"
 	}
 	engine := go2wasm.New()
 	engine.Output = &output
-	wasm, err := engine.Compile("example.go", src.Bytes())
+	examplePath := pkg + "_test"
+	engine.Packages = map[string]map[string][]byte{examplePath: {"example.go": src.Bytes()}}
+	driver := fmt.Sprintf("package main\nimport example %q\n", examplePath)
+	if pkg == "time" {
+		driver += "import \"time\"\n"
+	}
+	if usesFiles || pkg == "flag" {
+		// go test captures stdout only. Isolate flag diagnostics from
+		// the SDK's default combined console without editing the example.
+		driver += `import "os"
+func init() {
+	f, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil { panic(err) }
+	os.Stderr = f
+}
+`
+	}
+	if usesFiles {
+		// Like go test, run in the package directory with real testdata.
+		// The SDK exposes only a read-only /goroot, never the host cwd.
+		engine.GOROOT = runtime.GOROOT()
+		driver += fmt.Sprintf("func init() { if err := os.Chdir(%q); err != nil { panic(err) } }\n", "/goroot/src/"+pkg)
+	}
+	if pkg == "time" {
+		// Go's src/time/internal_test.go forces US/Pacific for the suite.
+		driver += `func init() {
+	zone, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil { panic(err) }
+	time.Local = zone
+}
+`
+	}
+	wasm, err := engine.Compile("driver.go", []byte(driver+"func main() { example.RunExample() }\n"))
 	if err != nil {
 		return "COMPILE", err.Error()
 	}

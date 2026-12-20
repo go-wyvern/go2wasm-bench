@@ -35,7 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.audit_only && '["audit"]' || '["run","examples","packages","audit"]') }}
+        suite: ${{ fromJSON(inputs.audit_only && '["audit"]' || '["run","examples","examples-extra","packages","audit"]') }}
+    continue-on-error: ${{ matrix.suite == 'examples-extra' }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
@@ -70,6 +71,15 @@ jobs:
           test "$(git -C compiler rev-parse HEAD)" = "$COMPILER_SHA"
           if [ "$SUITE" = packages ]; then
             python3 bench/scripts/packages.py compiler "$GO2WASM_REPORT_DIR/packages.json"
+          elif [ "$SUITE" = examples-extra ]; then
+            # Publish complete observations only. A partial inventory must
+            # never masquerade as a change in the number of available cases.
+            if GO2WASM_REPORT_DIR="$RUNNER_TEMP/extra" timeout 35m sh bench/scripts/test-go.sh compiler "$SUITE"; then
+              mkdir -p "$GO2WASM_REPORT_DIR"
+              cp "$RUNNER_TEMP/extra/examples-extra.csv" "$GO2WASM_REPORT_DIR/"
+            else
+              echo "::warning::Additional examples did not complete. Publishing the fixed cohort only."
+            fi
           else
             sh bench/scripts/test-go.sh compiler "$SUITE"
           fi
@@ -81,7 +91,7 @@ jobs:
         with:
           name: suite-${{ matrix.suite }}
           path: ${{ runner.temp }}/results/
-          if-no-files-found: error
+          if-no-files-found: ${{ matrix.suite == 'examples-extra' && 'warn' || 'error' }}
           retention-days: 3
           overwrite: true
 
@@ -121,6 +131,7 @@ jobs:
             out/summary.json
             out/testdir.csv
             out/examples.csv
+            out/examples-extra.csv
             out/packages.json
             out/stdlib.csv
       - name: Check the public package inventory
