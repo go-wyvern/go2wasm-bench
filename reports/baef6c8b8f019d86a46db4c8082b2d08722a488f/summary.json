@@ -1,0 +1,1177 @@
+{
+  "schema": 1,
+  "sha": "baef6c8b8f019d86a46db4c8082b2d08722a488f",
+  "go": "go1.26.0",
+  "run": {
+    "total": 1006,
+    "eligible": 946,
+    "passed": 946,
+    "medianBytes": 290735.0,
+    "minBytes": 35,
+    "maxBytes": 4057486,
+    "sumBytes": 290606312,
+    "medianRunMs": 448.8653505
+  },
+  "compile": {
+    "total": 481,
+    "eligible": 476,
+    "passed": 454,
+    "medianBytes": 17406.0,
+    "minBytes": 50,
+    "maxBytes": 1141021,
+    "sumBytes": 25415752
+  },
+  "examples": {
+    "total": 672,
+    "eligible": 610,
+    "passed": 584,
+    "medianBytes": 893184.0,
+    "minBytes": 523968,
+    "maxBytes": 2801599,
+    "sumBytes": 511491037,
+    "medianRunMs": 3065.5733155
+  },
+  "packages": {
+    "total": 7,
+    "passed": 7,
+    "items": [
+      {
+        "name": "difflib",
+        "package": "github.com/pmezard/go-difflib/difflib",
+        "module": "github.com/pmezard/go-difflib",
+        "version": "v1.0.0",
+        "bytes": 589778,
+        "gzip": 136538,
+        "result": "pass",
+        "runMs": 3658.922385
+      },
+      {
+        "name": "inflection",
+        "package": "github.com/jinzhu/inflection",
+        "module": "github.com/jinzhu/inflection",
+        "version": "v1.0.0",
+        "bytes": 1266818,
+        "gzip": 286069,
+        "result": "pass",
+        "runMs": 4583.900874
+      },
+      {
+        "name": "lru",
+        "package": "github.com/hashicorp/golang-lru/v2/simplelru",
+        "module": "github.com/hashicorp/golang-lru/v2",
+        "version": "v2.0.7",
+        "bytes": 62950,
+        "gzip": 20442,
+        "result": "pass",
+        "runMs": 41.293077
+      },
+      {
+        "name": "snappy",
+        "package": "github.com/golang/snappy",
+        "module": "github.com/golang/snappy",
+        "version": "v0.0.4",
+        "bytes": 168226,
+        "gzip": 39570,
+        "result": "pass",
+        "runMs": 349.339109
+      },
+      {
+        "name": "uniseg",
+        "package": "github.com/rivo/uniseg",
+        "module": "github.com/rivo/uniseg",
+        "version": "v0.2.0",
+        "bytes": 79699,
+        "gzip": 28128,
+        "result": "pass",
+        "runMs": 38.586976
+      },
+      {
+        "name": "wordwrap",
+        "package": "github.com/mitchellh/go-wordwrap",
+        "module": "github.com/mitchellh/go-wordwrap",
+        "version": "v1.0.1",
+        "bytes": 468935,
+        "gzip": 107593,
+        "result": "pass",
+        "runMs": 3275.82381
+      },
+      {
+        "name": "xxhash",
+        "package": "github.com/cespare/xxhash/v2",
+        "module": "github.com/cespare/xxhash/v2",
+        "version": "v2.3.0",
+        "bytes": 131480,
+        "gzip": 31341,
+        "result": "pass",
+        "runMs": 322.785322
+      }
+    ]
+  },
+  "stdlib": {
+    "total": 176,
+    "eligible": 176,
+    "passed": 67,
+    "unavailable": 109,
+    "failed": 0,
+    "medianRunMs": 35.222584,
+    "medianBytes": 85833,
+    "items": [
+      {
+        "package": "archive/tar",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "archive/zip",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "bufio",
+        "result": "PASS",
+        "bytes": 198287,
+        "runMs": 97.213316
+      },
+      {
+        "package": "bytes",
+        "result": "PASS",
+        "bytes": 196791,
+        "runMs": 103.60186
+      },
+      {
+        "package": "cmp",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.171496
+      },
+      {
+        "package": "compress/bzip2",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "compress/flate",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "compress/gzip",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "compress/lzw",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "compress/zlib",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "container/heap",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.149397
+      },
+      {
+        "package": "container/list",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.132018
+      },
+      {
+        "package": "container/ring",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.169185
+      },
+      {
+        "package": "context",
+        "result": "PASS",
+        "bytes": 86084,
+        "runMs": 35.222584
+      },
+      {
+        "package": "crypto",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/aes",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/cipher",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/des",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/dsa",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/ecdh",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/ecdsa",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/ed25519",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/elliptic",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/fips140",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/hkdf",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/hmac",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/hpke",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/md5",
+        "result": "PASS",
+        "bytes": 263577,
+        "runMs": 119.175205
+      },
+      {
+        "package": "crypto/mlkem",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/mlkem/mlkemtest",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/pbkdf2",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/rand",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/rc4",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/rsa",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/sha1",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/sha256",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/sha3",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/sha512",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/subtle",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/tls",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/x509",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "crypto/x509/pkix",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "database/sql",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "database/sql/driver",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "debug/buildinfo",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "debug/dwarf",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "debug/elf",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "debug/gosym",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "debug/macho",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "debug/pe",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "debug/plan9obj",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "embed",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "encoding",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.205214
+      },
+      {
+        "package": "encoding/ascii85",
+        "result": "PASS",
+        "bytes": 81398,
+        "runMs": 31.880972
+      },
+      {
+        "package": "encoding/asn1",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "encoding/base32",
+        "result": "PASS",
+        "bytes": 192705,
+        "runMs": 299.590398
+      },
+      {
+        "package": "encoding/base64",
+        "result": "PASS",
+        "bytes": 194409,
+        "runMs": 298.189944
+      },
+      {
+        "package": "encoding/binary",
+        "result": "PASS",
+        "bytes": 50312,
+        "runMs": 26.398433
+      },
+      {
+        "package": "encoding/csv",
+        "result": "PASS",
+        "bytes": 253997,
+        "runMs": 109.689622
+      },
+      {
+        "package": "encoding/gob",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "encoding/hex",
+        "result": "PASS",
+        "bytes": 251966,
+        "runMs": 128.011219
+      },
+      {
+        "package": "encoding/json",
+        "result": "PASS",
+        "bytes": 898622,
+        "runMs": 2867.043025
+      },
+      {
+        "package": "encoding/pem",
+        "result": "PASS",
+        "bytes": 561025,
+        "runMs": 2714.787291
+      },
+      {
+        "package": "encoding/xml",
+        "result": "PASS",
+        "bytes": 690597,
+        "runMs": 2802.331114
+      },
+      {
+        "package": "errors",
+        "result": "PASS",
+        "bytes": 26580,
+        "runMs": 11.243496
+      },
+      {
+        "package": "expvar",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "flag",
+        "result": "PASS",
+        "bytes": 1237912,
+        "runMs": 3058.747615
+      },
+      {
+        "package": "fmt",
+        "result": "PASS",
+        "bytes": 85449,
+        "runMs": 42.055721
+      },
+      {
+        "package": "go/ast",
+        "result": "PASS",
+        "bytes": 735437,
+        "runMs": 2752.839571
+      },
+      {
+        "package": "go/build",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/build/constraint",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/constant",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/doc",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/doc/comment",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/format",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/importer",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/parser",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/printer",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/scanner",
+        "result": "PASS",
+        "bytes": 733160,
+        "runMs": 2812.87913
+      },
+      {
+        "package": "go/token",
+        "result": "PASS",
+        "bytes": 258872,
+        "runMs": 114.420943
+      },
+      {
+        "package": "go/types",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "go/version",
+        "result": "PASS",
+        "bytes": 196462,
+        "runMs": 108.81917
+      },
+      {
+        "package": "hash",
+        "result": "PASS",
+        "bytes": 29462,
+        "runMs": 21.384011
+      },
+      {
+        "package": "hash/adler32",
+        "result": "PASS",
+        "bytes": 29462,
+        "runMs": 12.395164
+      },
+      {
+        "package": "hash/crc32",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "hash/crc64",
+        "result": "PASS",
+        "bytes": 51770,
+        "runMs": 20.740272
+      },
+      {
+        "package": "hash/fnv",
+        "result": "PASS",
+        "bytes": 29462,
+        "runMs": 21.905408
+      },
+      {
+        "package": "hash/maphash",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "html",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "html/template",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "image",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "image/color",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "image/color/palette",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "image/draw",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "image/gif",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "image/jpeg",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "image/png",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "index/suffixarray",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "io",
+        "result": "PASS",
+        "bytes": 29462,
+        "runMs": 12.646913
+      },
+      {
+        "package": "io/fs",
+        "result": "PASS",
+        "bytes": 36340,
+        "runMs": 14.524473
+      },
+      {
+        "package": "io/ioutil",
+        "result": "PASS",
+        "bytes": 263460,
+        "runMs": 117.592717
+      },
+      {
+        "package": "iter",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.333567
+      },
+      {
+        "package": "log",
+        "result": "PASS",
+        "bytes": 837069,
+        "runMs": 2817.109353
+      },
+      {
+        "package": "log/slog",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "log/syslog",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "maps",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.20842
+      },
+      {
+        "package": "math",
+        "result": "PASS",
+        "bytes": 30177,
+        "runMs": 17.035583
+      },
+      {
+        "package": "math/big",
+        "result": "PASS",
+        "bytes": 335303,
+        "runMs": 164.656156
+      },
+      {
+        "package": "math/bits",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.204772
+      },
+      {
+        "package": "math/cmplx",
+        "result": "PASS",
+        "bytes": 30177,
+        "runMs": 16.992264
+      },
+      {
+        "package": "math/rand",
+        "result": "PASS",
+        "bytes": 308857,
+        "runMs": 164.202707
+      },
+      {
+        "package": "math/rand/v2",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "mime",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "mime/multipart",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "mime/quotedprintable",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http/cgi",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http/cookiejar",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http/fcgi",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http/httptest",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http/httptrace",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http/httputil",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/http/pprof",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/mail",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/netip",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/rpc",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/rpc/jsonrpc",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/smtp",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/textproto",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "net/url",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "os",
+        "result": "PASS",
+        "bytes": 263611,
+        "runMs": 118.713027
+      },
+      {
+        "package": "os/exec",
+        "result": "PASS",
+        "bytes": 711215,
+        "runMs": 2906.391083
+      },
+      {
+        "package": "os/signal",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "os/user",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "path",
+        "result": "PASS",
+        "bytes": 27686,
+        "runMs": 11.647643
+      },
+      {
+        "package": "path/filepath",
+        "result": "PASS",
+        "bytes": 680666,
+        "runMs": 2790.187681
+      },
+      {
+        "package": "plugin",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "reflect",
+        "result": "PASS",
+        "bytes": 79819,
+        "runMs": 29.201604
+      },
+      {
+        "package": "regexp",
+        "result": "PASS",
+        "bytes": 260383,
+        "runMs": 111.653195
+      },
+      {
+        "package": "regexp/syntax",
+        "result": "PASS",
+        "bytes": 259065,
+        "runMs": 107.912382
+      },
+      {
+        "package": "runtime",
+        "result": "PASS",
+        "bytes": 9495,
+        "runMs": 4.691686
+      },
+      {
+        "package": "runtime/coverage",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "runtime/debug",
+        "result": "PASS",
+        "bytes": 288337,
+        "runMs": 136.382431
+      },
+      {
+        "package": "runtime/metrics",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "runtime/pprof",
+        "result": "PASS",
+        "bytes": 288388,
+        "runMs": 124.208439
+      },
+      {
+        "package": "runtime/race",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "runtime/trace",
+        "result": "PASS",
+        "bytes": 92040,
+        "runMs": 32.400226
+      },
+      {
+        "package": "slices",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.196829
+      },
+      {
+        "package": "sort",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.176654
+      },
+      {
+        "package": "strconv",
+        "result": "PASS",
+        "bytes": 78518,
+        "runMs": 28.578451
+      },
+      {
+        "package": "strings",
+        "result": "PASS",
+        "bytes": 196462,
+        "runMs": 119.854741
+      },
+      {
+        "package": "structs",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "sync",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.187369
+      },
+      {
+        "package": "sync/atomic",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.149053
+      },
+      {
+        "package": "syscall",
+        "result": "PASS",
+        "bytes": 658454,
+        "runMs": 2714.080258
+      },
+      {
+        "package": "syscall/js",
+        "result": "PASS",
+        "bytes": 17259,
+        "runMs": 8.5953
+      },
+      {
+        "package": "testing",
+        "result": "PASS",
+        "bytes": 288337,
+        "runMs": 112.418307
+      },
+      {
+        "package": "testing/cryptotest",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "testing/fstest",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "testing/iotest",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "testing/quick",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "testing/slogtest",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "testing/synctest",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "text/scanner",
+        "result": "PASS",
+        "bytes": 252705,
+        "runMs": 131.911218
+      },
+      {
+        "package": "text/tabwriter",
+        "result": "PASS",
+        "bytes": 85833,
+        "runMs": 56.275652
+      },
+      {
+        "package": "text/template",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "text/template/parse",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "time",
+        "result": "PASS",
+        "bytes": 31387,
+        "runMs": 12.929066
+      },
+      {
+        "package": "time/tzdata",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "unicode",
+        "result": "PASS",
+        "bytes": 182926,
+        "runMs": 110.247374
+      },
+      {
+        "package": "unicode/utf16",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.177128
+      },
+      {
+        "package": "unicode/utf8",
+        "result": "PASS",
+        "bytes": 10526,
+        "runMs": 4.939388
+      },
+      {
+        "package": "unique",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      },
+      {
+        "package": "unsafe",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.16197
+      },
+      {
+        "package": "weak",
+        "result": "UNAVAILABLE",
+        "bytes": null,
+        "runMs": null
+      }
+    ]
+  }
+}
