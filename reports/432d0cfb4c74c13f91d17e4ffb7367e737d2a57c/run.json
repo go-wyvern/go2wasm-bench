@@ -1,0 +1,12 @@
+{
+  "id": 50647839167,
+  "date": "2026-12-20T16:04:47Z",
+  "platform": "linux/amd64",
+  "attempt": 1,
+  "conclusion": "success",
+  "committedAt": "2026-12-20T16:02:19Z",
+  "coverage": {
+    "covered": 7408,
+    "total": 8867
+  }
+}
