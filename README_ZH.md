@@ -25,6 +25,8 @@ sh scripts/test-go.sh ../go2wasm audit
 
 主仓 CI 调用本仓库固定版本的[可复用工作流](.github/workflows/benchmark.yml)。三个任务在主仓当前提交上运行，返回 SHA、通过数和产物编号。主仓下载对应报告并核对 SHA，要求 946 个适用运行用例全部通过。CI 报告保留 30 天。更新测试版本时，需同步更新主仓的 `uses` 和 `revision`。
 
-本站在发布、手动触发和每半小时检查一次主仓已完成的 main 推送与手动运行，验证 CSV 后按提交归档，不用 PR 的结果更新公开基线。用 `python3 scripts/site.py` 可在本地生成静态页面。官网与徽章可能晚于 CI 更新。
+本站在发布、手动触发和每半小时检查一次主仓已完成的 main 推送与手动运行，验证 CSV 后按提交归档，不用 PR 的结果更新公开基线。用 `python3 scripts/site.py` 可在本地生成静态页面。官网与徽章可能晚于 CI 更新。用 `python3 -m unittest discover -s scripts` 可离线验证归档及覆盖率的统计规则。
 
 [最新结果](https://go-wyvern.github.io/go2wasm-bench/api/latest.json) · [历史记录](https://go-wyvern.github.io/go2wasm-bench/api/history.json) · [运行与编译明细](https://go-wyvern.github.io/go2wasm-bench/api/testdir.csv) · [标准库示例](https://go-wyvern.github.io/go2wasm-bench/api/examples.csv) · [开源包](https://go-wyvern.github.io/go2wasm-bench/api/packages.json) · [游戏](https://go-wyvern.github.io/go2wasm-bench/api/games.json)
+
+[benchmark 徽章](https://go-wyvern.github.io/go2wasm-bench/api/benchmark.json)显示 Go 官方单文件运行的通过数。[wasm 徽章](https://go-wyvern.github.io/go2wasm-bench/api/wasm.json)显示通过项的 Wasm 原始体积中位数。

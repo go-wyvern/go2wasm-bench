@@ -127,8 +127,8 @@ func run(manifest, dir string, runs int) error {
 			// Tie the full SHA to the module version. Never silently attribute a
 			// modified local checkout to the published compiler.
 			report.Go2Wasm = dep.Version
-			if dep.Version == "v0.0.0-20261220014822-10c1d44c69c8" {
-				report.Go2Wasm = "10c1d44c69c889edbc5c702f996749a15de4f5de"
+			if dep.Version == "v0.0.0-20261220022939-361e12528180" {
+				report.Go2Wasm = "361e12528180004909dadc956245e656f06fb523"
 			}
 		case spx:
 			report.SPX = dep.Version

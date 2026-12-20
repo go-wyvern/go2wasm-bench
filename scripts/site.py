@@ -18,11 +18,16 @@ def write(filename, obj):
 
 
 def check_games():
-    rows = json.loads((ROOT / "data/games.json").read_text())["games"]
+    report = json.loads((ROOT / "data/games.json").read_text())
+    if not re.fullmatch("[0-9a-f]{40}", report["go2wasm"]) or not 1 <= report["runs"] <= 100:
+        raise ValueError("invalid game benchmark metadata")
+    rows = report["games"]
     with (ROOT / "corpus/manifest.csv").open() as f:
         inputs = list(csv.DictReader(f))
     if len(rows) != 100 or len(set(g["id"] for g in rows)) != len(rows):
         raise ValueError("incomplete game report")
+    if sorted(g["suite"] for g in rows) != ["extra"] * 46 + ["favorite"] * 54:
+        raise ValueError("unexpected game groups")
     for g, entry in zip(rows, inputs, strict=True):
         if (g["id"], g["suite"]) != (entry["id"], entry["suite"]):
             raise ValueError("game IDs do not match manifest")

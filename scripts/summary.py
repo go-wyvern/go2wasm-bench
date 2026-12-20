@@ -7,8 +7,11 @@ import statistics
 import sys
 
 
-def measure(rows):
-    excluded = {"BUILD", "NO_OUTPUT", "NO_PLAY"}
+def measure(rows, *, examples=False):
+    excluded = {"NO_OUTPUT", "NO_PLAY"} if examples else {"BUILD"}
+    valid = {"PASS", "COMPILE", "IMPORT", "TRAP", "TIMEOUT", "INVALID", "MISMATCH", "PANIC"}
+    if any(row["result"] not in valid | excluded for row in rows):
+        raise ValueError("unrecognized benchmark status")
     eligible = [r for r in rows if r["result"] not in excluded]
     passed = [r for r in eligible if r["result"] == "PASS"]
     sizes = sorted(int(r["wasm_bytes"]) for r in passed)
@@ -32,12 +35,17 @@ def summarize(folder, sha):
         raise ValueError("expected a full compiler SHA")
     rows = read_csv(folder / "testdir.csv")
     summary = {"schema": 1, "sha": sha, "go": "go1.26.0"}
-    for key, total in (("run", 1006), ("compile", 481)):
+    if len(rows) != 1487:
+        raise ValueError("expected the Go 1.26.0 run and compile recipes")
+    for key, total, eligible in (("run", 1006, 946), ("compile", 481, 476)):
         result = measure([r for r in rows if r["recipe"] == key])
-        if result["total"] != total:
+        if result["total"] != total or result["eligible"] != eligible:
             raise ValueError(f"incomplete {key} report")
         summary[key] = result
-    summary["examples"] = measure(read_csv(folder / "examples.csv"))
+    examples = measure(read_csv(folder / "examples.csv"), examples=True)
+    if examples["total"] != 672 or examples["eligible"] != 610:
+        raise ValueError("incomplete examples report")
+    summary["examples"] = examples
     items = json.loads((folder / "packages.json").read_text())
     if len(items) != len(set(p["name"] for p in items)) or not items:
         raise ValueError("invalid package list")

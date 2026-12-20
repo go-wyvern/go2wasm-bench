@@ -1,4 +1,5 @@
 """Mirror verified reports from the compiler's public, main-branch CI runs."""
+from datetime import datetime, timedelta, timezone
 import io
 import json
 from pathlib import Path
@@ -18,7 +19,6 @@ FILES = ("summary.json", "testdir.csv", "examples.csv", "packages.json")
 def api(path, *, binary=False):
     data = subprocess.check_output(["gh", "api", f"repos/{REPO}/actions/{path}"])
     return data if binary else json.loads(data)
-
 
 
 def coverage(artifact):
@@ -58,19 +58,32 @@ def mirror(run, artifact, profile):
     print("Archived", sha, run["id"])
 
 
+def completed_runs():
+    # The compiler workflow retains reports for 30 days. Read beyond the
+    # first page so a publishing delay cannot hide a busy day of builds.
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).date()
+    query = f"workflows/ci.yml/runs?branch=main&status=completed&created=%3E%3D{since}&per_page=100"
+    page = 1
+    while True:
+        runs = api(f"{query}&page={page}")["workflow_runs"]
+        yield from runs
+        if len(runs) < 100:
+            return
+        page += 1
+
+
 def main():
     # One report per SHA. Never publish PR artifacts or replace a newer rerun.
-    runs = api("workflows/ci.yml/runs?branch=main&status=completed&per_page=50")
-    for run in reversed(runs["workflow_runs"]):
+    for run in completed_runs():
         sha = run["head_sha"]
         if (run["event"] not in ("push", "workflow_dispatch") or
-                run["head_branch"] != "main" or run["head_repository"]["full_name"] != REPO or
+                run["head_branch"] != "main" or (run.get("head_repository") or {}).get("full_name") != REPO or
                 not re.fullmatch("[0-9a-f]{40}", sha) or run["conclusion"] not in ("success", "failure")):
             continue
         path = ROOT / sha / "run.json"
         if path.exists():
             old = json.loads(path.read_text())
-            if (old["id"], old["attempt"]) >= (run["id"], run["run_attempt"]):
+            if (old.get("id") or 0, old.get("attempt", 0)) >= (run["id"], run["run_attempt"]):
                 continue
         items = api(f"runs/{run['id']}/artifacts")["artifacts"]
         for item in items:

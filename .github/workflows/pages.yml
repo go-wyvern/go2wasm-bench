@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   collect:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -24,6 +25,8 @@ jobs:
       publish: ${{ steps.save.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
+      - name: Check report handling
+        run: python3 -m unittest discover -s scripts
       - name: Read trusted compiler CI results
         env:
           GH_TOKEN: ${{ github.token }}

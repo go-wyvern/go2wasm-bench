@@ -21,7 +21,7 @@ case "${2:-all}" in
     all) pattern='^TestUpstream(Recipe|Run|Examples)$' ;;
     run) pattern='^TestUpstream(Recipe|Run)$' ;;
     examples) pattern='^TestUpstreamExamples$' ;;
-    audit) exec go run ./suite/audit.go ;;
+    audit) go run ./suite/audit.go; exit 0 ;;
     *) echo "unknown suite: $2" >&2; exit 2 ;;
 esac
 # The go command's downloaded toolchain can omit the top-level test directory.

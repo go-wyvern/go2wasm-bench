@@ -31,6 +31,7 @@ function revision(sha) {
 function status(label) {
   if (label === 'ok' || label === 'pass') return `<span class="tag">${t('Pass','通过')}</span>`
   if (!label) return '—'
+  if (label === 'not_run') return t('Not run','未运行')
   return `<span class="tag fail">${esc(label)}</span>`
 }
 async function data(name) {
@@ -62,22 +63,27 @@ function packageRows(items, prev) {
   })
 }
 
+function runLink(source) {
+  if (!source.id) return t('Local baseline','本地基线')
+  const ok = source.conclusion === 'success'
+  return `<a href="${compiler}/actions/runs/${source.id}" class="tag${ok?'':' fail'}">CI · ${ok?t('Passed','通过'):t('Failed','失败')} ↗</a>`
+}
+const utc = source => esc(source.date.slice(0,16).replace('T',' '))
 async function overview() {
   const history = await data('history')
   const [m,prev] = history
   const source = m.source
-  const detail = source.id ? `<a href="${compiler}/actions/runs/${source.id}">CI #${source.id}</a>` : t('Local baseline','本地基线')
   const cv = source.coverage
   const coverage = cv ? `<span>${t('Go statement coverage','Go 语句覆盖率')} ${(cv.covered/cv.total*100).toFixed(1)}%</span>` : ''
   const label = [t('Single-file runs','单文件运行'),t('Compile only','仅编译'),t('Library examples','标准库示例')]
   const cards = [m.run,m.compile,m.examples].map((s,i) =>
     stat(label[i],s.passed,'/ '+s.eligible, (s.passed/s.eligible*100).toFixed(s.passed===s.eligible?0:1)+'% '+t('passed','通过'), s.passed/s.eligible))
   const runs = m.run
-  const historyRows = history.map(r=>[revision(r.sha), esc(r.source.date.slice(0,10)), esc(r.source.platform),
+  const historyRows = history.map(r=>[revision(r.sha), utc(r.source), esc(r.source.platform),runLink(r.source),
     r.run.passed+'/'+r.run.eligible,bytes(r.run.medianBytes),bytes(r.compile.medianBytes),bytes(r.examples.medianBytes),
     `<a href="${bench}/tree/main/reports/${r.sha}">CSV ↗</a>`])
   root.innerHTML = intro(t('Original Go programs compiled directly from SSA to WebAssembly.','从 Go SSA 直接生成 WebAssembly，对照 Go 官方用例的预期结果。'),
-    `<span>go2wasm ${revision(m.sha)}</span><span>${esc(source.platform)}</span><span>${esc(source.date.slice(0,10))}</span>${detail}${coverage}`) +
+    `<span>go2wasm ${revision(m.sha)}</span><span>${esc(source.platform)}</span><span>${utc(source)} UTC</span>${runLink(source)}${coverage}`) +
     `<div class="stats">${cards.join('')}</div>
     <section class="panel metrics" id="sizes">
       <div class="section-head"><div><h2>${t('Wasm size distribution','Wasm 体积分布')}</h2>
@@ -94,7 +100,7 @@ async function overview() {
       <p class="details note">${t('Includes the wrapper and linked runtime. Change compares raw bytes with the previous archived compiler for the same package version.','体积含封装代码和运行时。变化量比较当前和上一份归档中相同包版本的 Wasm 字节数。')}</p>
     </section>
     <section class="panel"><div class="section-head"><h2>${t('Compiler history','编译器历史')}</h2><a href="api/history.json">JSON ↓</a></div>
-      ${table([t('Commit','提交'),t('Date','日期'),t('Platform','平台'),t('Passed','通过'),...label.map(l=>l+' P50'),t('Reports','报告')],historyRows)}
+      ${table([t('Commit','提交'),t('Date (UTC)','时间 (UTC)'),t('Platform','平台'),'CI',t('Runs passed','运行通过'),...label.map(l=>l+' P50'),t('Reports','报告')],historyRows)}
       <div class="details note">${t('P50 shows median Wasm sizes for passes. The sample excludes programs rejected by js/wasm build constraints. Matching output does not guarantee complete Go compatibility.','P50 为各组通过项的 Wasm 体积中位数。样本按 js/wasm 构建条件筛选，输出一致不代表完整支持 Go。')}
       <a href="${docs}compatibility.html">${t('Scope and limits','范围与限制')} ↗</a></div>
     </section>`
@@ -114,16 +120,18 @@ async function gamePage() {
   const wasmtime = t('Wasm build','Wasm 编译')
   const errorTime = t('Time to error','至报错')
   const byID = t('Game ID','游戏编号')
-  root.innerHTML = intro(t('100 local XBP projects. One XGo frontend feeds the same Go source to both compilers.','100 个本地 XBP 项目。XGo 生成同一份 Go 源码，分别交给两个编译器。'),
+  const n = report.games.length
+  const size = group => report.games.filter(g=>g.suite===group).length
+  root.innerHTML = intro(n + t(' local XBP projects. Both compilers receive the same Go source from XGo. Times show medians for the selected group.',' 个本地 XBP 项目。两个编译器接收同一份 XGo 生成的 Go 源码。下方耗时为所选分组的中位数。'),
     `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(report.ixgo)}</span><span>SPX ${esc(report.spx)}</span><span>${esc(report.go)} · ${esc(report.platform)}</span>`) +
   `<div class="filters">
     <div class="switch" role="group" aria-label="${t('Comparison','比较对象')}">
       <button id="full">${main}</button><button id="expressions">${expr}</button>
     </div>
     <select id="group" aria-label="${t('Group','样本分组')}">
-      <option value="all">${t('All games','全部游戏')} · 100</option>
-      <option value="favorite">${favorite} · 54</option>
-      <option value="extra">${extra} · 46</option>
+      <option value="all">${t('All games','全部游戏')} · ${n}</option>
+      <option value="favorite">${favorite} · ${size('favorite')}</option>
+      <option value="extra">${extra} · ${size('extra')}</option>
     </select></div>
     <div id="stats" class="stats" aria-live="polite"></div>
     <div id="context"></div>
@@ -140,10 +148,10 @@ async function gamePage() {
         </select>
       </div>
       <div id="results"></div>
-      <p class="note details">${t('Times in ms. Each stage ran once to warm up, then three times for the median. Loading, setup and validation are excluded. No game code was executed.','单位为毫秒。每阶段预热一次，再测三次取中位数。加载、初始化、验证不计时，未执行游戏代码。')}</p>
+      <p class="note details">${t('Times in ms. Each stage ran once to warm up, then ', '单位为毫秒。每阶段预热一次，再测 ')}${report.runs}${t(' times for the median. Loading, setup and validation are excluded. No game code was executed.', ' 次取中位数。加载、初始化、验证不计时，未执行游戏代码。')}</p>
     </section>
     <section class="panel"><h2>${t('Sample and scope','样本与范围')}</h2>
-      <p class="details note">${t('All 54 members of','包含')} <a href="https://spxbench.qiniu.io/suites">Favorite games</a> ${t('and a separate selection of 46 projects were converted with sb2xbp. Each project uses its own process. Neither game archives nor scripts are published.','的全部 54 个项目及另选的 46 个项目。用 sb2xbp 转换后，每个项目在独立进程中测量。游戏归档和脚本仅保留在本地。')}
+      <p class="details note">${t('All members of','包含')} <a href="https://spxbench.qiniu.io/suites">Favorite games</a> ${t('and the additional projects were converted with sb2xbp. Each project uses its own process. Neither game archives nor scripts are published.','的全部项目及另外选取的补充项目。用 sb2xbp 转换后，每个项目在独立进程中测量。游戏归档和脚本仅保留在本地。')}
       <a href="${bench}/tree/main/corpus">${t('Manifest and conversion notes','清单与转换说明')} ↗</a></p>
     </section>`
   const group = $('group'), search = $('search'), sort = $('sort')
@@ -160,8 +168,16 @@ async function gamePage() {
     const med = (key)=>ms(median(good(key).map(g=>g[key+'Ms'])))
     const ok = good('wasm')
     const both = ok.filter(r=>r.ixgoStatus==='ok')
-    const failed = current.filter(r=>r.wasmStatus && r.wasmStatus!=='ok')
+    const failed = current.filter(r=>r.wasmStatus && !['ok','not_run'].includes(r.wasmStatus))
+    const skipped = current.length - failed.length - ok.length
     const failures = ms(median(failed.map(g=>g.wasmMs)))
+    const causes = new Map()
+    for (const row of failed) {
+      const reason = row.wasmReason || row.wasmStatus
+      causes.set(reason, (causes.get(reason) || 0) + 1)
+    }
+    const reasons = [...causes].sort((a,b)=>b[1]-a[1]).slice(0,3)
+      .map(([reason,total])=>`<code>${esc(reason)}</code> × ${total}`).join(' · ')
     const count = current.reduce((n,r)=>n+(r.count||0),0)
     const set = r=>r.length+' / '+rows.length
     const value = key => arithmetic ? ms(median(both.map(r=>r[key+'Ms']))) : med(key)
@@ -170,12 +186,15 @@ async function gamePage() {
     $('stats').innerHTML = (arithmetic ? stat(t('Paired modules','双端通过'),both.length,'/ '+rows.length,count+' '+t('expressions','个表达式')) :
       stat(t('XGo → Go','XGo → Go'),med('xgo'),'ms',set(good('xgo'))+' '+t('converted','转换成功'))) +
       timings('ixgo → interp','ixgo') + timings('go2wasm → Wasm','wasm')
+    const warning = failed.length ? `<p class="note">${reasons}</p>
+      <p class="note">${t('Median time to error ', '到报错的中位数为 ')}<b>${failures}${unit(failures) ? ' ms' : ''}</b>${t('. Failed attempts are excluded from build times and speed comparisons.','。失败耗时单列，不计入成功构建耗时或速度对比。')}</p>` : ''
     $('context').innerHTML = arithmetic ?
       `<section class="panel metrics"><h3>${t('Isolated arithmetic only','只测独立算术表达式')}</h3>
       <p class="note">${t('Up to 128 arithmetic expressions per game become parameterized functions. Medians include only pairs that compiled on both sides. These modules exclude SPX, events and rendering. A dash means no eligible sample.','每个项目最多提取 128 个算术表达式，封装为带参数的函数。中位数仅统计两端都通过的模块，不含 SPX、事件与渲染。横线表示没有可用样本。')}</p></section>` :
       `<section class="panel ${failed.length?'warn':'metrics'}"><h3>${t('Full SPX builds','整游戏构建')} · ${failed.length} ${t('Wasm failures','个 Wasm 失败项')}</h3>
-      <p class="note">${t('ixgo uses registered native SPX packages. go2wasm compiles their source. The current SPX build stops at','ixgo 使用预注册的原生 SPX 包，go2wasm 需编译这些依赖。当前 SPX 构建停止在')} <code>github.com/visualfc/gid.fastGet</code>${t('. Median time to failure is ',' 的汇编声明。到报错的中位数为 ')}<b>${failures} ms</b>${t('. Failed attempts are excluded from build times and speed comparisons.','。失败耗时单列，不计入成功构建耗时或速度对比。')}</p></section>`
-    sort.options[3].text = arithmetic ? wasmtime+' ↓' : errorTime+' ↓'
+      <p class="note">${t('ixgo uses registered native SPX packages. go2wasm compiles their source.','ixgo 使用预注册的原生 SPX 包，go2wasm 需编译这些依赖。')}${skipped ? ' '+skipped+t(' not run.', ' 项未运行。') : ''}</p>
+      ${warning}</section>`
+    sort.options[3].text = (arithmetic || !failed.length ? wasmtime : ok.length ? t('Wasm attempt','Wasm 耗时') : errorTime)+' ↓'
     renderRows()
   }
   function renderRows() {
@@ -184,9 +203,9 @@ async function gamePage() {
     list.sort((a,b)=>key==='id'?Number(a.id)-Number(b.id):(b[key]??-1)-(a[key]??-1))
     const header = [byID,t('Group','分组'),arithmetic?t('Expressions','表达式'):t('XGo (ms)','XGo (ms)'),t('Go bytes','Go 字节'),'ixgo (ms)',wasmtime+' (ms)',t('Status','状态')]
     header.push(arithmetic ? t('Wasm size','Wasm 体积') : errorTime+' (ms)')
-    const rows = list.map(r=>[esc(r.id),r.suite==='favorite'?favorite:extra,arithmetic?r.count??'—':ms(r.xgoMs),
+    const rows = list.map(r=>[esc(r.id),r.suite==='favorite'?favorite:extra,arithmetic?r.count??'—':r.xgoStatus==='ok'?ms(r.xgoMs):status(r.xgoStatus),
       r.goBytes?.toLocaleString(lang)??'—',r.ixgoStatus==='ok'?ms(r.ixgoMs):status(r.ixgoStatus),r.wasmStatus==='ok'?ms(r.wasmMs):'—',status(r.wasmStatus),
-      arithmetic?bytes(r.wasmBytes):r.wasmStatus==='ok'?'—':ms(r.wasmMs)])
+      arithmetic?bytes(r.wasmBytes):['ok','not_run'].includes(r.wasmStatus)?'—':ms(r.wasmMs)])
     $('tabletitle').textContent = (arithmetic ? expr : main) + ' · ' + rows.length
     $('results').innerHTML = rows.length ? table(header,rows) : `<p>${t('No matching ID.','没有匹配的游戏编号。')}</p>`
     const params = new URLSearchParams({lang})
