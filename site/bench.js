@@ -10,6 +10,7 @@ const docs = 'https://go-wyvern.github.io/go2wasm/' + t('','zh-CN/')
 const home = './?lang=' + lang
 const gameLink = 'games.html?lang=' + lang
 const esc = v => String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const duration = n => n == null ? '—' : ms(n)+' ms'
 const kib = n => n == null ? '—' : n < 1024 ? n+' B' : (n/1024).toFixed(1)+' KiB'
 const bytes = n => n == null ? '—' : `<span title="${n.toLocaleString(lang)} B">${kib(n)}</span>`
 const ms = n => n == null ? '—' : n.toFixed(n < 10 ? 3 : 2)
@@ -58,8 +59,8 @@ function packageRows(items, prev) {
     const before = prev?.find(a=>a.package===p.package && a.version===p.version)?.bytes
     const d = p.bytes-before
     return [`<a href="https://pkg.go.dev/${esc(p.package)}" title="${esc(p.package)}">${esc(p.name)}</a>`,
-      esc(p.version), `<span class="bar"><i style="width:${100*(p.bytes||0)/max}%"></i></span>${bytes(p.bytes)}`,
-      bytes(p.gzip), Number.isFinite(d) ? (d>0?'+':'')+d+' B' : '—',status(p.result)]
+      esc(p.version), `<a href="${home}&amp;workload=pkg-${encodeURIComponent(p.name)}#trends"><span class="bar"><i style="width:${100*(p.bytes||0)/max}%"></i></span>${bytes(p.bytes)}</a>`,
+      bytes(p.gzip), Number.isFinite(d) ? (d>0?'+':'')+d+' B' : '—',duration(p.runMs), status(p.result)]
   })
 }
 
@@ -68,7 +69,7 @@ function runLink(source) {
   const ok = source.conclusion === 'success'
   return `<a href="${compiler}/actions/runs/${source.id}" class="tag${ok?'':' fail'}">CI · ${ok?t('Passed','通过'):t('Failed','失败')} ↗</a>`
 }
-const utc = source => esc(source.date.slice(0,16).replace('T',' '))
+const utc = source => esc((source.committedAt || source.date).slice(0,16).replace('T',' '))
 async function overview() {
   const history = await data('history')
   const [m,prev] = history
@@ -80,11 +81,14 @@ async function overview() {
     stat(label[i],s.passed,'/ '+s.eligible, (s.passed/s.eligible*100).toFixed(s.passed===s.eligible?0:1)+'% '+t('passed','通过'), s.passed/s.eligible))
   const runs = m.run
   const historyRows = history.map(r=>[revision(r.sha), utc(r.source), esc(r.source.platform),runLink(r.source),
-    r.run.passed+'/'+r.run.eligible,bytes(r.run.medianBytes),bytes(r.compile.medianBytes),bytes(r.examples.medianBytes),
+    r.run.passed+'/'+r.run.eligible,
+    `<a href="${home}&amp;range=all&amp;commit=${r.sha}#trends">${bytes(r.run.medianBytes)}</a>`,
+    duration(r.run.medianRunMs),bytes(r.compile.medianBytes),bytes(r.examples.medianBytes),
     `<a href="${bench}/tree/main/reports/${r.sha}">CSV ↗</a>`])
   root.innerHTML = intro(t('Original Go programs compiled directly from SSA to WebAssembly.','从 Go SSA 直接生成 WebAssembly，对照 Go 官方用例的预期结果。'),
     `<span>go2wasm ${revision(m.sha)}</span><span>${esc(source.platform)}</span><span>${utc(source)} UTC</span>${runLink(source)}${coverage}`) +
     `<div class="stats">${cards.join('')}</div>
+    <section id="trends" class="panel"></section>
     <section class="panel metrics" id="sizes">
       <div class="section-head"><div><h2>${t('Wasm size distribution','Wasm 体积分布')}</h2>
         <p>${t('Raw bytes of passing single-file runs, grouped by module size.','按模块大小分组，统计通过的单文件运行用例。')}</p></div>
@@ -96,14 +100,16 @@ async function overview() {
     <section class="panel"><div class="section-head"><div><h2>${t('Open-source packages','开源包实测')}</h2>
       <p>${t('Each wrapper checks a native result, then runs Check in saved Wasm.','先校验原生结果，再从保存的 Wasm 调用 Check 核对输出。')}</p></div>
       <div class="links"><a href="${bench}/tree/main/packages">${t('Wrappers','封装源码')} ↗</a><a href="api/packages.json">JSON ↓</a></div></div>
-      ${table([t('Package','开源包'),t('Version','版本'),'Wasm','gzip',t('Change','变化'),t('Run','运行')],packageRows(m.packages.items,prev?.packages.items))}
+      ${table([t('Package','开源包'),t('Version','版本'),'Wasm','gzip',t('Change','变化'),t('Run time','运行耗时'),t('Status','状态')],packageRows(m.packages.items,prev?.packages.items))}
       <p class="details note">${t('Includes the wrapper and linked runtime. Change compares raw bytes with the previous archived compiler for the same package version.','体积含封装代码和运行时。变化量比较当前和上一份归档中相同包版本的 Wasm 字节数。')}</p>
     </section>
     <section class="panel"><div class="section-head"><h2>${t('Compiler history','编译器历史')}</h2><a href="api/history.json">JSON ↓</a></div>
-      ${table([t('Commit','提交'),t('Date (UTC)','时间 (UTC)'),t('Platform','平台'),'CI',t('Runs passed','运行通过'),...label.map(l=>l+' P50'),t('Reports','报告')],historyRows)}
-      <div class="details note">${t('P50 shows median Wasm sizes for passes. The sample excludes programs rejected by js/wasm build constraints. Matching output does not guarantee complete Go compatibility.','P50 为各组通过项的 Wasm 体积中位数。样本按 js/wasm 构建条件筛选，输出一致不代表完整支持 Go。')}
+      ${table([t('Commit','提交'),t('Date (UTC)','时间 (UTC)'),t('Platform','平台'),'CI',t('Runs passed','运行通过'),t('Wasm P50','运行用例体积 P50'),t('Run P50','运行耗时 P50'),t('Compile-only P50','仅编译体积 P50'),t('Examples P50','示例体积 P50'),t('Reports','报告')],historyRows)}
+      <div class="details note">${t('P50 is the median among successful measurements. The sample excludes programs rejected by js/wasm build constraints. Matching output does not guarantee complete Go compatibility.','P50 为对应指标在通过项中的中位数。样本按 js/wasm 构建条件筛选，输出一致不代表完整支持 Go。')}
       <a href="${docs}compatibility.html">${t('Scope and limits','范围与限制')} ↗</a></div>
     </section>`
+  const { trends } = await import('./trends.js')
+  trends($('trends'), history, {t, esc, revision, duration, utc, bench})
   const bins = ['< 1','1–16','16–64','64–128','128–256','256–512','≥ 512']
   const max = Math.max(1,...m.runBins)
   $('chart').innerHTML = `<div class="plot">${m.runBins.map(n=>`<div class="col">${n}<i style="height:${n/max*117}px"></i></div>`).join('')}</div>
@@ -113,33 +119,27 @@ async function overview() {
 async function gamePage() {
   const report = await data('games')
   const pick = url.searchParams
-  const favorite = 'Favorite games'
-  const extra = t('Extra','补充样本')
   const main = t('Full games','完整游戏')
   const expr = t('Arithmetic modules','算术模块')
   const wasmtime = t('Wasm build','Wasm 编译')
   const errorTime = t('Time to error','至报错')
   const byID = t('Game ID','游戏编号')
   const n = report.games.length
-  const size = group => report.games.filter(g=>g.suite===group).length
-  root.innerHTML = intro(n + t(' local XBP projects. Both compilers receive the same Go source from XGo. Times show medians for the selected group.',' 个本地 XBP 项目。两个编译器接收同一份 XGo 生成的 Go 源码。下方耗时为所选分组的中位数。'),
+  root.innerHTML = intro(n + t(' local XBP projects. Both compilers receive the same Go source from XGo. The figures below show medians across projects.',' 个本地 XBP 项目。两个编译器接收同一份 XGo 生成的 Go 源码。下方展示各项耗时的中位数。'),
     `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(report.ixgo)}</span><span>SPX ${esc(report.spx)}</span><span>${esc(report.go)} · ${esc(report.platform)}</span>`) +
   `<div class="filters">
     <div class="switch" role="group" aria-label="${t('Comparison','比较对象')}">
       <button id="full">${main}</button><button id="expressions">${expr}</button>
     </div>
-    <select id="group" aria-label="${t('Group','样本分组')}">
-      <option value="all">${t('All games','全部游戏')} · ${n}</option>
-      <option value="favorite">${favorite} · ${size('favorite')}</option>
-      <option value="extra">${extra} · ${size('extra')}</option>
-    </select></div>
+    <a href="${home}#trends">${t('Wasm size and run time by commit','按提交查看 Wasm 体积和运行耗时')} →</a>
+  </div>
     <div id="stats" class="stats" aria-live="polite"></div>
     <div id="context"></div>
     <section class="panel">
       <div class="section-head"><h2 id="tabletitle"></h2>
       <div class="links"><a href="api/games.json">JSON ↓</a>
       <a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div></div>
-      <div class="filters"><input type="search" id="search" inputmode="numeric" aria-label="${byID}" placeholder="${t('Find game ID','搜索游戏编号')}">
+      <div class="filters"><input type="search" id="search" inputmode="numeric" maxlength="16" aria-label="${byID}" placeholder="${t('Find game ID','搜索游戏编号')}">
         <select id="sort" aria-label="${t('Sort by','排序方式')}">
           <option value="id">${byID} ↑</option>
           <option value="goBytes">Go ${t('bytes','字节')} ↓</option>
@@ -151,19 +151,19 @@ async function gamePage() {
       <p class="note details">${t('Times in ms. Each stage ran once to warm up, then ', '单位为毫秒。每阶段预热一次，再测 ')}${report.runs}${t(' times for the median. Loading, setup and validation are excluded. No game code was executed.', ' 次取中位数。加载、初始化、验证不计时，未执行游戏代码。')}</p>
     </section>
     <section class="panel"><h2>${t('Sample and scope','样本与范围')}</h2>
-      <p class="details note">${t('All members of','包含')} <a href="https://spxbench.qiniu.io/suites">Favorite games</a> ${t('and the additional projects were converted with sb2xbp. Each project uses its own process. Neither game archives nor scripts are published.','的全部项目及另外选取的补充项目。用 sb2xbp 转换后，每个项目在独立进程中测量。游戏归档和脚本仅保留在本地。')}
+      <p class="details note">${t('Each project was converted with sb2xbp and measured in its own process. Only compilation was timed. The archives and scripts stay local.','项目均使用 sb2xbp 转换，分别在独立进程中测量。这里只测编译耗时，游戏归档和脚本仅保留在本地。')}
       <a href="${bench}/tree/main/corpus">${t('Manifest and conversion notes','清单与转换说明')} ↗</a></p>
     </section>`
-  const group = $('group'), search = $('search'), sort = $('sort')
-  group.value = ['favorite','extra'].includes(pick.get('suite')) ? pick.get('suite') : 'all'
+  const search = $('search'), sort = $('sort')
   search.value = (pick.get('id')||'').replace(/[^0-9]/g,'').slice(0,16)
+  if (['goBytes','ixgoMs','wasmMs'].includes(pick.get('sort'))) sort.value = pick.get('sort')
   let arithmetic = pick.get('mode') === 'expressions'
   let current
   function render() {
     $('full').setAttribute('aria-pressed', !arithmetic)
     $('expressions').setAttribute('aria-pressed', arithmetic)
-    const rows = report.games.filter(g=>group.value==='all'||g.suite===group.value)
-    current = rows.map(g=>({id:g.id,suite:g.suite,...(arithmetic ? g.expressions : g)}))
+    const rows = report.games
+    current = arithmetic ? rows.map(g=>({id:g.id,...g.expressions})) : rows
     const good = (key)=>current.filter(r=>r[key+'Status']==='ok')
     const med = (key)=>ms(median(good(key).map(g=>g[key+'Ms'])))
     const ok = good('wasm')
@@ -198,12 +198,14 @@ async function gamePage() {
     renderRows()
   }
   function renderRows() {
-    const list = current.filter(r=>r.id.includes(search.value.trim()))
+    const digits = search.value.replace(/[^0-9]/g,'').slice(0,16)
+    if (search.value !== digits) search.value = digits
+    const list = current.filter(r=>r.id.includes(digits))
     const key = sort.value
     list.sort((a,b)=>key==='id'?Number(a.id)-Number(b.id):(b[key]??-1)-(a[key]??-1))
-    const header = [byID,t('Group','分组'),arithmetic?t('Expressions','表达式'):t('XGo (ms)','XGo (ms)'),t('Go bytes','Go 字节'),'ixgo (ms)',wasmtime+' (ms)',t('Status','状态')]
+    const header = [byID,arithmetic?t('Expressions','表达式'):t('XGo (ms)','XGo (ms)'),t('Go bytes','Go 字节'),'ixgo (ms)',wasmtime+' (ms)',t('Status','状态')]
     header.push(arithmetic ? t('Wasm size','Wasm 体积') : errorTime+' (ms)')
-    const rows = list.map(r=>[esc(r.id),r.suite==='favorite'?favorite:extra,arithmetic?r.count??'—':r.xgoStatus==='ok'?ms(r.xgoMs):status(r.xgoStatus),
+    const rows = list.map(r=>[esc(r.id),arithmetic?r.count??'—':r.xgoStatus==='ok'?ms(r.xgoMs):status(r.xgoStatus),
       r.goBytes?.toLocaleString(lang)??'—',r.ixgoStatus==='ok'?ms(r.ixgoMs):status(r.ixgoStatus),r.wasmStatus==='ok'?ms(r.wasmMs):'—',status(r.wasmStatus),
       arithmetic?bytes(r.wasmBytes):['ok','not_run'].includes(r.wasmStatus)?'—':ms(r.wasmMs)])
     $('tabletitle').textContent = (arithmetic ? expr : main) + ' · ' + rows.length
@@ -211,12 +213,11 @@ async function gamePage() {
     const params = new URLSearchParams({lang})
     if (search.value) params.set('id',search.value)
     if (arithmetic) params.set('mode','expressions')
-    if (group.value!=='all') params.set('suite', group.value)
+    if (key!=='id') params.set('sort',key)
     history.replaceState(null,'','?'+params)
     params.set('lang',t('zh','en'))
     document.querySelector('.tools a').href = '?'+params
   }
-  group.onchange = render
   $('full').onclick = ()=>{arithmetic=false;render()}
   $('expressions').onclick = ()=>{arithmetic=true;render()}
   search.oninput = sort.onchange = renderRows
@@ -224,7 +225,7 @@ async function gamePage() {
 }
 try {
   await (games ? gamePage() : overview())
-  if (location.hash === '#sizes') $('sizes')?.scrollIntoView()
+  if (['#trends','#sizes'].includes(location.hash)) $(location.hash.slice(1))?.scrollIntoView()
 } catch (error) {
   root.textContent = t('Could not load this report. Reload the page.','报告加载失败，请刷新重试。')
   console.error(error)

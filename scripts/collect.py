@@ -51,6 +51,11 @@ def mirror(run, artifact, profile):
             raise ValueError("the summary does not match the downloaded data")
         meta = dict(id=run["id"], date=run["created_at"], platform="linux/amd64",
                     attempt=run["run_attempt"], conclusion=run["conclusion"])
+        # Rebuilding an older revision must not move it ahead of newer commits.
+        commit_time = (run.get("head_commit") or {}).get("timestamp")
+        if commit_time:
+            meta["committedAt"] = datetime.fromisoformat(commit_time.replace("Z", "+00:00")).astimezone(
+                timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         if profile:
             meta["coverage"] = coverage(profile)
         (folder / "run.json").write_text(json.dumps(meta, indent=2) + "\n")

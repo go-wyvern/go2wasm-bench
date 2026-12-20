@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 import shutil
 
-from summary import summarize
+from replay import history_entry
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "public"
@@ -44,9 +44,7 @@ def main():
     for path in (ROOT / "reports").iterdir():
         if not re.fullmatch("[0-9a-f]{40}", path.name):
             continue
-        result = summarize(path, path.name)
-        if result != json.loads((path / "summary.json").read_text()):
-            raise ValueError(f"{path.name} does not match the raw reports")
+        result = history_entry(path)
         result["source"] = json.loads((path / "run.json").read_text())
         bins = [0]*7
         with (path / "testdir.csv").open(newline="") as csv_file:
@@ -55,11 +53,12 @@ def main():
                     bins[bisect_right([1,16,64,128,256,512], int(row["wasm_bytes"])/1024)] += 1
         result["runBins"] = bins
         history.append(result)
-    history.sort(key=lambda r: r["source"]["date"], reverse=True)
+    history.sort(key=lambda r: r["source"].get("committedAt", r["source"]["date"]), reverse=True)
     latest = history[0]
-    for name in ["testdir.csv", "examples.csv", "packages.json"]:
+    for name in ["testdir.csv", "examples.csv"]:
         shutil.copyfile(ROOT / "reports" / latest["sha"] / name, API / name)
     shutil.copyfile(ROOT / "data/games.json", API / "games.json")
+    write("packages.json", latest["packages"]["items"])
     write("latest.json", latest)
     write("history.json", history)
     run = latest["run"]

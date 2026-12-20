@@ -19,7 +19,18 @@ sh scripts/test-go.sh ../go2wasm audit
 
 - [官方测试](suite/upstream_test.go)保留原有的构建条件、超时和逐字节输出对比。单文件运行通过代表输出匹配，三个用例提前返回或仅走到错误路径。详见[样本范围和限制](https://go-wyvern.github.io/go2wasm/zh-CN/compatibility.html)。
 - [七个开源包](packages/)均固定版本和校验值。先在原生 Go 校验，再保存 Wasm 并执行相同检查。体积包含封装代码和运行时，同时记录 gzip 9 级压缩大小。
-- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。页面按 54 个 Favorite games 和 46 个补充样本分组。整游戏和提取的算术模块分开计时。到报错的时间不计入成功耗时。CI 无需游戏素材，这些数据通过本地独立复测后更新。
+- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。页面统一列出 100 个项目，可按编号检索。整游戏和提取的算术模块分开计时。到报错的时间不计入成功耗时。CI 无需游戏素材，这些数据通过本地独立复测后更新。
+
+## 按提交查看趋势
+
+[提交趋势](https://go-wyvern.github.io/go2wasm-bench/?lang=zh#trends)以 go2wasm 的提交为横轴。可切换 Go 单文件运行、标准库示例或[具体的开源包](https://go-wyvern.github.io/go2wasm-bench/?lang=zh&workload=pkg-snappy#trends)。点选图中位置或使用左右箭头，两张图会同步显示对应提交。点击下方短 SHA 可查看源码变更。
+
+- 体积按未压缩 Wasm 字节数统计，1 KiB 等于 1024 字节。
+- 计时从调用 `Engine.Call` 到返回。它包含 Wasm 的加载、引擎编译、实例化、初始化和执行，不含 Go 源码编译、启动 CLI、读取模块文件或核对输出。它反映一次完整调用的耗时。
+- 官方用例每项运行一次，CSV 的 `run_ns` 只记录执行并通过的用例。每个提交按通过项取中位数。仅编译和失败项留空。开源包使用同一个 Wasm 文件，预热一次后调用 `Check` 三次取中位数。JSON 的 `medianRunMs` 和 `runMs` 均以毫秒为单位。
+- 缺少数据时曲线留空。标记为「历史补测」的点链接到独立测量任务，只保留原始和补测都通过且 Wasm 字节数相同的用例。包名和版本也须一致。`timed` 给出匹配数。CI 机器负载和通过的用例集合都可能变化，解读差异时应一并核对。SPX 页面仅记录编译，未执行游戏。
+
+如需为既有 Linux 归档补测，在基准仓库手动运行 Benchmark 工作流，传入完整编译器 SHA。下载该次运行的 `benchmark-<SHA>` 产物，解压后运行 `python3 scripts/replay.py <产物目录> <运行编号>`。脚本只写入 `reports/<SHA>/timings.json`，保留首次归档的结果。再运行 `python3 scripts/site.py` 查看更新。
 
 ## 持续集成
 

@@ -20,6 +20,17 @@ sh scripts/test-go.sh ../go2wasm audit
 - The [seven open-source wrappers](packages/) run a native self-check and then the same check in saved Wasm. Package versions and checksums are pinned. Byte counts include the wrapper and linked runtime. gzip uses level 9.
 - [Prepare the local corpus](corpus/README.md) and [run the game benchmarks](games/README.md). The public data contains only measurements, identifiers, input digests and diagnostic labels. Full games and extracted arithmetic modules have separate results. Game timings are a manual snapshot tied to the recorded compiler version. CI does not receive the private corpus.
 
+## Trends by commit
+
+The [charts](https://go-wyvern.github.io/go2wasm-bench/?lang=en#trends) track go2wasm commits. Choose Go single-file runs, standard library examples or [an individual package](https://go-wyvern.github.io/go2wasm-bench/?lang=en&workload=pkg-snappy#trends). Point at a commit or use the arrow buttons to inspect both measurements. The short SHA links to the source change.
+
+- Size is the raw Wasm byte count. One KiB is 1024 bytes.
+- The timer surrounds `Engine.Call`. It includes Wasm loading, engine compilation, instantiation, initialization and execution. It excludes Go source compilation, CLI startup, reading the module file and checking the result.
+- Each official fixture runs once. The CSV column `run_ns` is populated only for passing executions. Each point shows the median of those samples. Compile-only and failed rows carry no time. Package probes warm up once and take the median of three `Check` calls on the same Wasm bytes. JSON fields `medianRunMs` and `runMs` use milliseconds.
+- Gaps indicate missing measurements. Remeasured points link to a separate run. They include only cases passing both times with equal Wasm byte counts and matching package versions. `timed` counts matched samples. Runner load and changes in the passing set can affect comparisons. The SPX page measures compilation only.
+
+To measure an existing Linux archive, dispatch the Benchmark workflow in this repository with the full compiler SHA. Download its `benchmark-<SHA>` artifact and pass the extracted directory to `python3 scripts/replay.py <directory> <run-id>`. The script writes only `reports/<SHA>/timings.json` and preserves the original report. Rebuild with `python3 scripts/site.py`.
+
 ## CI and report API
 
 The compiler's [CI](https://github.com/go-wyvern/go2wasm/actions/workflows/ci.yml) calls the pinned [reusable workflow](.github/workflows/benchmark.yml) on every run. GitHub executes it in the caller's run with read-only repository access. Three jobs test the exact checkout, then the workflow returns the commit, run count and artifact ID. CI downloads the matching artifact, checks the SHA and requires 946/946 passing runs. The reports stay on the caller's Actions run for 30 days. Pin the same benchmark commit in both `uses` and `revision` when updating the suite.
