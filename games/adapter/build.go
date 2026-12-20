@@ -39,12 +39,13 @@ func files(names ...string) map[string][]byte {
 func Host() ([]byte, error) {
 	e := newCompiler()
 	e.HostPath = "go2wasm.local/scene"
-	return e.CompileHost(HostSources())
+	return e.CompileHost(files("world", "values", "monitor", "random_offline"))
 }
 
-// HostSources returns the public scene package shared by both host layouts.
+// HostSources builds the public scene package in the SPX application.
+// Standalone scene tests have no SPX session and use a private source instead.
 func HostSources() map[string][]byte {
-	return files("world", "values", "monitor")
+	return files("world", "values", "monitor", "random")
 }
 
 // Sprites reads XGo sprite registration order from the generated entry.

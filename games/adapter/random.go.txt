@@ -1,0 +1,16 @@
+// The native scene executes inside SPX. Let it select the current random
+// stream and own its lifetime across recording, replay and ordinary play.
+package spx
+
+import (
+	upstream "github.com/goplus/spx/v4"
+	"github.com/goplus/spx/v4/pkg/scratchcompat"
+)
+
+func RandomRange(from, to any) float64 {
+	return scratchcompat.Rand(unwrapValue(from), unwrapValue(to))
+}
+
+// SPX v4.0.4 uses Int31n for a random list position. On wasm32 the
+// inclusive integer helper draws from that same stream using Int31n(n).
+func randomListIndex(n int) int { return int(upstream.Rand__0(0, n-1)) }

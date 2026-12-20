@@ -16,7 +16,7 @@ import (
 // never to the Go module cache or the user's SPX checkout.
 func dependencies(path string, full bool) (map[string]map[string][]byte, error) {
 	const spx = "github.com/goplus/spx/v4"
-	args := []string{"list", "-tags", "go2wasm_wide", "-mod=readonly", "-deps", "-json=ImportPath,Dir,GoFiles,EmbedFiles,Standard", spx}
+	args := []string{"list", "-tags", "go2wasm_wide", "-mod=readonly", "-deps", "-json=ImportPath,Dir,GoFiles,EmbedFiles,Standard", spx, spx + "/pkg/scratchcompat"}
 	if full {
 		// Run in the games module so go list selects the pinned compiler
 		// and includes its embedded sources and the generated type exports.

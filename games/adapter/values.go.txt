@@ -15,7 +15,7 @@
  */
 
 // Adapted from SPX v4.0.4 internal/core/scratch, internal/base/numeric and
-// runtime.go. The guest uses a shared math/rand stream and standard Go casing.
+// runtime.go. The application host supplies the random stream.
 package spx
 
 import (
@@ -23,7 +23,6 @@ import (
 	"fmt"
 	"math"
 	"math/big"
-	"math/rand"
 	"slices"
 	"strconv"
 	"strings"
@@ -536,7 +535,7 @@ func getListPos(i int, n int) int {
 		i = n - 1
 	case listRandom:
 		if n > 0 {
-			i = int(rand.Int31n(int32(n)))
+			i = randomListIndex(n)
 		}
 	}
 	if i < 0 || i >= n {
@@ -706,53 +705,6 @@ func comparisonNumber(value any) (float64, bool) {
 		return parseNumber(n)
 	}
 	return toFloat64(value)
-}
-
-// RandomRange implements Scratch's random operator for scalar inputs.
-// Equal bounds do not consume random numbers. Nil represents null;
-// unsupported Go values convert to zero without being classified as integers.
-//
-// https://github.com/scratchfoundation/scratch-editor/blob/50081d95d53db1186af38a05491efb98c0f36c96/packages/scratch-vm/src/blocks/scratch3_operators.js
-func RandomRange(from, to any) float64 {
-	from, to = unwrapValue(from), unwrapValue(to)
-	low, fromInt := randomNumber(from)
-	high, toInt := randomNumber(to)
-	if low > high {
-		low, high = high, low
-	}
-	if low == high {
-		return low
-	}
-	if fromInt && toInt {
-		width := float64(high+1) - low
-		product := float64(rand.Float64() * width)
-		return low + math.Floor(product)
-	}
-	// The conversion forces multiplication to round before addition, as in JS.
-	product := float64(rand.Float64() * (high - low))
-	return product + low
-}
-
-// randomNumber keeps Cast.toNumber and Cast.isInt separate: strings containing
-// a decimal point select continuous draws even when their numeric value is whole.
-// https://github.com/scratchfoundation/scratch-editor/blob/50081d95d53db1186af38a05491efb98c0f36c96/packages/scratch-vm/src/util/cast.js
-func randomNumber(value any) (float64, bool) {
-	switch value := value.(type) {
-	case nil:
-		return 0, false
-	case string:
-		number, _ := parseNumber(value)
-		return number, !strings.ContainsRune(value, '.')
-	}
-	number, ok := toFloat64(value)
-	if !ok {
-		return 0, false
-	}
-	if math.IsNaN(number) {
-		return 0, true
-	}
-	// JS parseInt first stringifies numbers; magnitudes >= 1e21 use exponents.
-	return number, math.Trunc(number) == number && math.Abs(number) < 1e21
 }
 
 // Parse on the host, which already links strconv for Scratch coercions.
