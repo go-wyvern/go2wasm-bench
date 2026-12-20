@@ -9,7 +9,7 @@ from pathlib import Path
 import shutil
 
 from replay import history_entry
-from browser_builds import check_material_pixels, public_games, validate_builds
+from browser_builds import HEAP_FIELDS, check_heap, check_material_pixels, public_games, validate_builds
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "public"
@@ -91,12 +91,24 @@ def check_runtime(game, replay=False):
             raise ValueError(f"{label}: invalid frame percentiles")
 
 
-def check_gameplay(game, hz):
+def check_gameplay(game, hz, *, repeated=False):
     source = game["replay"]
     if not source or (hz and source["fixedTimestep"] != 1 / hz):
         raise ValueError(f"{game['id']}: unexpected replay timestep")
     span = source["frames"] - 2 - source["firstTick"]
-    for item in game["runtime"].values():
+    for engine, item in game["runtime"].items():
+        label = f"{game['id']} {engine} {hz} Hz"
+        if repeated and item["status"] == "ok":
+            samples = item.get("fpsSamples")
+            if (not isinstance(samples, list) or len(samples) != 3
+                    or not all(map(positive_number, samples)) or item["fps"] != sorted(samples)[1]):
+                raise ValueError(f"{label}: expected median FPS from three replays")
+            if engine == "go2wasm":
+                check_heap(label, item)
+            elif HEAP_FIELDS.intersection(item):
+                raise ValueError(f"{label}: unexpected heap data for ixgo")
+        elif "fpsSamples" in item or HEAP_FIELDS.intersection(item):
+            raise ValueError(f"{label}: unexpected trial or heap data")
         if item["status"] != "ok":
             if {"logicHz", "simulationSpeed", "activityHz"}.intersection(item):
                 raise ValueError(f"{game['id']}: failed run carries rates")
@@ -129,6 +141,10 @@ def check_gameplay(game, hz):
 
 def check_runner(report):
     config = report.get("runtimeConfig", {})
+    repeated = "repetitions" in config
+    if repeated and (config.get("workload") != "gameplay-v2"
+                     or type(config["repetitions"]) is not int or config["repetitions"] != 3):
+        raise ValueError("expected three trials for each SPX replay rate")
     builds = report.get("browserCompile", {})
     idle = report.get("idleConfig", {})
     if (config.get("runner") != "github-actions" or config.get("platform") != "linux"
@@ -147,11 +163,11 @@ def check_runner(report):
             if not g.get("replay") or "idle" in g:
                 raise ValueError(f"{g['id']}: expected a gameplay input")
             dual = config["workload"] == "gameplay-v2"
-            check_gameplay(g, 60 if dual else None)
+            check_gameplay(g, 60 if dual else None, repeated=repeated)
             if dual:
                 baseline = dict(g, replay=g.get("replay30"), runtime=g.get("runtime30", {}))
                 check_runtime(baseline, replay=True)
-                check_gameplay(baseline, 30)
+                check_gameplay(baseline, 30, repeated=repeated)
                 fast, slow = g["replay"], baseline["replay"]
                 if (fast["kind"] != slow["kind"] or fast["frames"] - 2 != 2*(slow["frames"] - 2)
                         or fast["firstTick"] != 2*slow["firstTick"]

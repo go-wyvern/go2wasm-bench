@@ -11,7 +11,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from browser_builds import check_material_pixels, validate_builds
+from browser_builds import HEAP_FIELDS, check_heap, check_material_pixels, validate_builds
 
 MANIFEST = Path(__file__).resolve().parents[1] / "corpus" / "manifest.csv"
 ORIGINAL = "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
@@ -105,6 +105,10 @@ def runtime(row, compiled, replacement):
         result.update(updateMeanMs=sum(costs) / len(costs), updateP90Ms=sorted(costs)[math.ceil(.9*len(costs))-1],
                       overBudget=sum(dt > 1000/60 for dt in intervals),
                       buffer=row["buffer"], renderer=row["renderer"])
+    if HEAP_FIELDS.intersection(row):
+        if not replacement:
+            raise ValueError(f"{row['id']}: unexpected heap measurements from ixgo")
+        result.update(check_heap(row["id"], row))
     if "materialPixels" in row:
         check_material_pixels(row["materialPixels"])
         result["materialPixels"] = row["materialPixels"]

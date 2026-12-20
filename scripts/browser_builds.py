@@ -4,6 +4,25 @@ import re
 from statistics import median
 
 
+HEAP_FIELDS = frozenset({"allocBytesPerFrame", "allocsPerFrame", "gcCycles", "gcMs", "gcMsPerFrame"})
+
+
+def check_heap(label, row):
+    """GC timing is optional on hosts that expose counts only."""
+    metrics = {k: v for k, v in row.items() if k in HEAP_FIELDS}
+    if (not {"allocBytesPerFrame", "allocsPerFrame", "gcCycles"} <= metrics.keys()
+            or type(metrics["gcCycles"]) is not int
+            or any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in metrics.values())):
+        raise ValueError(f"{label}: invalid allocation or GC counters")
+    if {"gcMs", "gcMsPerFrame"}.intersection(metrics):
+        if (not {"gcMs", "gcMsPerFrame"} <= metrics.keys()
+                or metrics["gcMs"] > row["elapsedMs"] + .01
+                or (not metrics["gcCycles"] and metrics["gcMs"] != 0)
+                or not math.isclose(metrics["gcMsPerFrame"] * row["frames"], metrics["gcMs"])):
+            raise ValueError(f"{label}: invalid GC timing")
+    return metrics
+
+
 def check_material_pixels(pixels):
     # Interior of the 480 x 360 stage, excluding the toolbar and frame.
     if (not isinstance(pixels, dict) or set(pixels) != {"sand", "water"}

@@ -6,6 +6,10 @@ The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The ben
 
 ## GitHub-hosted runs
 
+Each engine runs each game three times at each rate, with a fresh browser for each pass and the order reversed in the middle pass. All three runs must succeed. The published FPS is the middle draw rate, with all three values saved in execution order. UPS, percentiles, activity and heap data come from that same trial. A median near 60 FPS alone does not show whether individual frames met their deadline.
+
+The native player reads cumulative counters at the first and last accepted draws. It divides changes in allocations, allocated bytes and pause time by the number of draw intervals. The collection count and total pause time cover the entire measured window. The clock brackets actual collections in the shared host and guest heap, including handle sweeping. It excludes the browser's own JavaScript GC and disposable compilation Worker. The stock ixgo host does not expose comparable counters.
+
 The [compiler workflow](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml) calls a [pinned workflow](../.github/workflows/spx.yml) for every mainline revision in each push. A manual run measures the selected main revision again. No local build or persistent runner is needed.
 
 1. [Restore](restore.py) the Favorite scripts and assets from the checksummed [release](https://github.com/go-wyvern/go2wasm-bench/releases/tag/spx-favorite-ad57f77). Drop the old `game.wasm` from every input. Build the exact compiler checkout, both Worker compilers, the replacement host and reference guests.

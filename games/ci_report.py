@@ -9,15 +9,52 @@ from statistics import median
 
 from report import MANIFEST, index, merge, module
 
+ROUNDS = ("", "-2", "-3")
 
-def join(parts, name, ids):
+
+def join(parts, name, ids, previous=None):
     reports = [json.loads((part / (name + ".json")).read_text()) for part in parts]
+    if previous is not None:
+        for part, report in zip(parts, reports):
+            # A duplicated shard must not get counted as a second replay.
+            # measure.cjs emits UTC ISO timestamps once per browser launch.
+            if report["measuredAt"] <= previous.get(part, ""):
+                raise ValueError(f"{part.name}: duplicate or out-of-order replay rounds")
+            previous[part] = report["measuredAt"]
     rows = [row for r in reports for row in r.pop("games")]
     measured = min([r.pop("measuredAt") for r in reports])
     if any(r != reports[0] for r in reports):
         raise ValueError(f"{name}: inconsistent Chrome versions, modules or settings across shards")
     games = index({"games": rows}, ids, name)
     return dict(reports[0], measuredAt=measured, games=[games[key] for key in ids])
+
+
+def replay_medians(reports):
+    """Select an actual trial per engine. FPS, elapsed time, UPS and GC stay paired."""
+    if len(reports) != len(ROUNDS):
+        raise ValueError("expected three paired replay rounds")
+    games = []
+    for rows in zip(*(r["games"] for r in reports), strict=True):
+        game = dict(rows[0], runtime={})
+        games.append(game)
+        if any(r["id"] != game["id"] or r["replay"] != game["replay"] for r in rows[1:]):
+            raise ValueError(f"{game['id']}: replay changed across rounds")
+        for engine in ("ixgo", "go2wasm"):
+            runs = [r["runtime"][engine] for r in rows]
+            valid = [r for r in runs if r["status"] == "ok"]
+            if any(r["buffer"] != [480, 360] or r["renderer"] != valid[0]["renderer"]
+                   or "logicHz" not in r or (engine == "go2wasm" and "gcCycles" not in r)
+                   for r in valid):
+                raise ValueError(f"{game['id']} {engine}: inconsistent replay diagnostics")
+            if len(valid) != len(runs):
+                # Never report the best remaining sample after a failed replay.
+                chosen = next(r for r in runs if r["status"] != "ok")
+            else:
+                chosen = dict(sorted(runs, key=lambda r: r["fps"])[1],
+                              fpsSamples=[r["fps"] for r in runs])
+            game["runtime"][engine] = chosen
+    config = dict(reports[0]["runtimeConfig"], repetitions=len(ROUNDS))
+    return dict(reports[0], games=games, runtimeConfig=config)
 
 
 def combine(folder, sha, run_id, attempt):
@@ -40,10 +77,15 @@ def combine(folder, sha, run_id, attempt):
         if module(build / name)["sha256"] != browser[key + "SHA256"]:
             raise ValueError(f"browser did not load the expected {key}")
 
-    def measure(hz):
-        left, right = (join(parts(hz), name, ids) for name in ("ixgo", "go2wasm"))
+    previous = {"ixgo": {}, "go2wasm": {}}
+
+    def measure(hz, suffix):
+        left, right = (join(parts(hz), name + suffix, ids, previous[name]) for name in ("ixgo", "go2wasm"))
+        if right["player"] != "native":
+            raise ValueError("expected a direct SPX host")
         for player in (left, right):
             if (player["platform"] != "linux" or player["protocol"] != "spx-input-replay-v1"
+                    or player["headless"] is not True
                     or player.get("diagnostic") or player["viewport"] != {"width": 480, "height": 360}):
                 raise ValueError("unexpected SPX run configuration")
         for a, b in zip(left["games"], right["games"]):
@@ -52,8 +94,9 @@ def combine(folder, sha, run_id, attempt):
                 raise ValueError(f"{a['id']}: missing or mismatched {hz} Hz replay")
         return merge(compiled, left, right, payload / "web", build, browser)
 
-    report = measure(60)
-    base = measure(30)
+    # Verify every raw trial before selecting medians, including both outliers.
+    report = replay_medians([measure(60, suffix) for suffix in ROUNDS])
+    base = replay_medians([measure(30, suffix) for suffix in ROUNDS])
     for game, original in zip(report["games"], base["games"]):
         base_input, new_input = original["replay"], game["replay"]
         if (new_input["frames"] - 2 != 2 * (base_input["frames"] - 2)
@@ -70,7 +113,8 @@ def combine(folder, sha, run_id, attempt):
 def summarize(report):
     rows = report["browserCompile"]["games"]
     print("### SPX ·", report["go2wasm"])
-    print(f"\n{len(rows)} Favorite games · {report['browserCompile']['browser']} · maxFPS 90\n")
+    print(f"\n{len(rows)} Favorite games · {report['browserCompile']['browser']} · maxFPS 90 "
+          "· median of three full replays, with range\n")
     print("| Measurement | ixgo | go2wasm |")
     print("| --- | ---: | ---: |")
     print("| Median browser build |", *(f"{median(g[k] for g in rows):.2f} ms |"
@@ -82,16 +126,18 @@ def summarize(report):
                 raise ValueError(f"no valid {hz} Hz {engine} samples")
         print(f"| {hz} Hz replay · valid |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
                                                  for k in ("ixgo", "go2wasm")))
-    print("\n| Game | Replay | Player | Draw FPS | SPX UPS | Speed | Activity/s |")
+    print("\n| Game | Replay | Player | Median FPS (min–max) | SPX UPS | Speed | Activity/s |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
     for g in report["games"]:
         for hz, field in ((60, "runtime"), (30, "runtime30")):
             for engine, run in g[field].items():
                 if run["status"] != "ok":
                     print(f"| {g['id']} | {hz} Hz | {engine} | {run['status']} | — | — | — |")
-                elif g["id"] in {"257", "30746682"}:
+                else:
                     activity = f"{run['activityHz']:.2f}" if "activityHz" in run else "—"
-                    print(f"| {g['id']} | {hz} Hz | {engine} | {run['fps']:.2f} | {run['logicHz']:.2f} | "
+                    rates = run["fpsSamples"]
+                    print(f"| {g['id']} | {hz} Hz | {engine} | {run['fps']:.2f} "
+                          f"({min(rates):.2f}–{max(rates):.2f}) | {run['logicHz']:.2f} | "
                           f"{run['simulationSpeed']:.2f}× | {activity} |")
 
 

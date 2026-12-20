@@ -26,5 +26,21 @@ fi
 cp -R "$web" "$work/replacement"
 cp "$build/ispx-lite.wasm" "$work/replacement/ispx.wasm"
 cp "$build/native.js" "$build/javascript.js" "$work/replacement/"
-node games/browser/measure.cjs "$web" "$work/xbp" "$out/ixgo.json" --auto --hz "$hz"
-node games/browser/measure.cjs "$work/replacement" "$work/xbp" "$out/go2wasm.json" --auto --hz "$hz" --native --guest-dir "$build"
+# Start a fresh Chrome process for each engine and round. Keep paired
+# replays on this runner and reverse the order in round two.
+measure() {
+    local player=$1 suffix=$2 runtime=$web
+    local options=(--auto --hz "$hz")
+    if [[ "$player" == go2wasm ]]; then
+        runtime="$work/replacement"
+        options+=(--native --guest-dir "$build")
+    fi
+    node games/browser/measure.cjs "$runtime" "$work/xbp" "$out/$player$suffix.json" "${options[@]}"
+}
+
+measure ixgo ""
+measure go2wasm ""
+measure go2wasm -2
+measure ixgo -2
+measure ixgo -3
+measure go2wasm -3

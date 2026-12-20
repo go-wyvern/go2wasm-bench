@@ -1,5 +1,6 @@
 // Normalize once so the overview, histogram, ordering and table use identical samples.
 const positive = n => Number.isFinite(n) && n > 0
+const nonnegative = n => Number.isFinite(n) && n >= 0
 const size = n => Number.isSafeInteger(n) && n > 0
 const valid = (result, value, check = positive) => result?.status === 'ok' && check(value) ? value : null
 const mean = a => a.length ? a.reduce((s,n)=>s+n,0)/a.length : null
@@ -9,6 +10,15 @@ const low = n => n != null && n < 60
 const limits = [384,512,768,1024,2048,Infinity]
 const binOf = n => n == null ? -1 : limits.findIndex(k=>n < k*1024)
 const range = i => i === 0 ? '< '+limits[0] : i === limits.length-1 ? '≥ '+limits[i-1] : limits[i-1]+'–'+limits[i]
+
+// Each point describes a single replay. Keep the companion measurements
+// from the trial whose FPS is the median, including genuine zero GC counts.
+function trials(run) {
+  const a = run?.fpsSamples
+  return run?.status==='ok' && Array.isArray(a) && a.length===3 && a.every(positive) ? a : null
+}
+const fpsRange = a => Math.min(...a).toFixed(1)+'–'+Math.max(...a).toFixed(1)
+const trialList = a => a.map(n=>n.toFixed(2)).join(' · ')
 
 // Older reports store native timings on the game itself. Keep those out of
 // browser comparisons, even when one engine or a whole commit is missing.
@@ -37,6 +47,7 @@ function game(g, build, ready, runs, input) {
   const time = key => positive(build?.[key]) ? build[key] : null
   const ixRun = runs?.ixgo, wasmRun = runs?.go2wasm
   const fps = r => size(r?.frames) && positive(r.elapsedMs) ? valid(r,r.fps) : null
+  const heap = key => valid(wasmRun, wasmRun?.[key], nonnegative)
   return {
     id:String(g.id), wasm, ixRun, wasmRun, input, replay:g.replay,
     xgoMs:time('xgoMs'), goBytes, wasmBytes, sizeRatio:wasmBytes && goBytes ? wasmBytes/goBytes : null,
@@ -44,7 +55,9 @@ function game(g, build, ready, runs, input) {
     ixgoFps:fps(ixRun), wasmFps:fps(wasmRun),
     ixgoUps:valid(ixRun,ixRun?.logicHz), wasmUps:valid(wasmRun,wasmRun?.logicHz),
     ixgoSpeed:valid(ixRun,ixRun?.simulationSpeed), wasmSpeed:valid(wasmRun,wasmRun?.simulationSpeed),
-    ixgoP90:valid(ixRun,ixRun?.p90Fps), wasmP90:valid(wasmRun,wasmRun?.p90Fps)
+    ixgoP90:valid(ixRun,ixRun?.p90Fps), wasmP90:valid(wasmRun,wasmRun?.p90Fps),
+    allocBytesPerFrame:heap('allocBytesPerFrame'), allocsPerFrame:heap('allocsPerFrame'),
+    gcCycles:heap('gcCycles'), gcMs:heap('gcMs'), gcMsPerFrame:heap('gcMsPerFrame')
   }
 }
 
@@ -108,6 +121,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const hz = dual ? (pick.get('hz')==='30' ? 30 : 60) : undefined
   const archive = dual ? snapshots.map(r=>atReplayRate(r,hz)) : snapshots
   const report = archive.at(-1)
+  const repeated = report.runtimeConfig?.repetitions===3
+  const hasTrials = archive.some(r=>r.runtimeConfig?.repetitions===3)
   const envPicker = id => `<label>${t('Environment','测试环境')} <select id="${id}" data-env>
     ${Object.entries(sources).map(([value,label])=>`<option value="${value}"${env===value?' selected':''}${available.has(value)?'':' disabled'}>${label}</option>`).join('')}
   </select></label>`
@@ -197,7 +212,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     const group = games.filter(g=>g.input===input)
     if (!group.length) return ''
     const label = dual ? hz+' Hz' : inputs[input]
-    const paired = t('Mean of paired games','仅统计双端有效的游戏')
+    const paired = repeated ? t('Mean across paired games using the median FPS trial','取三轮中 FPS 居中的一轮，对配对游戏求均值') :
+      t('Mean of paired games','仅统计双端有效的游戏')
     const draws = compare('fps',t('Draw rate','绘制帧率')+' · '+label,paired,
       ['ixgoFps','wasmFps'],['ixRun','wasmRun'],mean,rate,'FPS',group)
     const logic = dual ? compare('logic',t('SPX logic','SPX 逻辑更新')+' · '+label,paired,
@@ -209,7 +225,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const counts = limits.map((_,i)=>sizes.filter(v=>binOf(v)===i).length)
   const byID = t('Game ID','游戏编号')
   const options = {id:byID,xgoMs:'XGo → Go (ms)',goBytes:t('Go bytes','Go 字节'),ixgoMs:'ixgo Go → interp (ms)',wasmMs:'go2wasm Go → Wasm (ms)',
-    ixgoFps:'ixgo '+t('Avg FPS','平均 FPS'),wasmFps:'go2wasm '+t('Avg FPS','平均 FPS'),
+    ixgoFps:'ixgo '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
+    wasmFps:'go2wasm '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
     ...(dual ? {ixgoUps:'ixgo '+t('Logic UPS','逻辑 UPS'),wasmUps:'go2wasm '+t('Logic UPS','逻辑 UPS')} : {}),
     ixgoP90:'ixgo P90 FPS',wasmP90:'go2wasm P90 FPS',wasmBytes:t('Guest size','Guest 体积'),
     sizeRatio:'Wasm / Go'}
@@ -290,12 +307,18 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <p id="history-context" class="note" role="status">${t('Loading history…','加载历史记录中…')}</p>
       <div id="frame-cost"></div>
       <div id="controls-study"></div>
+      ${hasTrials ? `<p class="note details">${t(
+        'Each engine runs three replays per game. The draw rate chart shows the median and the vertical bars span the lowest to highest FPS. Other runtime metrics use the same trial as the median. Older commits have a single run.',
+        '每款游戏在每个引擎上回放三轮。绘制帧率取中位数，竖线表示最低至最高 FPS。其他运行指标来自 FPS 居中的一轮。早期提交仅测一轮。')}</p>` : ''}
       <div id="game-plots"></div>
+      ${hasTrials ? `<p class="note details">${t(
+        'Allocation and GC counters cover the shared go2wasm heap for the host and guest. Per-frame values use the number of draws in the replay window. GC cycles and total GC time cover that entire window. Missing counters leave gaps.',
+        '分配和 GC 指标统计宿主与游戏共享的 go2wasm 堆。每帧指标按回放采样区间内的绘制帧数计算，GC 总次数和总耗时统计整个采样区间。缺少计数器的提交留空。')}</p>` : ''}
       <p class="note details">${t(
         `Wasm / Go divides game.wasm bytes by the bytes of Go source generated by XGo. A lower value means less Wasm per byte of Go. The suite uses the two totals for all ${n} games. Incomplete commits leave a gap. The host and assets are excluded.`,
         `Wasm / Go 将 game.wasm 字节数除以 XGo 生成的 Go 源码字节数。比值越小，每字节 Go 对应的 Wasm 越少。全套曲线用 ${n} 款游戏的两项总字节数相除，缺测时留空。宿主与资源不计入。`)}</p>
-      <p class="note details">${t('Commits run from oldest to newest. Select a point to set B. Gaps mark missing samples. P90 uses the nearest rank of instantaneous FPS calculated between consecutive valid draws. The 60 FPS filter uses averages.',
-        '提交从旧到新排列。点击图表可设置 B，缺测处断开。相邻有效绘制的时间间隔换算为瞬时 FPS，按最近秩法取 P90。60 FPS 筛选仍按平均值判断。')}</p>
+      <p class="note details">${t('Commits run from oldest to newest. Select a point to set B. Gaps mark missing samples. P90 uses the nearest rank of instantaneous FPS calculated between consecutive valid draws. The 60 FPS filter uses the draw rate.',
+        '提交从旧到新排列。点击图表可设置 B，缺测处断开。相邻有效绘制的时间间隔换算为瞬时 FPS，按最近秩法取 P90。60 FPS 筛选按绘制帧率判断。')}</p>
     </section>
     <section class="panel" id="games">
       <div class="filters"><h2>${t('Game results','游戏明细')} <span class="note" role="status" id="matches"></span></h2>
@@ -309,7 +332,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
         </select>
       </div>
       <div id="results"></div>
-      <p class="note details">${compile ? t(`Build times are medians of ${esc(compile.runs)} browser builds per game. `, `每款游戏在浏览器中编译 ${esc(compile.runs)} 次，取耗时中位数。`) : ''}${t('A dash indicates no valid sample.', '横线表示没有有效样本。')}</p>
+      <p class="note details">${compile ? t(`Build times are medians of ${esc(compile.runs)} browser builds per game. `, `每款游戏在浏览器中编译 ${esc(compile.runs)} 次，取耗时中位数。`) : ''}${repeated ? t('Each median FPS includes the range across three replays. ', '中位 FPS 下方列出三轮回放的最低和最高值。') : ''}${t('A dash indicates no valid sample.', '横线表示没有有效样本。')}</p>
     </section>`
 
   function outcome(g) {
@@ -328,7 +351,12 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     return `<details><summary class="tag ${failed?'fail':'absent'}">${label}</summary>${errors.map(([name,r])=>
       `<p><b>${name}</b> · ${issue(r)}</p>`).join('')}</details>`
   }
-  const fpsCell = (fps,r) => fps == null ? '—' : `<span title="${r.frames} ${t('frames','帧')} / ${duration(r.elapsedMs)}">${rate(fps)}</span>`
+  function fpsCell(fps,r) {
+    if (fps == null) return '—'
+    const values = trials(r)
+    const range = values ? `<small title="${trialList(values)} FPS">${fpsRange(values)}</small>` : ''
+    return `<span title="${r.frames} ${t('frames','帧')} / ${duration(r.elapsedMs)}">${rate(fps)}</span>${range}`
+  }
   const logicCell = (ups,speed) => ups == null ? '—' :
     `${ups.toFixed(2)}<small>${speed == null ? '—' : speed.toFixed(2)+'×'}</small>`
   const search = $('search'), sort = $('sort'), fpsFilter = $('fps-filter')
@@ -418,12 +446,12 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     games = gameRows(report,control.value==='ready',workload)
     updateMode(control.value)
   }
-  if (n) gameHistory(report, { $, lang, t, esc, revision, issue, selection, chosen, share, docs, mode, controls, modes, workload, inputs, hz, archive, offline, runLink, control, table, median, bench })
+  if (n) gameHistory(report, { $, lang, t, esc, revision, issue, selection, chosen, share, docs, mode, controls, modes, workload, inputs, hz, archive, hasTrials, offline, runLink, control, table, median, bench })
 }
 
 // Reports arrive in commit order. A missing measurement occupies its own
 // position on the x axis, including when a game was absent from an old run.
-function gameHistory(current, { $, lang, t, esc, revision, issue, selection, chosen, share, docs, mode, controls, modes, workload, inputs, hz, archive, offline, runLink, control, table, median, bench }) {
+function gameHistory(current, { $, lang, t, esc, revision, issue, selection, chosen, share, docs, mode, controls, modes, workload, inputs, hz, archive, hasTrials, offline, runLink, control, table, median, bench }) {
   const from = $('history-from'), to = $('history-to'), plots = $('game-plots')
   const last = archive.length-1
   const ids = archive.map(r=>r.go2wasm)
@@ -443,13 +471,20 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       ['speed',t('Simulation speed','模拟倍速'),'speed',['ixgoSpeed','wasmSpeed']]
     ] : []),
     ['p90','P90 FPS','FPS',['ixgoP90','wasmP90']],
+    ...(hasTrials ? [
+      ['gc-time',t('GC time per frame','每帧 GC 耗时'),'ms',['gcMsPerFrame']],
+      ['gc-cycles',t('GC cycles','GC 总次数'),'',['gcCycles']],
+      ['allocs',t('Allocations per frame','每帧分配对象数'),'',['allocsPerFrame']],
+      ['alloc-bytes',t('Bytes allocated per frame','每帧分配字节数'),'B',['allocBytesPerFrame']]
+    ] : []),
     ['host','ispx.wasm','B',['ixgoHost','wasmHost']],
     ['guest','game.wasm','B',['wasmBytes']],
     ['ratio',t('game.wasm / generated Go','game.wasm / 生成的 Go 源码'),'×',['sizeRatio','suiteRatio']]
   ]
   const series = {ixgoFps:'ixRun',wasmFps:'wasmRun',ixgoP90:'ixRun',wasmP90:'wasmRun',
     ixgoUps:'ixRun',wasmUps:'wasmRun',ixgoSpeed:'ixRun',wasmSpeed:'wasmRun',
-    ixgoHost:'ixgoFile',wasmHost:'wasmFile',wasmBytes:'wasm'}
+    ixgoHost:'ixgoFile',wasmHost:'wasmFile',wasmBytes:'wasm',
+    allocsPerFrame:'wasmRun',allocBytesPerFrame:'wasmRun',gcCycles:'wasmRun',gcMsPerFrame:'wasmRun'}
   const index = ()=>archive.map(report=>new Map(gameRows(report,mode.value==='ready',workload,current).map(g=>[g.id,g])))
   let rows = index()
   const roster = [...rows[last].keys()]
@@ -466,12 +501,14 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     if (key==='sizeRatio') return point.wasmBytes ? t('No Go size','缺少 Go 体积') : issue(point.wasm)
     if (key.endsWith('Ms')) return t('Not measured','未测量')
     const result = point[series[key]]
+    if ((key.startsWith('gc') || key.startsWith('alloc')) && (!result || result.status==='ok')) return t('Not recorded','未采集')
     if ((key.endsWith('Ups') || key.endsWith('Speed')) && (!result || result.status==='ok')) return t('No logic sample','未记录逻辑更新')
     if (key.endsWith('P90') && ['guest_missing','not_run'].includes(result?.status) && point.wasm?.status !== 'ok' && key==='wasmP90') return issue(point.wasm)
     if (key.endsWith('P90') && (!result || result.status==='ok')) return t('P90 not recorded','未记录 P90')
     return issue(result)
   }
-  const format = (value,unit)=>unit==='speed' ? value.toFixed(2)+'×' : unit==='×' ? ratioText(value) : unit==='B' ? value.toLocaleString(lang)+' B' :
+  const format = (value,unit)=>unit==='speed' ? value.toFixed(2)+'×' : unit==='×' ? ratioText(value) :
+    !unit ? value.toLocaleString(lang,{maximumFractionDigits:1}) : unit==='B' ? value.toLocaleString(lang,{maximumFractionDigits:1})+' B' :
     value.toFixed(unit==='ms' && value<10 ? 3 : 2)+' '+unit
   const seriesClass = key => key==='sizeRatio' || key==='suiteRatio' ? key : key.startsWith('ixgo') ? 'ixgo' : 'go2wasm'
   const label = key => key==='sizeRatio' ? t('Game','单款') : key==='suiteRatio' ? t('Suite','全套') : seriesClass(key)
@@ -484,15 +521,23 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     const change = b-a
     if (change===0) return t('Same','不变')
     const sign = change>0 ? '+' : '−'
-    if (unit==='B') return sign+format(Math.abs(change),unit)
+    if (unit==='B' || a===0) return sign+format(Math.abs(change),unit)
     const pct = Math.abs(change/a)*100
     const diff = sign+(pct<.01 ? '&lt;0.01' : pct.toFixed(2))+'%'
     return `<span title="${sign}${format(Math.abs(change),unit)}">${diff}</span>`
   }
+  const drawTrials = (p,key) => key.endsWith('Fps') ? trials(p[series[key]]) : null
   function readings(key,unit,a,b) {
     const value = p=>{
       if (p[key]==null) return `<span class="unavailable">— ${reason(p,key)}</span>`
       const text = format(p[key],unit)
+      const samples = drawTrials(p,key)
+      if (samples) return `${text}<small title="${trialList(samples)} FPS">${fpsRange(samples)}</small>`
+      if (key==='gcMsPerFrame') return `${text}<small>${t('Total','合计')} ${p.gcMs.toFixed(2)}&nbsp;ms</small>`
+      if (key==='allocBytesPerFrame') {
+        const scale = p[key] >= 1048576 ? 1048576 : p[key] >= 1024 ? 1024 : 1
+        if (scale>1) return `<span title="${text}">${format(p[key]/scale,scale===1024?'KiB':'MiB')}</span>`
+      }
       return unit==='×' ? `<span title="${ratioDetail(p,key)}">${text}</span>` : text
     }
     return `<tr><th scope="row"><span class="engine ${seriesClass(key)}">${label(key)}</span></th>
@@ -507,13 +552,17 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       const width = Math.max(svg.clientWidth,220), start = 58, end = width-26
       const base = 120, top = 14
       const x = i=>last ? start+(end-start)*i/last : (start+end)/2
-      const values = points.flatMap(p=>keys.map(k=>p[k])).filter(positive)
+      const values = points.flatMap(p=>keys.flatMap(k=>drawTrials(p,k) ?? p[k])).filter(nonnegative)
       const max = values.length ? Math.max(...values) : 1, min = values.length ? Math.min(...values) : 0
       const factor = unit!=='B' ? 1 : max>=1048576 ? 1048576 : max>=1024 ? 1024 : 1
       const axisUnit = unit==='speed' ? '×' : factor===1048576 ? 'MiB' : factor===1024 ? 'KiB' : unit
       $('history-'+name).querySelector('small').textContent = values.length && (unit!=='FPS' || hz) ? axisUnit : ''
-      const span = Math.max(max-min,max*.04)
-      const lower = Math.max(0,(max+min)/2-span*.64), upper = (max+min)/2+span*.64
+      const span = Math.max(max-min,max*.04) || 1
+      let lower = Math.max(0,(max+min)/2-span*.64), upper = (max+min)/2+span*.64
+      if (name==='gc-cycles') {
+        lower = Math.floor(lower)
+        upper = lower+Math.ceil((upper-lower)/2)*2
+      }
       const y = v=>base-(base-top)*(v-lower)/(upper-lower)
       const ticks = [0,1,2].map(i=>{
         const v = lower+(upper-lower)*i/2
@@ -531,7 +580,12 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
           line += `${join?'L':'M'}${x(i)} ${y(v)} `
           join = true
           const active = i===to.selectedIndex || (last && i===from.selectedIndex)
-          const detail = unit==='×' ? ' · '+ratioDetail(p,key) : ''
+          const samples = drawTrials(p,key)
+          const detail = samples ? ' · '+trialList(samples) : unit==='×' ? ' · '+ratioDetail(p,key) : ''
+          if (samples) {
+            const px = x(i)+(key==='ixgoFps' ? -1.5 : 1.5)
+            dots += `<line class="fps-range" x1="${px}" x2="${px}" y1="${y(Math.min(...samples))}" y2="${y(Math.max(...samples))}"/>`
+          }
           dots += `<circle cx="${x(i)}" cy="${y(v)}" r="${active?4.5:3}"><title>${sha(i)} · ${label(key)} · ${format(v,unit)}${detail}</title></circle>`
         })
         return `<g class="${seriesClass(key)}"><path d="${line}" fill="none"/>${dots}</g>`
@@ -543,7 +597,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       })
       const empty = t('No measurements','暂无测量值')
       svg.setAttribute('viewBox',`0 0 ${width} 154`)
-      svg.setAttribute('aria-label',title+' · '+axisUnit)
+      svg.setAttribute('aria-label',title+(axisUnit ? ' · '+axisUnit : ''))
       svg.innerHTML = marks.join('')+(values.length ?
         ticks.join('')+guides.join('')+paths.join('') :
         `<text x="${width/2}" y="74" text-anchor="middle">${empty}</text>`)
@@ -670,12 +724,14 @@ function inputName(input,t) {
 function logicPanel(row,sha,hz,t,table) {
   if (row.ixgoUps == null && row.wasmUps == null) return ''
   const pair = [row.ixRun,row.wasmRun]
+  const samples = pair.map(trials)
   const reading = (key,unit='') => pair.map(r=>{
     const n = valid(r,r?.[key],v=>Number.isFinite(v) && v>=0)
     return n == null ? '—' : n.toFixed(2)+unit
   })
   const rows = [
-    [t('Draw rate','绘制帧率'),...reading('fps',' FPS')],
+    [samples.some(Boolean) ? t('Median FPS','中位 FPS') : t('Draw rate','绘制帧率'),...reading('fps',' FPS')],
+    ...(samples.some(Boolean) ? [[t('FPS by replay','各轮 FPS'),...samples.map(a=>a ? trialList(a) : '—')]] : []),
     [t('SPX logic','SPX 逻辑更新'),...reading('logicHz',' UPS')],
     [t('Simulation speed','模拟倍速'),...reading('simulationSpeed','×')]
   ]

@@ -283,3 +283,27 @@ test('switching replay rates keeps logic, simulation speed and drawings on the s
   assert.equal(rows(past,60).wasmBytes,100)
   assert.deepEqual(rows(latest,60),primary)
 })
+
+test('allocation and GC history preserves zeroes, rates and median trial identity', () => {
+  const trial = {status:'ok',frames:60,elapsedMs:1200,fps:50,fpsSamples:[60,40,50],
+    allocsPerFrame:13100.25,allocBytesPerFrame:390115.5,gcCycles:7,gcMs:18,gcMsPerFrame:0.3}
+  const runtimeConfig = {protocol:'spx-input-replay-v1',workload:'gameplay-v2',repetitions:3}
+  const game = {id:'329220332',replay:{sha256:'fast',fixedTimestep:1/60},runtime:{go2wasm:trial},
+    replay30:{sha256:'slow',fixedTimestep:1/30},
+    runtime30:{go2wasm:{...trial,allocsPerFrame:0,allocBytesPerFrame:0,gcCycles:0,gcMs:0,gcMsPerFrame:0}}}
+  const at = (hz, changes={}) => atReplayRate({runtimeConfig,games:[{...game,...changes}]},hz)
+  const row = (hz, changes) => gameRows(at(hz,changes),true,'replay',at(hz))[0]
+  const fast = row(60)
+  assert.equal(fast.wasmFps,50)
+  assert.deepEqual(fast.wasmRun.fpsSamples,[60,40,50])
+  const slow = row(30)
+  const missing = row(60,{replay:game.replay30})
+  const failed = row(60,{runtime:{go2wasm:{...trial,status:'timeout'}}})
+  const legacy = row(60,{runtime:{go2wasm:{status:'ok',frames:60,elapsedMs:1200,fps:50}}})
+  for (const key of ['allocsPerFrame','allocBytesPerFrame','gcCycles','gcMs','gcMsPerFrame']) {
+    assert.equal(fast[key],trial[key])
+    assert.equal(slow[key],0)
+    for (const gap of [missing,failed,legacy]) assert.equal(gap[key],null)
+  }
+  assert.equal(legacy.wasmFps,50)
+})

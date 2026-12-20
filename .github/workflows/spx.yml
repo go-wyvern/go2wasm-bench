@@ -64,7 +64,7 @@ jobs:
   chrome:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +91,7 @@ jobs:
           if [[ "$PARTS" == *:* ]]; then
             echo "SLICE=${PARTS#*:}" >> "$GITHUB_ENV"
           fi
-      - name: Compare browser workers and measure both players
+      - name: Compare browser workers and replay both players three times
         run: |
           node --test games/browser/fps.test.mjs
           work="$RUNNER_TEMP/spx"
@@ -122,7 +122,7 @@ jobs:
         with:
           pattern: spx-part-${{ inputs.compiler }}-*
           path: ${{ runner.temp }}/spx/parts
-      - name: Verify the 54 paired measurements and publish the run summary
+      - name: Verify replay samples and publish the 54 game medians
         run: python3 -B games/ci_report.py "$RUNNER_TEMP/spx" "$COMPILER_SHA"
       - uses: actions/upload-artifact@v7
         with:

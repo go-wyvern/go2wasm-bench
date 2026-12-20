@@ -174,6 +174,19 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
     await startGame(replay ? {input:{mode:'replay', data:replay.data, captureKey:null}} : undefined)
     phase = 'runtime_error'
 
+    // Only sample at the two accepted draw boundaries. This includes all
+    // Go work between draws and excludes warm-up and the final frozen frame.
+    let heapStart, heapEnd, readHeap
+    if (replay && replacement && window.ispx_host?.memory) {
+      const {readHeapStats} = await import(new URL('/javascript.js', location.href).href)
+      const memory = window.ispx_host.memory
+      // Older native hosts have allocation counters but no pause clock.
+      readHeap = readHeapStats ? () => readHeapStats(memory) : () => {
+        const data = new DataView(memory.buffer)
+        return { totalAlloc: data.getBigUint64(148, true), mallocs: data.getBigUint64(156, true),
+          collections: data.getUint32(72, true) }
+      }
+    }
     const lifecycle = gameRunner.gameLifecycle
     const dispatch = window.gdspx_dispatch
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
@@ -264,10 +277,12 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
             // EOF freezes the scene. Stop on the penultimate SPX input tick.
             if (tick == null || tick < replay.info.firstTick || tick > replay.info.frames - 2) return result
             if (!draws.length) {
+              heapStart = readHeap?.()
               firstDraw = tick
               startUpdates = updates
               startGuest = window.ispx_guest_updates
             }
+            if (tick === replay.info.frames - 2) heapEnd = readHeap?.()
             lastTick = tick
             endUpdates = updates
             endGuest = window.ispx_guest_updates
@@ -343,6 +358,15 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
     if (replacement && window.ispx_guest_error) return { status: 'guest_error' }
     if (replacement && !(guestUpdates > 0)) return { status: 'inactive_guest' }
     if (capture) return {status:'ok', firstDraw, lastTick, shots}
+    if (heapStart && heapEnd) {
+      progress.allocBytesPerFrame = Number(heapEnd.totalAlloc - heapStart.totalAlloc) / frames
+      progress.allocsPerFrame = Number(heapEnd.mallocs - heapStart.mallocs) / frames
+      progress.gcCycles = (heapEnd.collections - heapStart.collections) >>> 0
+      if (heapEnd.timed !== undefined && heapEnd.timed - heapStart.timed === progress.gcCycles) {
+        progress.gcMs = heapEnd.pauseMs - heapStart.pauseMs
+        progress.gcMsPerFrame = progress.gcMs / frames
+      }
+    }
     if (replay) updatesMs.shift() // first draw is time zero
     return { status: 'ok', renderer, buffer, updatesMs, frames, elapsedMs, fps: frames * 1000 / elapsedMs, updates: updates - before, maxFPS,
       p90Fps, frameTimeP90Ms, intervalCount: intervals.length, intervals,
