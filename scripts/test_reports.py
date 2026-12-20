@@ -1,4 +1,5 @@
 """Offline invariants for the reports published by Page."""
+import csv
 import io
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ from unittest.mock import patch
 import zipfile
 
 import collect
-from summary import summarize
+from summary import measure, summarize
 
 
 class Reports(unittest.TestCase):
@@ -27,6 +28,56 @@ class Reports(unittest.TestCase):
                     csv.write_text(original.replace(",PASS,", f",{result},", 1))
                     with self.assertRaises(ValueError):
                         summarize(folder, ref.name)
+
+    def test_only_successful_runs_have_timings(self):
+        row = dict(recipe="run", result="PASS", wasm_bytes="42", run_ns="1250000")
+        other = dict(row, run_ns="2500000")
+        failed = dict(row, result="TIMEOUT", run_ns="")
+        self.assertEqual(measure([row, other, failed])["medianRunMs"], 1.875)
+        self.assertEqual(measure([row], examples=True)["medianRunMs"], 1.25)
+        compiled = dict(row, recipe="compile", run_ns="")
+        self.assertNotIn("medianRunMs", measure([compiled]))
+        for raw in (None, "", "0", "-5", "1.5", "1e3", " 5"):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                measure([dict(row, run_ns=raw)])
+        for invalid in (dict(row, recipe="compile"), dict(row, result="TRAP"),
+                        dict(row, result="BUILD"), dict(failed, run_ns=None)):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                measure([row, invalid])
+
+    def test_timed_report_and_legacy_archives(self):
+        ref = collect.ROOT / "10c1d44c69c889edbc5c702f996749a15de4f5de"
+        expected = json.loads((ref / "summary.json").read_text())
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            for name in ("testdir.csv", "examples.csv"):
+                with (ref / name).open(newline="") as stream:
+                    rows = list(csv.DictReader(stream))
+                with (folder / name).open("w", newline="") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=list(rows[0]) + ["run_ns"])
+                    writer.writeheader()
+                    for row in rows:
+                        if row["result"] == "PASS" and row.get("recipe", "run") == "run":
+                            row["run_ns"] = "1234567"
+                        writer.writerow(row)
+            packages = folder / "packages.json"
+            items = expected["packages"]["items"]
+            for item in items:
+                if item["result"] == "pass":
+                    item["runMs"] = 0.125
+            expected["run"]["medianRunMs"] = expected["examples"]["medianRunMs"] = 1.234567
+            packages.write_text(json.dumps(items))
+            self.assertEqual(summarize(folder, ref.name), expected)
+            first = next(item for item in items if item["result"] == "pass")
+            for ms in (True, "1", 0, -2, float("inf"), float("nan"), None):
+                with self.subTest(ms=ms), self.assertRaises(ValueError):
+                    first["runMs"] = ms
+                    packages.write_text(json.dumps(items))
+                    summarize(folder, ref.name)
+            first.pop("runMs")
+            packages.write_text(json.dumps(items))
+            with self.assertRaises(ValueError):
+                summarize(folder, ref.name)
 
     def test_coverage_counts_each_statement_once(self):
         data = io.BytesIO()

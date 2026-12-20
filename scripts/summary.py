@@ -1,6 +1,7 @@
 """Produce a commit-addressed result from the three independent CI jobs."""
 import csv
 import json
+import math
 from pathlib import Path
 import re
 import statistics
@@ -17,9 +18,23 @@ def measure(rows, *, examples=False):
     sizes = sorted(int(r["wasm_bytes"]) for r in passed)
     if not sizes or sizes[0] < 8:
         raise ValueError("missing Wasm sizes")
-    return dict(total=len(rows), eligible=len(eligible), passed=len(passed),
-                medianBytes=statistics.median(sizes), minBytes=min(sizes),
-                maxBytes=max(sizes), sumBytes=sum(sizes))
+    result = dict(total=len(rows), eligible=len(eligible), passed=len(passed),
+                  medianBytes=statistics.median(sizes), minBytes=min(sizes),
+                  maxBytes=max(sizes), sumBytes=sum(sizes))
+    # Old archives lack the column. Never interpret missing measurements as zero.
+    if "run_ns" in rows[0]:
+        times = []
+        for row in rows:
+            raw = row["run_ns"]
+            if row["result"] == "PASS" and (examples or row["recipe"] == "run"):
+                if not re.fullmatch(r"[0-9]+", raw or "") or int(raw) <= 0:
+                    raise ValueError("expected positive integer run_ns on a passing run")
+                times.append(int(raw))
+            elif raw != "":
+                raise ValueError("unexpected run_ns on a non-run or failed case")
+        if times:
+            result["medianRunMs"] = statistics.median(times) / 1_000_000
+    return result
 
 
 def read_csv(path):
@@ -49,6 +64,14 @@ def summarize(folder, sha):
     items = json.loads((folder / "packages.json").read_text())
     if len(items) != len(set(p["name"] for p in items)) or not items:
         raise ValueError("invalid package list")
+    if "medianRunMs" in summary["run"] or "medianRunMs" in examples or any("runMs" in p for p in items):
+        for item in items:
+            if item["result"] == "pass":
+                ms = item.get("runMs")
+                if type(ms) not in (int, float) or not math.isfinite(ms) or ms <= 0:
+                    raise ValueError("expected positive runMs on a passing package")
+            elif "runMs" in item:
+                raise ValueError("unexpected runMs on a failed package")
     summary["packages"] = dict(total=len(items), passed=sum(p["result"] == "pass" for p in items),
                                items=items)
     return summary

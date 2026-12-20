@@ -1,5 +1,11 @@
 name: Benchmark
 on:
+  workflow_dispatch:
+    inputs:
+      compiler:
+        description: Full go2wasm commit SHA from reports/ to remeasure
+        type: string
+        required: true
   workflow_call:
     inputs:
       revision:
@@ -17,6 +23,9 @@ on:
 permissions:
   contents: read
 
+env:
+  COMPILER_SHA: ${{ inputs.compiler || github.sha }}
+
 jobs:
   survey:
     strategy:
@@ -28,13 +37,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          path: compiler
+          repository: go-wyvern/go2wasm-bench
+          ref: ${{ inputs.revision || github.sha }}
+          path: bench
           persist-credentials: false
+      - name: Check the archived compiler revision
+        if: inputs.compiler
+        run: |
+          [[ "$COMPILER_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test -f "bench/reports/$COMPILER_SHA/run.json"
       - uses: actions/checkout@v7
         with:
-          repository: go-wyvern/go2wasm-bench
-          ref: ${{ inputs.revision }}
-          path: bench
+          repository: go-wyvern/go2wasm
+          ref: ${{ env.COMPILER_SHA }}
+          path: compiler
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
@@ -47,7 +63,7 @@ jobs:
           SUITE: ${{ matrix.suite }}
           GO2WASM_REPORT_DIR: ${{ runner.temp }}/results
         run: |
-          test "$(git -C compiler rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C compiler rev-parse HEAD)" = "$COMPILER_SHA"
           if [ "$SUITE" = packages ]; then
             python3 bench/scripts/packages.py compiler "$GO2WASM_REPORT_DIR/packages.json"
           else
@@ -75,7 +91,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: go-wyvern/go2wasm-bench
-          ref: ${{ inputs.revision }}
+          ref: ${{ inputs.revision || github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
@@ -84,13 +100,13 @@ jobs:
           merge-multiple: true
       - id: read
         run: |
-          python3 scripts/summary.py out "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 scripts/summary.py out "$COMPILER_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "sha=$(jq -r .sha out/summary.json)" >> "$GITHUB_OUTPUT"
           echo "run=$(jq -r '.run | "\(.passed)/\(.eligible)"' out/summary.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         id: upload
         with:
-          name: benchmark-${{ github.sha }}
+          name: benchmark-${{ env.COMPILER_SHA }}
           retention-days: 30
           overwrite: true
           if-no-files-found: error

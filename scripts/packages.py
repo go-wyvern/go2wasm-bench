@@ -12,12 +12,52 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = ROOT / "packages"
 
 
+# Build against the same checkout as the CLI. Each SDK call creates a fresh
+# runtime and instance. File I/O, process startup and validation are untimed.
+TIMER = r"""package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+    "os"
+    "slices"
+    "time"
+
+    "github.com/go-wyvern/go2wasm"
+)
+
+func main() {
+    wasm, err := os.ReadFile(os.Args[1])
+    if err != nil {
+        log.Fatal(err)
+    }
+    engine := go2wasm.New()
+    ctx := context.Background()
+    var samples [3]time.Duration
+    for i := -1; i < len(samples); i++ {
+        start := time.Now()
+        result, err := engine.Call(ctx, wasm, "Check")
+        elapsed := time.Since(start)
+        if err != nil || len(result) != 1 || result[0] != 1 {
+            log.Fatalf("Check returned %v, %v", result, err)
+        }
+        if i >= 0 { // discard the warmup
+            samples[i] = elapsed
+        }
+    }
+    slices.Sort(samples[:])
+    fmt.Printf("%.6f", float64(samples[1])/float64(time.Millisecond))
+}
+"""
+
+
 def command(*args, cwd=PACKAGES, timeout=120):
     return subprocess.run(args, cwd=cwd, check=True, timeout=timeout,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True).stdout.strip()
 
 
-def measure(cli, folder, output):
+def measure(cli, timer, folder, output):
     source = (folder / "main.go").read_text()
     pkg = re.search(r'import \w+ "([^"]+)"', source)[1]
     name, version = next((key, val) for key, val in re.findall(
@@ -40,6 +80,8 @@ def measure(cli, folder, output):
     except subprocess.CalledProcessError as exc:
         row["result"] = stage + "_error"
         print(folder.name, exc.stderr[:500], file=sys.stderr)
+    if row["result"] == "pass":
+        row["runMs"] = float(command(timer, output, timeout=120))
     return row
 
 
@@ -49,9 +91,13 @@ def main(compiler, report):
     with tempfile.TemporaryDirectory() as tmp:
         cli = Path(tmp) / "go2wasm"
         command("go", "build", "-o", cli, "./cmd/go2wasm", cwd=compiler, timeout=600)
+        timer = Path(tmp) / "timer"
+        helper = Path(tmp) / "timer.go"
+        helper.write_text(TIMER)
+        command("go", "build", "-o", timer, helper, cwd=compiler, timeout=600)
         rows = []
         for file in sorted(PACKAGES.glob("*/main.go")):
-            row = measure(cli, file.parent, Path(tmp) / (file.parent.name + ".wasm"))
+            row = measure(cli, timer, file.parent, Path(tmp) / (file.parent.name + ".wasm"))
             print(row, flush=True)
             rows.append(row)
         report.parent.mkdir(exist_ok=True, parents=True)

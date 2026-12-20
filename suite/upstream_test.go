@@ -103,7 +103,7 @@ func TestUpstreamRun(t *testing.T) {
 			if action != "run" && action != "compile" {
 				continue
 			}
-			report = append(report, []string{action, name, "BUILD", excluded, ""})
+			report = append(report, []string{action, name, "BUILD", excluded, "", ""})
 			sources = append(sources, src)
 		}
 	}
@@ -122,7 +122,7 @@ func TestUpstreamRun(t *testing.T) {
 				t.Parallel()
 				for i := range jobs {
 					row := report[i]
-					row[2], row[3] = upstreamCase(t, &row[4], row[0], dir, row[1], sources[i])
+					row[2], row[3] = upstreamCase(t, &row[4], &row[5], row[0], dir, row[1], sources[i])
 					if row[2] != "PASS" {
 						t.Logf("%s %-9s %s %s", row[0], row[2], row[1], row[3])
 					}
@@ -184,7 +184,7 @@ func upstreamRecipe(src []byte) (action, excluded string) {
 	return
 }
 
-func upstreamCase(t *testing.T, size *string, action, dir, name string, src []byte) (status, detail string) {
+func upstreamCase(t *testing.T, size, runNS *string, action, dir, name string, src []byte) (status, detail string) {
 	t.Helper()
 	// Continue the inventory even if an unsupported SSA construct panics.
 	defer func() {
@@ -240,7 +240,8 @@ func upstreamCase(t *testing.T, size *string, action, dir, name string, src []by
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	if _, err := e.Call(ctx, mod, "main"); err != nil {
+	elapsed, err := timeMain(ctx, e, mod)
+	if err != nil {
 		if ctx.Err() != nil {
 			return "TIMEOUT", ctx.Err().Error()
 		}
@@ -250,7 +251,16 @@ func upstreamCase(t *testing.T, size *string, action, dir, name string, src []by
 	if got := strings.ReplaceAll(out.String(), "\r\n", "\n"); got != string(want) {
 		return "MISMATCH", fmt.Sprintf("want %.120q, got %.120q", want, got)
 	}
+	*runNS = strconv.FormatInt(elapsed.Nanoseconds(), 10)
 	return "PASS", ""
+}
+
+// Time the complete SDK call, including module loading and initialization.
+// Source compilation and comparison against the reference output are separate.
+func timeMain(ctx context.Context, e *go2wasm.Engine, wasm []byte) (time.Duration, error) {
+	start := time.Now()
+	_, err := e.Call(ctx, wasm, "main")
+	return time.Since(start), err
 }
 
 func writeUpstreamReport(t *testing.T, filename string, rows [][]string) {
@@ -262,7 +272,7 @@ func writeUpstreamReport(t *testing.T, filename string, rows [][]string) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	header := []string{"recipe", "file", "result", "detail", "wasm_bytes"}
+	header := []string{"recipe", "file", "result", "detail", "wasm_bytes", "run_ns"}
 	if filename == "examples.csv" {
 		header[0], header[1] = "package", "example"
 	}
@@ -382,9 +392,9 @@ func upstreamPackageExamples(t *testing.T, target build.Context, pkg string) [][
 			t.Fatal(err)
 		}
 		for _, ex := range doc.Examples(f) {
-			var size string
-			status, reason := runUpstreamExample(t, &size, fset, ex)
-			rows = append(rows, []string{pkg, "Example" + ex.Name, status, reason, size})
+			var size, runNS string
+			status, reason := runUpstreamExample(t, &size, &runNS, fset, ex)
+			rows = append(rows, []string{pkg, "Example" + ex.Name, status, reason, size, runNS})
 			if status != "PASS" {
 				t.Logf("%-10s %s.Example%s %s", status, pkg, ex.Name, reason)
 			}
@@ -393,7 +403,7 @@ func upstreamPackageExamples(t *testing.T, target build.Context, pkg string) [][
 	return rows
 }
 
-func runUpstreamExample(t *testing.T, size *string, fset *token.FileSet, ex *doc.Example) (status, detail string) {
+func runUpstreamExample(t *testing.T, size, runNS *string, fset *token.FileSet, ex *doc.Example) (status, detail string) {
 	t.Helper()
 	defer func() {
 		if v := recover(); v != nil {
@@ -435,7 +445,8 @@ func runUpstreamExample(t *testing.T, size *string, fset *token.FileSet, ex *doc
 	*size = strconv.Itoa(len(wasm))
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	if _, err := engine.Call(ctx, wasm, "main"); err != nil {
+	elapsed, err := timeMain(ctx, engine, wasm)
+	if err != nil {
 		if ctx.Err() != nil {
 			return "TIMEOUT", ctx.Err().Error()
 		}
@@ -450,5 +461,6 @@ func runUpstreamExample(t *testing.T, size *string, fset *token.FileSet, ex *doc
 	if got != want {
 		return "MISMATCH", fmt.Sprintf("got %.140q, want %.140q", got, want)
 	}
+	*runNS = strconv.FormatInt(elapsed.Nanoseconds(), 10)
 	return "PASS", ""
 }
