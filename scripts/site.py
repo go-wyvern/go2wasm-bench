@@ -1,4 +1,5 @@
 """Generate static JSON endpoints and the benchmark site for GitHub Pages."""
+import argparse
 import csv
 from bisect import bisect_right
 import json
@@ -86,14 +87,52 @@ def check_runtime(game, replay=False):
             raise ValueError(f"{label}: invalid frame percentiles")
 
 
-def check_games(archive=None):
-    report = json.loads((archive or ROOT / "data/games.json").read_text())
+def check_runner(report):
+    config = report.get("runtimeConfig", {})
+    builds = report.get("browserCompile", {})
+    idle = report.get("idleConfig", {})
+    if (config.get("runner") != "github-actions" or config.get("platform") != "linux"
+            or report.get("platform") != "linux/amd64"
+            or config.get("protocol") != "spx-input-replay-v1"
+            or config.get("headless") is not True or not config.get("chrome")
+            or builds.get("browser") != "Chrome " + config["chrome"]
+            or builds.get("headless") is not True or builds.get("harnessPlatform") != "linux/x64"
+            or not all(positive_int(config.get(k)) and config[k] < 2**53 for k in ("runId", "attempt"))
+            or (report.get("spx"), report.get("ixgo")) != ("v4.0.4", "v1.2.6")):
+        raise ValueError("invalid SPX Runner or browser metadata")
+    if (idle.get("warmupMs") != 1000 or idle.get("windowMs") != 3000 or idle.get("protocol")
+            or any(idle.get(k) != config[k] for k in ("runner", "platform", "runId", "attempt",
+                                                     "chrome", "headless", "maxFPS", "targetFPS"))):
+        raise ValueError("inconsistent SPX Runner idle configuration")
+    if (set(report.get("hosts", {})) != set(BACKENDS)
+            or any(h["status"] != "ok" or not re.fullmatch("[a-f0-9]{64}", h.get("sha256", ""))
+                   for h in report["hosts"].values())):
+        raise ValueError("expected both measured SPX hosts")
+    for game, build in zip(report["games"], builds["games"]):
+        if (any(game.get(k) != "ok" for k in ("xgoStatus", "ixgoStatus", "wasmStatus"))
+                or not positive_int(game.get("goBytes"))
+                or not all(re.fullmatch("[a-f0-9]{64}", game.get(k, "")) for k in ("goSHA256", "wasmSHA256"))
+                or "ixgoMs" not in build or "wasmMs" not in build):
+            raise ValueError(f"{game['id']}: incomplete SPX Runner builds")
+        if game.get("replay"):
+            if "idle" in game:
+                raise ValueError(f"{game['id']}: expected a replay only")
+        else:
+            idle_rows = game.get("idle", {})
+            if (set(idle_rows) != set(BACKENDS)
+                    or any(row["status"] == "no_replay" or
+                           (row["status"] == "ok" and not PERCENTILES.issubset(row))
+                           for row in idle_rows.values())):
+                raise ValueError(f"{game['id']}: missing SPX idle measurements")
+
+
+def validate_games(report, expected_sha=None, *, runner=False):
     sha = report.get("go2wasm")
     if (not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha)
-            or (archive is not None and archive.stem != sha)
+            or (expected_sha is not None and expected_sha != sha)
             or not positive_int(report["runs"]) or report["runs"] > 100):
         raise ValueError("invalid game benchmark metadata")
-    if archive is not None or "compilerCommitTime" in report:
+    if expected_sha is not None or "compilerCommitTime" in report:
         seconds = report.get("compilerCommitTime")
         if not positive_int(seconds) or seconds >= 10**10:
             raise ValueError("expected compilerCommitTime in Unix seconds")
@@ -115,7 +154,7 @@ def check_games(archive=None):
     ids = [g["id"] for g in rows]
     allowed = [entry["id"] for entry in inputs if entry["suite"] == "favorite"]
     if (not ids or len(set(ids)) != len(ids) or len(allowed) != len(inputs)
-            or (archive is None and ids != allowed)):
+            or ((expected_sha is None or runner) and ids != allowed)):
         raise ValueError("incomplete game report")
     for g in rows:
         if g["id"] not in allowed or g["suite"] != "favorite":
@@ -132,6 +171,13 @@ def check_games(archive=None):
             baseline.pop("replay", None)
             check_runtime(baseline)
     validate_builds(report)
+    if runner:
+        check_runner(report)
+
+
+def check_games(archive=None, *, runner=False):
+    report = json.loads((archive or ROOT / "data/games.json").read_text())
+    validate_games(report, archive.stem if archive else None, runner=runner)
     return report
 
 
@@ -150,7 +196,14 @@ def game_history():
         reports.append(report)
     # Legacy reports without commit times are readable only as a single snapshot.
     reports.append(latest)
-    return sorted(reports, key=lambda r: r.get("compilerCommitTime", 0))
+    times = {r["go2wasm"]: r.get("compilerCommitTime") for r in reports}
+    for path in sorted((ROOT / "data/runner-games").glob("*.json")):
+        report = check_games(path, runner=True)
+        if times.get(path.stem) not in (None, report["compilerCommitTime"]):
+            raise ValueError("inconsistent compilerCommitTime across platforms")
+        reports.append(report)
+    return sorted(reports, key=lambda r: (r.get("compilerCommitTime", 0),
+                                          r.get("runtimeConfig", {}).get("runId", 0)))
 
 
 def main():
@@ -180,7 +233,10 @@ def main():
         shutil.copyfile(source / "stdlib.csv", API / "stdlib.csv")
     else:
         (API / "stdlib.csv").unlink(missing_ok=True)
-    write("games.json", games[-1])
+    # Local snapshots remain available, even if the same SHA ran on Actions.
+    current = next((g for g in reversed(games) if g.get("runtimeConfig", {}).get("runner") == "github-actions"),
+                   games[-1])
+    write("games.json", current)
     write("games-history.json", {"history": games})
     write("packages.json", latest["packages"]["items"])
     write("latest.json", latest)
@@ -196,4 +252,9 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--collect-spx", action="store_true", help="archive verified main-branch SPX reports")
+    if parser.parse_args().collect_spx:
+        import spx_collect
+        spx_collect.collect(ROOT, validate_games)
     main()

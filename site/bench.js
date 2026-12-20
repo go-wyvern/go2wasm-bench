@@ -174,7 +174,7 @@ async function overview() {
 
 async function gamePage() {
   const [{ renderGames }, report] = await Promise.all([import('./games.js'), data('games')])
-  renderGames(report, { $, root, lang, t, intro, revision, esc, median, duration, bytes, table, bench, docs })
+  return renderGames(report, { $, root, lang, t, intro, revision, esc, median, duration, bytes, table, bench, docs })
 }
 try {
   await (games ? gamePage() : overview())

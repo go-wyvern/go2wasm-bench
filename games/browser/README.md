@@ -1,6 +1,6 @@
 # SPX browser FPS sample
 
-This local Chrome benchmark checks the 54 Favorite projects in the [manifest](../../corpus/manifest.csv) using the [SPX 4.0.4 web release](https://github.com/goplus/spx/releases/tag/v4.0.4). The default uses the release **ixgo** player. A separate run can test a replacement player against the same engine and scripts. The [compiler benchmark](../README.md) runs separately. Use a trusted local corpus on a machine with WebGL support. The browser runner executes game code.
+This Chrome benchmark checks the 54 Favorite projects in the [manifest](../../corpus/manifest.csv) using the [SPX 4.0.4 web release](https://github.com/goplus/spx/releases/tag/v4.0.4). The default uses the release **ixgo** player. A separate run can test a replacement player against the same engine and scripts. The [compiler benchmark](../README.md) runs separately. Use a trusted local corpus on a machine with WebGL support. The browser runner executes game code.
 
 ## Reproduce
 
@@ -42,6 +42,8 @@ The runner checks all 21 other release files against a combined SHA-256 fingerpr
 No files are written to either input directory. The report records the player, host and guest byte sizes and SHA-256 values separately. Missing guests produce `guest_missing` without a frame rate. A missing host or unexpected release stops the run. A successful frame sample alone cannot prove which execution backend an alternative player used. Independently verify that player’s build and invocation before attributing results to it.
 
 ## SPX Replay
+
+Use `--auto` on both players to reproduce the Runner workload. The [input changes](inputs.json) encode ten Favorite recordings from SPXBench `e2e/testdata/<id>/input-replay.json`. The decoder reconstructs 30 Hz SPX inputs. The [digest test](fps.test.mjs) checks them against the original bytes. Project 30746682 uses the scripted workload below. Each of the other 43 games gets a fresh 1 s warm-up and a 3 s no-input sample. These results live under `idle`, separate from `runtime`. A failed replay never triggers a no-input fallback.
 
 Supply a directory containing `<Favorite ID>/input-replay.json` files recorded with SPX. Use the same directory for both runs. The command stores an input digest and tick range in the report. Recordings stay local. Without a directory, only the bundled sand and water routine runs. A missing recording, an empty recording or a recording with only capture-key presses yields `no_replay` and no FPS. An invalid replay file stops collection.
 

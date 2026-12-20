@@ -4,6 +4,15 @@
 
 The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. Only `ispx.wasm` changes between players. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
 
+## GitHub-hosted runs
+
+The [compiler workflow](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml) calls a [pinned workflow](../.github/workflows/spx.yml) for every mainline revision in each push. A manual run measures the selected main revision again. No local build or persistent runner is needed.
+
+1. [Restore](restore.py) the Favorite scripts and assets from the checksummed [release](https://github.com/go-wyvern/go2wasm-bench/releases/tag/spx-favorite-ad57f77). Drop the old `game.wasm` from every input. Build the exact compiler checkout, both Worker compilers, the replacement host and reference guests.
+2. Split the 14 asset archives across seven Ubuntu jobs. [Each shard](ci-browser.sh) runs both compile paths, checks the guest digest, then runs both players sequentially in sandboxed headless Chrome. SwiftShader renders WebGL in software. Shared runners and browser updates can affect timings.
+3. [Merge](ci_report.py) the results in manifest order. Check the compiler SHA, player and guest hashes, replay identity and raw frame intervals. The final `spx-<sha>` artifact contains `games.json`. Raw shards expire after one day and compact reports after 30 days.
+4. [Pages](../scripts/spx_collect.py) checks completed main workflows every half hour and on demand. It keeps the newest validated run of each SHA in `data/runner-games/`. The [latest report](https://go-wyvern.github.io/go2wasm-bench/api/games.json) selects the newest measured Runner commit. The [history API](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) also retains local Chrome snapshots. Compare measurements within the same environment and input recording.
+
 ## Browser compilation benchmark
 
 [Compare ixgo and go2wasm](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) for one game across compiler commits. The archived measurements come from [headless Chrome](browser/compile.cjs). To measure your own browser, open the [player](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) and select **Compare in this browser** below the game. This runs both backends on the selected game. Results stay in the browser and do not update the public archive.
@@ -113,10 +122,10 @@ Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:1874
 
 ## What is measured
 
-* **Host bytes** compare raw `ispx.wasm` files. The ixgo file is the distributed player (Go 1.26.5). The replacement is built locally with Go 1.26.0, `-trimpath -ldflags='-s -w'` and includes the go2wasm host. Do not add `hostBytes` a second time. Both players load the same separate `engine.wasm`. The replacement player receives a compiled guest. Its byte count excludes the separately downloaded `compiler.wasm` and `ixcompiler.wasm` used by the browser benchmark.
+* **Host bytes** compare raw `ispx.wasm` files. The ixgo file is the distributed player (Go 1.26.5). The replacement is built with Go 1.26.0, `-trimpath -ldflags='-s -w'` and includes the go2wasm host. Do not add `hostBytes` a second time. Both players load the same separate `engine.wasm`. The replacement player receives a compiled guest. Its byte count excludes the separately downloaded `compiler.wasm` and `ixcompiler.wasm` used by the browser benchmark.
 * **Compile milliseconds** use the [paired Web Worker measurements](#browser-compilation-benchmark) for the selected scope. The overview reports P50 across measured games and the paired P50 for games with valid samples on both backends.
 * **Game bytes** count the full validated Guest, including the adapter and sprite metadata. Assets, the common host and the transport envelope are excluded. ixgo builds an in-memory interpreter and produces no per-game Wasm.
-* **Average FPS** measures real WebGL frame intervals during SPX replay in headless Chrome at 480 × 360. Both engines consume the same input. The average weights each measured game equally. The **No input** filter selects the earlier startup baseline separately.
+* **Average FPS** measures real WebGL frame intervals during SPX replay in headless Chrome at 480 × 360. Both engines consume the same input. The average weights each measured game equally. The **No input** filter selects startup measurements separately.
 * **P90 FPS** uses the 90th percentile of instantaneous FPS between consecutive valid draws. The separate `frameTimeP90Ms` measures the slower end of the frame-time distribution. The report builder recalculates both from local intervals. A high FPS percentile does not establish a 60 FPS minimum. The replacement also requires guest dispatch to keep advancing. Replay completion checks input consumption. Visual equivalence still requires separate checks.
 
 ## Execution path and limitations
@@ -135,4 +144,4 @@ The first two archives (10c1d44 and 361e125) preserve only the Favorite entries 
 
 The ad57f77 sample retains the same compiler backend as 28990f5. It changes the benchmark adapter's sprite startup order, custom procedure cancellation, list comparisons and restart handling. The ixgo FPS sample is shared across these measurements. On 30746682 the early adapter stopped the particle loop while rendering continued. Use the later run for comparisons involving this game. The three-second test includes startup and does not simulate player input.
 
-SPX-derived code is distributed under the [Apache 2.0 license](adapter/LICENSE.spx). The player publishes approved Favorite scripts, assets and guest modules. Original XBP archives and raw browser traces stay local.
+SPX-derived code is distributed under the [Apache 2.0 license](adapter/LICENSE.spx). The player publishes approved Favorite scripts, assets and guest modules. The public archive omits original XBP archives and raw frame traces.

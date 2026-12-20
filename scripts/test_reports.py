@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ import zipfile
 
 import collect
 import replay
+import spx_collect
 from summary import measure, measure_stdlib, summarize
 
 
@@ -52,7 +54,175 @@ def timed_copy(folder, *, change_inputs=False):
     (folder / "summary.json").write_text(json.dumps(summarize(folder, LEGACY.name)))
 
 
+def runner_fixture(sha, attempt=1):
+    # Reuse a complete paired browser sample. Never change the local baseline.
+    data = collect.ROOT.parent / "data/games.json"
+    report = json.loads(data.read_text())
+    report.update(go2wasm=sha, platform="linux/amd64")
+    report["browserCompile"].update(go2wasm=sha, harnessPlatform="linux/x64")
+    config = report["runtimeConfig"]
+    config.update(runner="github-actions", platform="linux", runId=41, attempt=attempt)
+    report["idleConfig"] = dict(config, warmupMs=1000, windowMs=3000)
+    del report["idleConfig"]["protocol"]
+    for g in report["games"]:
+        if "replay" in g:
+            g.pop("idle", None)
+    return report
+
+
+def zipped(report):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr("games.json", json.dumps(report))
+    return data.getvalue()
+
+
 class Reports(unittest.TestCase):
+    def test_spx_shards_require_complete_unique_ids_and_same_browser(self):
+        with patch.object(sys, "path", [str(collect.ROOT.parent / "games"), *sys.path]):
+            from ci_report import join
+        with tempfile.TemporaryDirectory() as tmp:
+            parts = [Path(tmp) / str(i) for i in range(2)]
+            for folder in parts:
+                folder.mkdir()
+
+            def write(i, key, chrome="same"):
+                raw = dict(measuredAt=f"2026-01-0{2-i}", chrome=chrome, games=[dict(id=key)])
+                (parts[i] / "ixgo.json").write_text(json.dumps(raw))
+
+            ids = ["257", "30746682"]
+            write(0, ids[1])
+            write(1, ids[0])
+            result = join(parts, "ixgo", ids)
+            self.assertEqual([row["id"] for row in result["games"]], ids)
+            self.assertEqual(result["measuredAt"], "2026-01-01")
+            with self.assertRaises(ValueError):
+                join(parts[:1], "ixgo", ids)
+            write(1, ids[1])
+            with self.assertRaises(ValueError):
+                join(parts, "ixgo", ids)
+            write(1, ids[0], "different")
+            with self.assertRaises(ValueError):
+                join(parts, "ixgo", ids)
+
+    def test_spx_trust_pagination_and_missing_workflow(self):
+        run = dict(event="push", path=spx_collect.WORKFLOW, status="completed",
+                   head_repository={"full_name": collect.REPO}, head_sha="a"*40,
+                   head_branch="main", conclusion="success")
+        other = [dict(run, event="pull_request"), dict(run, head_repository=None),
+                 dict(run, path=".github/workflows/ci.yml"), dict(run, head_branch="feature"),
+                 dict(run, status="in_progress"), dict(run, conclusion="cancelled")]
+        pages = [{"workflow_runs": [other[0]]*100}, {"workflow_runs": [*other, run]}]
+        with patch.object(spx_collect, "api", side_effect=pages) as api:
+            self.assertEqual(list(spx_collect.completed_runs()), [run])
+            self.assertIn("page=2", api.call_args.args[0])
+        for status in (404, 403):
+            error = subprocess.CalledProcessError(1, "gh", output=json.dumps({"status": str(status)}).encode())
+            with patch.object(spx_collect, "api", side_effect=error):
+                if status == 404:
+                    self.assertEqual(list(spx_collect.completed_runs()), [])
+                else:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        list(spx_collect.completed_runs())
+
+    def test_spx_collects_each_commit_and_only_replaces_older_attempts(self):
+        validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["validate_games"]
+        first, tip = "a"*40, "b"*40
+        run = dict(id=41, run_attempt=1, head_sha=tip)
+        source = dict(id=41, head_sha=tip, head_branch="main")
+        one = dict(id=15, name="spx-"+first, expired=False, size_in_bytes=100, workflow_run=source)
+        two = dict(one, id=16, name="spx-"+tip)
+        items = [dict(one, workflow_run=dict(source, id=92)), dict(one, expired=True),
+                 dict(one, name="spx-build-"+first), two, one]
+        with tempfile.TemporaryDirectory() as work, patch.object(spx_collect, "completed_runs", return_value=[run]):
+            root = Path(work)
+            (root / "games").symlink_to(collect.ROOT.parent / "games")
+            folder = root / "data/runner-games"
+            earlier = runner_fixture(first)
+            newer = runner_fixture(tip)
+            earlier["compilerCommitTime"] -= 1
+            times = {first: earlier["compilerCommitTime"], tip: newer["compilerCommitTime"]}
+            payloads = {15: zipped(earlier), 16: zipped(newer)}
+
+            def api(path, *, binary=False):
+                if binary:
+                    return payloads[int(path.split("/")[1])]
+                return {"artifacts": items}
+
+            with patch.object(spx_collect, "api", side_effect=api), \
+                    patch.object(spx_collect, "commit_time", side_effect=lambda sha, head: times[sha]):
+                spx_collect.collect(root, validate)
+                self.assertEqual({p.stem for p in folder.glob("*.json")}, {first, tip})
+                self.assertFalse((root / "data/games.json").exists())
+                run["run_attempt"] = 2
+                two["id"] = 17
+                payloads.clear()  # Successful job 15 is retained on a partial rerun.
+                payloads[17] = zipped(runner_fixture(tip, attempt=2))
+                spx_collect.collect(root, validate)
+                payloads.clear()
+                run["run_attempt"] = 1
+                spx_collect.collect(root, validate)
+                for sha, attempt in ((first, 1), (tip, 2)):
+                    saved = json.loads((folder / (sha + ".json")).read_text())
+                    self.assertEqual(saved["runtimeConfig"]["attempt"], attempt)
+
+    def test_spx_rejects_mismatched_artifacts_and_measurements(self):
+        validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["validate_games"]
+        sha = "a"*40
+        report = runner_fixture(sha)
+        with tempfile.TemporaryDirectory() as work, patch.object(spx_collect, "download", return_value=report):
+            root = Path(work)
+            for run in (dict(id=42, run_attempt=1), dict(id=41, run_attempt=2)):
+                with self.assertRaisesRegex(ValueError, "run and attempt"):
+                    spx_collect.mirror(root, sha, run, {}, validate)
+            with patch.object(spx_collect, "commit_time", return_value=1), self.assertRaisesRegex(ValueError, "time"):
+                spx_collect.mirror(root, sha, dict(id=41, run_attempt=1, head_sha=sha), {}, validate)
+            self.assertFalse((root / "data").exists())
+        comparison = {"merge_base_commit": {"sha": "c"*40}}
+        with patch.object(subprocess, "check_output", return_value=json.dumps(comparison)):
+            with self.assertRaisesRegex(ValueError, "not an ancestor"):
+                spx_collect.commit_time(sha, "b"*40)
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as archive:
+            archive.writestr("games.json", "{}")
+            archive.writestr("../other", "not a report")
+        with patch.object(spx_collect, "api", return_value=data.getvalue()), self.assertRaises(ValueError):
+            spx_collect.download({"id": 1, "size_in_bytes": 100})
+        row = next(g for g in report["games"] if not g.get("replay"))
+        for obj, changes in ((report, dict(go2wasm="b"*40)), (report, dict(games=report["games"][:-1])),
+                             (report, dict(browserCompile={})), (report["runtimeConfig"], dict(runId=True)),
+                             (report["runtimeConfig"], dict(platform="darwin")),
+                             (report["idleConfig"], dict(warmupMs=0)),
+                             (row, dict(idle={})), (row, dict(runtime=row["idle"]))):
+            with patch.dict(obj, changes), self.assertRaises(ValueError):
+                validate(report, sha, runner=True)
+
+    def test_spx_history_retains_both_platforms_and_prefers_latest_runner(self):
+        site = runpy.run_path(str(Path(__file__).with_name("site.py")))["main"]
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            api = root / "public/api"
+            for name in ("site", "corpus"):
+                (root / name).symlink_to(collect.ROOT.parent / name, target_is_directory=True)
+            (root / "reports").mkdir()
+            (root / "reports" / LEGACY.name).symlink_to(LEGACY, target_is_directory=True)
+            folder = root / "data/runner-games"
+            folder.mkdir(parents=True)
+            baseline = root / "data/games.json"
+            shutil.copyfile(collect.ROOT.parent / "data/games.json", baseline)
+            local = json.loads(baseline.read_text())
+            with patch.dict(site.__globals__, ROOT=root, SITE=api.parent, API=api):
+                for sha, offset in [("a"*40, -1), ("b"*40, -2), (local["go2wasm"], 0)]:
+                    report = runner_fixture(sha)
+                    report["compilerCommitTime"] += offset
+                    (folder / (sha + ".json")).write_text(json.dumps(report))
+                    site()
+                    expected = "a"*40 if offset < 0 else sha
+                    self.assertEqual(json.loads((api / "games.json").read_text())["go2wasm"], expected)
+                history = json.loads((api / "games-history.json").read_text())["history"]
+                self.assertEqual([r["platform"] for r in history], ["linux/amd64"]*2 + [local["platform"], "linux/amd64"])
+                self.assertEqual(json.loads(baseline.read_text()), local)
+
     def test_hosted_bundle_contains_assets_and_compiled_guest_only(self):
         games = Path(__file__).resolve().parents[1] / "games"
         with patch.object(sys, "path", [str(games), *sys.path]):
@@ -412,8 +582,9 @@ class Reports(unittest.TestCase):
             mirror()
             with patch.dict(site.__globals__, ROOT=root, SITE=api.parent, API=api):
                 site()
-                games = json.loads((api / "games-history.json").read_text())
-                self.assertEqual(games["history"][-1], json.loads((api / "games.json").read_text()))
+                games = json.loads((api / "games-history.json").read_text())["history"]
+                runs = [g for g in games if g.get("runtimeConfig", {}).get("runner") == "github-actions"]
+                self.assertEqual((runs or games)[-1], json.loads((api / "games.json").read_text()))
                 self.assertEqual((api / "stdlib.csv").read_text(), STDLIB)
                 history = json.loads((api / "history.json").read_text())
                 self.assertEqual(history[0]["stdlib"], report["stdlib"])
