@@ -11,6 +11,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # Compile against this exact SDK and its internal importer without editing the checkout.
 cp -R "$compiler"/go.mod "$compiler"/go.sum "$compiler"/internal "$compiler"/event "$tmp/"
+# Older revisions predate the separate compile-only SDK.
+if [ -d "$compiler/compiler" ]; then
+    cp -R "$compiler/compiler" "$tmp/"
+fi
 for f in "$compiler"/*.go; do
     case "$f" in *_test.go) continue;; esac
     cp "$f" "$tmp/"

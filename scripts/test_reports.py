@@ -79,6 +79,18 @@ def zipped(report):
 
 
 class Reports(unittest.TestCase):
+    def test_incomplete_failed_matrix_does_not_block_publication(self):
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as z:
+            z.writestr("packages.json", "{}")
+        run = dict(id=123, head_sha="a" * 40, conclusion="failure")
+        with tempfile.TemporaryDirectory() as work, patch.object(collect, "ROOT", Path(work)), \
+                patch.object(collect, "api", return_value=archive.getvalue()):
+            collect.mirror(run, {"id": 7}, None)
+            self.assertEqual(list(Path(work).iterdir()), [])
+            with self.assertRaisesRegex(ValueError, "missing or duplicate result"):
+                collect.mirror(dict(run, conclusion="success"), {"id": 7}, None)
+
     def test_spx_shards_require_complete_unique_ids_and_same_browser(self):
         with patch.object(sys, "path", [str(collect.ROOT.parent / "games"), *sys.path]):
             from ci_report import join

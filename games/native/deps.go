@@ -70,6 +70,23 @@ func dependencies(path string, full bool) (map[string]map[string][]byte, error) 
 		packages[pkg.ImportPath] = files
 	}
 
+	if full {
+		// gogen infers the integer ranges of the generated Go source from
+		// its own host. The self-hosted Worker has 32-bit words, while the
+		// desktop frontend and the Go js/wasm interpreter both use 64 bits.
+		// Keep the same source for both players. Guest type checking still
+		// enforces the narrower ABI after the SPX adapter has run.
+		gogen := packages["github.com/goplus/gogen"]
+		src := gogen["template.go"]
+		for _, width := range []string{"32 << (^uint(0) >> 63)", "32 << (^uintptr(0) >> 63)"} {
+			if bytes.Count(src, []byte(width)) != 1 {
+				return nil, fmt.Errorf("unexpected gogen integer range expression %q", width)
+			}
+			src = bytes.Replace(src, []byte(width), []byte("64"), 1)
+		}
+		gogen["template.go"] = src
+	}
+
 	files := packages[spx]
 	// The browser passes unpacked assets. Skip SPX's optional registration
 	// of zip and remote HTTP zip URLs, which need a network client.

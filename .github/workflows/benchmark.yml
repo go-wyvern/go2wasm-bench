@@ -116,7 +116,9 @@ jobs:
           path: out
           merge-multiple: true
       - id: read
+        shell: bash
         run: |
+          set -euo pipefail
           python3 scripts/summary.py out "$COMPILER_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "sha=$(jq -r .sha out/summary.json)" >> "$GITHUB_OUTPUT"
           echo "run=$(jq -r '.run | "\(.passed)/\(.eligible)"' out/summary.json)" >> "$GITHUB_OUTPUT"

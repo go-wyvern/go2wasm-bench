@@ -44,6 +44,11 @@ def mirror(run, artifact, profile):
         # Never extract arbitrary archive paths or execute code in a report.
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             names = z.namelist()
+            # Old failed matrix jobs could upload just packages.json. Keep
+            # the last verified report and continue to independent SPX runs.
+            if run["conclusion"] == "failure" and "summary.json" not in names:
+                print(f"::warning::Skipping incomplete benchmark for {sha} (run {run['id']})")
+                return
             for name in (*FILES, *OPTIONAL):
                 if name in OPTIONAL and name not in names:
                     continue  # Missing suites must also be absent from the summary.

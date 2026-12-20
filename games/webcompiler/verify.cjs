@@ -62,7 +62,9 @@ async function verify() {
     // A failed project must not poison the next one in a reusable Worker.
     worker.postMessage({id:'invalid', scripts:'{', indexes:{}})
     assert((await receive('invalid')).error)
-    for (const id of ['257','30746682','257']) {
+    // The layer count in 976295365 exceeds int32. The frontend must preserve
+    // the desktop source until the guest adapter lowers the layer operation.
+    for (const id of ['257','30746682','976295365','257']) {
       const {scripts, indexes, guest} = project(id)
       worker.postMessage({id, scripts, indexes})
       for (const step of ['xgo','scene','wasm']) await receive(id, step)
