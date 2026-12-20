@@ -42,12 +42,8 @@ def summarize(folder, run):
                     if out.setdefault(key, value) != value:
                         raise ValueError("inconsistent " + key)
                 result = runtime(row, "ok", name == "go2wasm")
-                pixels = row["materialPixels"]
-                if (set(pixels) != {"sand", "water"} or sum(pixels.values()) > 376 * 218
-                        or any(type(npx) is not int or npx <= 100 for npx in pixels.values())):
-                    raise ValueError("invalid sand or water coverage")
-                out["samples"].append(dict(mode=mode, player=name, round=n, materialPixels=pixels, **{
-                    k: result[k] for k in ("frames", "elapsedMs", "fps", "updateMeanMs", "frameTimeP90Ms")
+                out["samples"].append(dict(mode=mode, player=name, round=n, **{
+                    k: result[k] for k in ("frames", "elapsedMs", "fps", "updateMeanMs", "frameTimeP90Ms", "materialPixels")
                 }))
     return out
 

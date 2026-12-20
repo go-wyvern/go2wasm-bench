@@ -16,6 +16,7 @@ import zipfile
 import collect
 import replay
 import spx_collect
+from browser_builds import check_material_pixels
 from summary import measure, measure_stdlib, summarize
 
 
@@ -409,6 +410,13 @@ class Reports(unittest.TestCase):
                 with self.subTest(host=host), self.assertRaises(ValueError):
                     verify()
 
+    def test_profile_material_pixels(self):
+        check_material_pixels(dict(sand=101, water=376*218-101))
+        for value in (None, {}, dict(sand=200), dict(sand=201, water=100),
+                      dict(sand=200.5, water=500), dict(sand=376*218, water=200)):
+            with self.assertRaises(ValueError):
+                check_material_pixels(value)
+
     def test_replay_coverage_and_timing(self):
         check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_runtime"]
         convert = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))["runtime"]
@@ -424,6 +432,12 @@ class Reports(unittest.TestCase):
         self.assertEqual(metrics["updateMeanMs"], 5)
         self.assertEqual(metrics["updateP90Ms"], 8)
         self.assertEqual(metrics["overBudget"], 3)
+        pixels = {"sand": 405, "water": 681}
+        colored = dict(timed, id="30746682", input=dict(source, kind="sand-water"), materialPixels=pixels)
+        confirmed = convert(colored, "ok", False)
+        self.assertEqual(confirmed["materialPixels"], pixels)
+        with self.assertRaises(ValueError):
+            convert(dict(colored, materialPixels={"sand": 405, "water": 0}), "ok", False)
         for costs in ([1], [20, 20, 20, 21], [1, 1, -1, 1], [1, 1, float("nan"), 1]):
             with self.assertRaises(ValueError):
                 convert(dict(timed, updatesMs=costs), "ok", False)

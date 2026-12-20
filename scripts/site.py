@@ -9,7 +9,7 @@ from pathlib import Path
 import shutil
 
 from replay import history_entry
-from browser_builds import public_games, validate_builds
+from browser_builds import check_material_pixels, public_games, validate_builds
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "public"
@@ -67,6 +67,10 @@ def check_runtime(game, replay=False):
             continue
         if game.get(BACKENDS[backend]) != "ok":
             raise ValueError(f"{label}: successful run requires a successful game build")
+        if "materialPixels" in data:
+            if not source or source["kind"] != "sand-water":
+                raise ValueError(f"{label}: unexpected material coverage")
+            check_material_pixels(data["materialPixels"])
         fps = data.get("fps")
         if (data.get("maxFPS") != 90 or not positive_int(data.get("updates"))
                 or (backend == "go2wasm" and not positive_int(data.get("guestUpdates")))
@@ -277,6 +281,8 @@ def main():
                        or not math.isclose(v["fps"], 1000 * v["frames"] / v["elapsedMs"])
                        for v in rounds)):
             raise ValueError("incomplete SPX controls")
+        for sample in rounds:
+            check_material_pixels(sample.get("materialPixels"))
         if (profile["guestSHA256"] != row["wasmSHA256"]
                 or profile["hostSHA256"] != source["hosts"]["go2wasm"]["sha256"]
                 or profile["inputSHA256"] != row["replay"]["sha256"]

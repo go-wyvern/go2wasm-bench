@@ -1,7 +1,7 @@
 {
   "id": "30746682",
-  "go2wasm": "b35a4d1ba6d32fde498ba5dd7952124da10db49e",
-  "runId": 50610061374,
+  "go2wasm": "24c302eb4a72681d8157e8bd81ff0d1e4008bf98",
+  "runId": 50612227235,
   "buffer": [
     480,
     360
@@ -11,121 +11,169 @@
       "mode": "replay",
       "player": "ixgo",
       "round": 1,
+      "materialPixels": {
+        "sand": 1520,
+        "water": 1728
+      },
       "frames": 251,
-      "elapsedMs": 9112.505000000005,
-      "fps": 27.54456650503894,
-      "updateMeanMs": 28.1782868525886,
-      "frameTimeP90Ms": 39.18499999999767
+      "elapsedMs": 8760.089999999967,
+      "fps": 28.652673659745613,
+      "updateMeanMs": 27.806294820709265,
+      "frameTimeP90Ms": 39.36999999999534
     },
     {
       "mode": "replay",
       "player": "go2wasm",
       "round": 1,
+      "materialPixels": {
+        "sand": 8736,
+        "water": 8750
+      },
       "frames": 251,
-      "elapsedMs": 4973.039999999979,
-      "fps": 50.47214581020886,
-      "updateMeanMs": 12.715019920318499,
-      "frameTimeP90Ms": 21.929999999993015
+      "elapsedMs": 4167.599999999977,
+      "fps": 60.22650926192566,
+      "updateMeanMs": 10.373107569723992,
+      "frameTimeP90Ms": 18.56000000005588
     },
     {
       "mode": "pointer",
       "player": "ixgo",
       "round": 1,
-      "frames": 244,
-      "elapsedMs": 8453.790000000008,
-      "fps": 28.862794084073506,
-      "updateMeanMs": 27.65680327868904,
-      "frameTimeP90Ms": 36.929999999993015
+      "materialPixels": {
+        "sand": 1600,
+        "water": 1696
+      },
+      "frames": 253,
+      "elapsedMs": 8433.430000000051,
+      "fps": 29.99965613042362,
+      "updateMeanMs": 27.19416996047983,
+      "frameTimeP90Ms": 38.964999999967404
     },
     {
       "mode": "pointer",
       "player": "go2wasm",
       "round": 1,
+      "materialPixels": {
+        "sand": 8736,
+        "water": 8738
+      },
       "frames": 504,
-      "elapsedMs": 8399.125,
-      "fps": 60.00625065110949,
-      "updateMeanMs": 6.216617063493022,
-      "frameTimeP90Ms": 19.60000000000582
+      "elapsedMs": 8399.36499999999,
+      "fps": 60.0045360571901,
+      "updateMeanMs": 4.5024503968286025,
+      "frameTimeP90Ms": 18.31000000005588
     },
     {
       "mode": "replay",
       "player": "ixgo",
       "round": 2,
+      "materialPixels": {
+        "sand": 1520,
+        "water": 1776
+      },
       "frames": 251,
-      "elapsedMs": 8801.815000000002,
-      "fps": 28.516845673307145,
-      "updateMeanMs": 28.075278884461994,
-      "frameTimeP90Ms": 37
+      "elapsedMs": 8281.91499999992,
+      "fps": 30.30700025296111,
+      "updateMeanMs": 26.93394422311516,
+      "frameTimeP90Ms": 39.2400000001071
     },
     {
       "mode": "replay",
       "player": "go2wasm",
       "round": 2,
+      "materialPixels": {
+        "sand": 8736,
+        "water": 8750
+      },
       "frames": 251,
-      "elapsedMs": 4981.039999999979,
-      "fps": 50.391082986685724,
-      "updateMeanMs": 12.65679282868704,
-      "frameTimeP90Ms": 22.044999999983702
+      "elapsedMs": 4184.150000000023,
+      "fps": 59.988289138773375,
+      "updateMeanMs": 9.250856573706905,
+      "frameTimeP90Ms": 18.664999999920838
     },
     {
       "mode": "pointer",
       "player": "ixgo",
       "round": 2,
-      "frames": 243,
-      "elapsedMs": 8495.490000000049,
-      "fps": 28.60341192797574,
-      "updateMeanMs": 27.93240740740578,
-      "frameTimeP90Ms": 34.99499999999534
+      "materialPixels": {
+        "sand": 1632,
+        "water": 1883
+      },
+      "frames": 257,
+      "elapsedMs": 8424.939999999944,
+      "fps": 30.50466828250429,
+      "updateMeanMs": 27.628949416342014,
+      "frameTimeP90Ms": 39.03499999991618
     },
     {
       "mode": "pointer",
       "player": "go2wasm",
       "round": 2,
-      "frames": 505,
-      "elapsedMs": 8404.214999999967,
-      "fps": 60.08889586951333,
-      "updateMeanMs": 6.223970297029205,
-      "frameTimeP90Ms": 19.78499999997439
-    },
-    {
-      "mode": "replay",
-      "player": "ixgo",
-      "round": 3,
-      "frames": 251,
-      "elapsedMs": 8879.474999999977,
-      "fps": 28.26743698247933,
-      "updateMeanMs": 28.368187250993383,
-      "frameTimeP90Ms": 37.9550000000163
-    },
-    {
-      "mode": "replay",
-      "player": "go2wasm",
-      "round": 3,
-      "frames": 251,
-      "elapsedMs": 5076.950000000012,
-      "fps": 49.43913176217993,
-      "updateMeanMs": 12.75290836653379,
-      "frameTimeP90Ms": 21.919999999983702
-    },
-    {
-      "mode": "pointer",
-      "player": "ixgo",
-      "round": 3,
-      "frames": 245,
-      "elapsedMs": 8436.664999999979,
-      "fps": 29.039910912665206,
-      "updateMeanMs": 27.67724489796175,
-      "frameTimeP90Ms": 37.84500000003027
-    },
-    {
-      "mode": "pointer",
-      "player": "go2wasm",
-      "round": 3,
+      "materialPixels": {
+        "sand": 8736,
+        "water": 8738
+      },
       "frames": 504,
-      "elapsedMs": 8399.835000000021,
-      "fps": 60.001178594579386,
-      "updateMeanMs": 6.213392857142141,
-      "frameTimeP90Ms": 19.98499999998603
+      "elapsedMs": 8399.525000000023,
+      "fps": 60.003393049011535,
+      "updateMeanMs": 4.3787797619066655,
+      "frameTimeP90Ms": 18.455000000074506
+    },
+    {
+      "mode": "replay",
+      "player": "ixgo",
+      "round": 3,
+      "materialPixels": {
+        "sand": 1648,
+        "water": 1803
+      },
+      "frames": 251,
+      "elapsedMs": 7902.099999999977,
+      "fps": 31.76370838131645,
+      "updateMeanMs": 26.42972111554104,
+      "frameTimeP90Ms": 38.205000000074506
+    },
+    {
+      "mode": "replay",
+      "player": "go2wasm",
+      "round": 3,
+      "materialPixels": {
+        "sand": 8736,
+        "water": 8750
+      },
+      "frames": 251,
+      "elapsedMs": 4186.994999999995,
+      "fps": 59.947528000391756,
+      "updateMeanMs": 8.607609561748387,
+      "frameTimeP90Ms": 18.26999999990221
+    },
+    {
+      "mode": "pointer",
+      "player": "ixgo",
+      "round": 3,
+      "materialPixels": {
+        "sand": 1648,
+        "water": 1755
+      },
+      "frames": 265,
+      "elapsedMs": 8450.244999999995,
+      "fps": 31.36003749003729,
+      "updateMeanMs": 26.31386792453199,
+      "frameTimeP90Ms": 37.21500000008382
+    },
+    {
+      "mode": "pointer",
+      "player": "go2wasm",
+      "round": 3,
+      "materialPixels": {
+        "sand": 8736,
+        "water": 8738
+      },
+      "frames": 504,
+      "elapsedMs": 8399.505000000005,
+      "fps": 60.00353592265255,
+      "updateMeanMs": 4.337083333334978,
+      "frameTimeP90Ms": 18.320000000065193
     }
   ],
   "chrome": "158.0.8127.88",
@@ -140,5 +188,5 @@
     "fixedTimestep": 0.03333333333333333
   },
   "guestSHA256": "56118df446d27ec349d2cd0c35b644b8763457c215ea4637498667842fd2d52c",
-  "hostSHA256": "5a0ab44a2f447a6e6876cf43c681a0c895005ee7e7a6ba498c35d50415790438"
+  "hostSHA256": "8c20506050316e93ad0e474b1d41e490f70b5762579a5a19e4d329aec72e1b5e"
 }

@@ -4,6 +4,14 @@ import re
 from statistics import median
 
 
+def check_material_pixels(pixels):
+    # Interior of the 480 x 360 stage, excluding the toolbar and frame.
+    if (not isinstance(pixels, dict) or set(pixels) != {"sand", "water"}
+            or any(type(n) is not int or n <= 100 for n in pixels.values())
+            or sum(pixels.values()) > 376 * 218):
+        raise ValueError("invalid SPX material coverage")
+
+
 def validate_builds(report):
     bench = report.get("browserCompile")
     if bench is None:  # Historical snapshots have only sizes and runtime observations.

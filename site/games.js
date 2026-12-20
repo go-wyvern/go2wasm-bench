@@ -218,8 +218,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
         <p class="note">${t('Both configurations use the official SPX 4.0.4 renderer. The experimental go2wasm setup replaces the original ixgo ispx.wasm. The shared host is included in ispx.wasm. The Guest adapter and game scripts form a separate game.wasm.',
           '两套配置都使用官方 SPX 4.0.4 渲染器。go2wasm 实验版替换原版 ixgo 的 ispx.wasm，共享 Host 已计入 ispx.wasm。游戏脚本与适配层单独生成 game.wasm。')}</p>
         <p class="note">${complete ? t(
-          'Both players use the same input window for each game. One replay step advances 1/30 s of simulation per frame. Interactive play can render between steps. Random game events may differ. Failed runs leave gaps.',
-          '每款游戏的两端使用相同操作和采样区间。回放每帧推进 1/30 秒的模拟时间，试玩时两次逻辑更新之间还能绘制新帧。游戏内随机事件可能不同。测试失败留空。')
+          'Both players use the same input window for each game. Each update advances the replay clock by 1/30 s. FPS counts draws, and a script loop may span several draws. Interactive play can render between steps. Random game events may differ. Failed runs leave gaps.',
+          '每款游戏的两端使用相同操作和采样区间。每次更新推进 1/30 秒的回放时间。FPS 统计绘制帧，一轮脚本可能跨多帧，试玩时两次逻辑更新之间也能绘制新帧。游戏内随机事件可能不同。测试失败留空。')
           : workload==='auto' ? t('Games with recordings use SPX Replay. Others use a 3 s sample without input after a 1 s warm-up. The two groups have separate averages. A failed replay leaves a gap.',
           '有录制的游戏使用 SPX 回放。其余游戏预热 1 秒后，采集 3 秒无输入画面。两组分别统计均值，回放失败留空。') : workload==='idle' ? t('No input · 1 s warm-up, 3 s sample. This may measure only the menu.','无输入 · 预热 1 秒，采集 3 秒。可能只测到菜单画面。') :
           t('SPX Replay · Both players receive the same input. FPS uses real draw intervals during replay. Missing recordings are excluded. #30746682 replays sand and water.',
@@ -552,6 +552,10 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     else {
       const name = inputName(input,t)
       $('history-context').append(' · '+name+(input ? ' · tick '+input.firstTick+'–'+(input.frames-2) : ''))
+      if (selection.value==='720243438') {
+        $('history-context').append(t(' · This game randomly chooses the number of balls. Identical controls can result in different workloads.',
+          ' · 游戏会随机选择弹球数量，相同操作下两端的计算量仍可能不同。'))
+      }
     }
     if (idle && last && (config(archive[b])?.reusedFrom === archive[a].go2wasm ||
         config(archive[a])?.reusedFrom === archive[b].go2wasm)) {
@@ -643,7 +647,10 @@ function controlStudy(data,t,revision,bench,table,median) {
     const values = ['ixgo','go2wasm'].map(name=>{
       const samples = data.samples.filter(r=>r.mode===mode && r.player===name)
       const value = key => median(samples.map(r=>r[key])).toFixed(2)
-      return `<strong>${value('fps')} FPS</strong><span>${t('Update','更新')} ${value('updateMeanMs')} ms</span>`
+      const area = key => Number(median(samples.map(r=>r.materialPixels[key]))).toLocaleString('en-US')
+      const coverage = samples.every(r=>r.materialPixels)
+        ? `<span>${t('Sand','沙')} ${area('sand')} px</span><span>${t('Water','水')} ${area('water')} px</span>` : ''
+      return `<strong>${value('fps')} FPS</strong><span>${t('Update','更新')} ${value('updateMeanMs')} ms</span>${coverage}`
     })
     return [label,...values]
   })
@@ -655,7 +662,9 @@ function controlStudy(data,t,revision,bench,table,median) {
     <p class="note">${t('Medians of three rounds on one Linux runner. Both players followed the same mouse path. This experiment is separate from the commit series.',
       '同一台 Linux Runner 上交替运行两端，沿同一鼠标轨迹投放沙水。每列取三轮中位数，单独展示，不计入提交曲线。')}</p>
     ${table([t('Input','输入')+' · 480 × 360','ixgo','go2wasm'], rows)}
-    <p class="note">${t('Fixed replay advances one simulation step per draw. In interactive play the go2wasm adapter can draw between 30 Hz steps.',
-      '固定回放每帧推进一步。实时试玩中，go2wasm 适配层按每秒 30 步推进脚本循环，步与步之间仍可绘制。')}</p>
+    <p class="note">${t('Fixed replay advances the input clock by 1/30 s per update. In real-time play go2wasm can draw between 30 Hz script steps. With ixgo a particle loop can span several draws.',
+      '固定回放每次更新推进 1/30 秒的输入。实时试玩时，go2wasm 在每秒 30 步的脚本循环之间仍可绘制。ixgo 一轮粒子计算可能跨多个绘制帧。')}</p>
+    <p class="note">${t('FPS counts draws. Sand and water show the visible area in pixels after timing. Different areas can indicate different progress under the same input.',
+      'FPS 统计绘制帧。沙和水的数值是计时结束后各自占据的像素面积。相同输入下，面积差异提示两端游戏进度可能不同。')}</p>
   </div>`
 }
