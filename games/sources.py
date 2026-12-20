@@ -11,7 +11,7 @@ import zipfile
 
 from prepare import MANIFEST
 from serve import local_file
-from session import patch_runtime
+from session import patch_runtime, patch_runner
 
 
 def favorites():
@@ -118,6 +118,8 @@ def install(archive, player):
             raise ValueError("expected SPX 4.0.4 runtime downloads")
         code = code.replace(call, call.replace("fetch(", "(this.config.fetchAsset || fetch)("))
     runner.write_text(patch_runtime(code), encoding="utf-8")
+    html = player / "runner.html"
+    html.write_text(patch_runner(html.read_text(encoding="utf-8")), encoding="utf-8")
     catalog["liveCommit"] = sdk[1]
     catalog_path.write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Installed {len(keys)} Favorite games with separate scripts, assets and modules")

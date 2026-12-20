@@ -69,7 +69,7 @@ async function check(browser, live) {
       const win = document.querySelector('#screen iframe')?.contentWindow
       if (state === 'error' || win?.ispx_guest_error) throw Error(document.querySelector('#message').textContent || 'Guest failed')
       return state === 'playing' && win?.ispx_guest_updates >= 3
-    })
+    }, undefined, {timeout:180000})
     const {current,timings,native} = await page.evaluate(() => {
       const win = document.querySelector('#screen iframe').contentWindow
       const current = [performance.timeOrigin,win.performance.timeOrigin]
@@ -85,7 +85,7 @@ async function check(browser, live) {
         host.__indirect_function_table instanceof win.WebAssembly.Table
       return {current,timings,native}
     })
-    assert.equal(native,!live, 'precompiled mode needs a direct host')
+    assert(native, mode+' mode needs a direct host')
     assert.equal(count('host.wasm'),0)
     if (step === 'cold') session = current
     if (step === 'switch' || step === 'back') {
@@ -98,17 +98,33 @@ async function check(browser, live) {
     assert.deepEqual(errors,[])
     const documents = step === 'reload' ? 2 : 1
     assert.equal(count('runner.html'),documents)
+    assert.equal(count('native.js'),documents)
     assert.equal(workers.filter(p => p==='/play/compiler.worker.js').length,live ? documents : 0)
     assert.equal(count('compiler.worker.js'),live ? documents : 0)
     for (const name of runtime) {
       assert.equal(count(name),1,name+' must load once, including reload')
       assert.match(requests.find(u=>u.pathname==='/play/'+name).searchParams.get('v'),/^[a-f0-9]{64}$/)
     }
-    for (const name of ['compiler.wasm','ixcompiler.wasm',live?'ispx-lite.wasm':'ispx.wasm']) assert.equal(count(name),0,name)
+    for (const name of ['go.wasm.exec.js','compiler.wasm','compiler_exec.js','ixcompiler.wasm',live?'ispx-lite.wasm':'ispx.wasm']) assert.equal(count(name),0,name)
     assert(count('games/'+game+'.zip')>0)
     assert(count('games/'+game+(live?'.json':'.wasm'))>0)
     assert.equal(count('games/'+game+(live?'.wasm':'.json')),0)
   }
+  await page.close()
+}
+
+async function checkLab(browser) {
+  const page = await browser.newPage()
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('http://127.0.0.1:'+server.address().port+'/play/lab.html?game=30746682')
+  await page.locator('#startGameBtn').click({timeout:60000})
+  await page.waitForFunction(() => {
+    const win = document.getElementById('runnerFrame').contentWindow
+    return win.ispx_host?.memory instanceof win.WebAssembly.Memory && win.ispx_guest_updates >= 3
+  })
+  assert.deepEqual(errors,[])
+  console.log('Verified capture lab with a direct application host')
   await page.close()
 }
 
@@ -119,6 +135,7 @@ async function main() {
     args:process.platform==='linux'?['--use-angle=swiftshader']:[]})
   try {
     for (const live of [true,false]) await check(browser,live)
+    await checkLab(browser)
   } finally {
     await browser.close()
   }

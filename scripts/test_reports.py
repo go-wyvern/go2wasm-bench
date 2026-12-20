@@ -266,6 +266,9 @@ class Reports(unittest.TestCase):
             (root / "catalog.json").write_text('{"games":[{"id":"72"}]}')
             for file in ("engine.zip", "engine.wasm", "ispx.wasm", "ispx-lite.wasm"):
                 (root / file).write_bytes(b"runtime")
+            (root / "runner.html").write_text(
+                '<script src="go.wasm.exec.js"></script><script src="game.js"></script>'
+            )
             (root / "game.js").write_text(
                 "const logicReady = !this.workerMode && !this.minigameMode "
                 "? fetch(this.wasmURL('ispx.wasm')) : null;\n"
@@ -290,6 +293,10 @@ class Reports(unittest.TestCase):
             self.assertEqual(catalog["runtime"]["ispx.wasm"]["bytes"], len(b"runtime"))
             self.assertEqual(catalog["games"][0]["assetBytes"], (assets / "72.zip").stat().st_size)
             self.assertEqual(catalog["games"][0]["scriptBytes"], (assets / "72.json").stat().st_size)
+            html = (root / "runner.html").read_text()
+            self.assertNotIn("go.wasm.exec.js", html)
+            self.assertEqual(html.count("native.js"), 1)
+            self.assertLess(html.index("game.js"), html.index("native.js"))
             script = (root / "game.js").read_text()
             self.assertEqual(script.count("this.config.fetchAsset || fetch"), 3)
             self.assertIn("fetch(other)", script)

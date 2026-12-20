@@ -55,7 +55,7 @@ jobs:
           go run -tags go2wasm_wide . -manifest "$work/manifest.csv" -xbp "$work/xbp" -out "$work/build" > "$work/results/build.json"
           cp -R "$work/web" "$work/guest"
           sdk=$(go list -m -f '{{.Dir}}' github.com/go-wyvern/go2wasm)
-          if grep -q 'func (e [*]Engine) CompileHostPackage(' "$sdk/compile.go"; then
+          if test -f "$sdk/compiler/compile.go" && grep -q 'const EmbedPrefix' "$sdk/compiler/compile.go"; then
             sh runner/build.sh "$work/build" --native
             cp "$work/build/ispx-lite.wasm" "$work/guest/ispx.wasm"
             cp "$work/build/"{native,javascript}.js "$work/guest/"

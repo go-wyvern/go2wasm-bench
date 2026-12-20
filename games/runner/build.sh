@@ -21,7 +21,7 @@ case "$mode" in
 esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp "$here"/*.go "$here"/go.mod "$here"/go.sum "$work/"
+cp "$here"/*.go "$here"/go.mod "$here"/go.sum "$here"/spx_bridge.go.txt "$work/"
 case "$mode" in
     --legacy) cp "$out/host.wasm" "$work/host.wasm" ;;
     --full)
@@ -60,18 +60,16 @@ if [ "$mode" != --full ]; then
     exit 0
 fi
 
-# Keep generated type exports outside the checkout. A temporary workspace
-# preserves both the runner's internal SPX imports and the exact SDK replacement
-# selected by ci-build.sh in the compiler's go.mod.
+# The direct host has no separate scene executable. Supply the compiler
+# with type exports and a checked public interface from the lite build.
 mkdir -p bench/webcompiler
 cp "$mod" bench/go.mod
 cp "${mod%.mod}.sum" bench/go.sum
-cp -R "$here/../adapter" bench/
+cp -R "$here/../adapter" "$here/../native" bench/
 cp "$here/../webcompiler/"*.go bench/webcompiler/
-expected="$out/host.wasm"
-if [ ! -f "$expected" ]; then expected="$out/ispx.wasm"; fi
-(cd bench/webcompiler && GOOS= GOARCH= go run -tags go2wasm_wide gen.go "$spx" "$expected" "$work/host.wasm")
-GOWORK= go work init . ./bench
-GOWORK="$work/go.work" go build -tags go2wasm_wide -trimpath -ldflags='-s -w' -o "$out/ispx.wasm" .
+unset GOOS GOARCH
+(cd bench/webcompiler && go run gen.go "$spx")
+(cd bench && go run -tags go2wasm_wide ./native -runner .. -lite "$out/ispx-lite.wasm" -o "$out/ispx.wasm")
+# Only the ixgo comparison worker uses the Go toolchain's JavaScript glue.
 cp -f "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/compiler_exec.js"
 cp "$here"/../player/compiler.worker.js "$here"/../player/compare.js "$here"/../player/compare.worker.js "$out/"

@@ -43,9 +43,9 @@ In the [report](https://go-wyvern.github.io/go2wasm-bench/api/games.json), `brow
 [Choose a Favorite](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682). Both modes share the SPX 4.0.4 renderer and assets. The player preloads the selected project and runtime on page open. A SHA-256 revision on each runtime URL lets the browser reuse unchanged binaries across visits through Cache Storage. If storage is unavailable, playback still works over HTTP.
 
 - [Precompiled](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) loads `games/<id>.wasm` and `ispx-lite.wasm`. The [native builder](native) compiles the SPX driver and shared scene together with go2wasm. The resulting host owns the memory and function table. It contains neither an embedded Wasm scene nor the compiler.
-- [Compile live](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en) loads `games/<id>.json` and the full `ispx.wasm`. The player compiles the host module once and instantiates it independently in the SPX player and a compiler Worker. The Worker prepares the shared packages once. On **Compile & play**, game compilation and SPX initialization run in parallel. The player links the guest once both are ready. This full build still uses the Go toolchain and an embedded scene module.
+- [Compile live](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en) loads `games/<id>.json` and the full `ispx.wasm`. The player compiles the host module once and instantiates it independently in the SPX player and a compiler Worker. The Worker prepares the shared packages once. On **Compile & play**, game compilation and SPX initialization run in parallel. The player links the guest once both are ready. go2wasm compiles the SPX driver, scene, XGo frontend and the go2wasm compiler into this one host. It embeds the public type and link metadata extracted from the lite build. The builder rejects mismatched interfaces. Only the separate ixgo comparison needs the Go toolchain’s JS bridge.
 
-Switching games reuses the engine and the compiled WebAssembly module. The lite player creates a new host instance for each game to reset memory, JS handles and scene state. Live mode keeps its compiler Worker across games. Changing modes or recovering from an engine failure may require a new session.
+Switching games reuses the engine and the compiled WebAssembly module. Both modes create a new playback instance for each game to reset memory, JS handles and scene state. Live mode keeps its compiler Worker across games. Changing modes or recovering from an engine failure may require a new session.
 
 The two download bars count decoded bytes against the sizes in `catalog.json`. The project includes assets and either scripts or a precompiled guest. The runtime includes `engine.wasm`, `engine.zip` and the selected host. The remaining indicators follow host instantiation, engine callbacks, compilation and the first draw.
 
@@ -55,7 +55,7 @@ The two download bars count decoded bytes against the sizes in `catalog.json`. T
 
 | Stage | Work |
 | --- | --- |
-| Compiler setup | Load the Go JS bridge, load and instantiate the full `ispx.wasm` in the Worker, and initialize Go. |
+| Compiler setup | Load the go2wasm JS imports, instantiate the full `ispx.wasm` in the Worker and initialize its packages. |
 | Shared packages | `PrepareGuests` reads the embedded scene ABI and builds the SPX adapter, scratchcompat and their transitive imports. This can finish before the player requests a project. |
 | XGo → Go | Parse the actual SPX scripts, resolve exported types and write the Go package. |
 | Scene setup | Discover sprites and read the relevant asset indexes. |
@@ -83,8 +83,9 @@ Place the numbered bundles and `scripts.zip` in `$work` and extract the numbered
 python3 -B games/restore.py "$work" "$work/projects"
 (
   cd games
-  CGO_ENABLED=1 go run -tags go2wasm_wide . -xbp "$work/projects" -out "$work/build" > "$work/reference.json"
+  mkdir -p "$work/build"
   sh webcompiler/build.sh "$work/build"
+  CGO_ENABLED=1 go run -tags go2wasm_wide . -host "$work/build/ispx-lite.wasm" -xbp "$work/projects" -out "$work/build" > "$work/reference.json"
 )
 compiler=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["go2wasm"])' "$work/reference.json")
 python3 -B games/static.py --install-player "$work/play" "$compiler" "$work/build"

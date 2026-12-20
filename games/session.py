@@ -8,12 +8,6 @@ def patch_runtime(code):
     replacements = [
         ("const logicReady = !this.workerMode && !this.minigameMode",
          "const logicReady = !this.config.wasmModule && !this.workerMode && !this.minigameMode"),
-        ("} else {\n            const { instance } = await WebAssembly.instantiateStreaming(",
-         """} else if (this.config.wasmModule) {
-            this.logicWasmInstance = await WebAssembly.instantiate(
-                await this.config.wasmModule, this.go.importObject);
-        } else {
-            const { instance } = await WebAssembly.instantiateStreaming("""),
         ("this.onProgress(0.5);\n\n        await profiler.profile('engine.init'",
          "this.onProgress(0.55);\n\n        await profiler.profile('engine.init'"),
     ]
@@ -22,3 +16,13 @@ def patch_runtime(code):
             raise ValueError(f"Unexpected SPX 4.0.4 runner, missing unique {old!r}")
         code = code.replace(old, new)
     return code
+
+
+def patch_runner(html):
+    # Both the player and the capture lab launch this same SPX iframe.
+    # Install the application host adapter after GameRunner is defined.
+    glue = '<script src="go.wasm.exec.js"></script>'
+    game = '<script src="game.js"></script>'
+    if html.count(glue) != 1 or html.count(game) != 1:
+        raise ValueError("Unexpected SPX 4.0.4 runner scripts")
+    return html.replace(glue, "").replace(game, game + '\n\t<script src="native.js"></script>')

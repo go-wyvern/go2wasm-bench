@@ -18,7 +18,9 @@ if [ "$#" = 4 ]; then
     echo "$4" | grep -Eq '^[a-f0-9]{40}$' || { echo 'Use a full compiler SHA' >&2; exit 2; }
     go get -modfile="$work/bench.mod" "github.com/go-wyvern/go2wasm@$4"
 fi
-CGO_ENABLED=1 go run -modfile="$work/bench.mod" -tags go2wasm_wide . \
+mkdir -p "$work/build"
+GOFLAGS="-modfile=$work/bench.mod" sh webcompiler/build.sh "$work/build"
+CGO_ENABLED=1 go run -modfile="$work/bench.mod" -tags go2wasm_wide . -host "$work/build/ispx-lite.wasm" \
     -xbp "$work/xbp90" -out "$work/build" > "$work/compiled.json"
 if [ "$#" = 4 ]; then
     python3 -c 'import json, sys
@@ -26,7 +28,6 @@ if json.load(open(sys.argv[1]))["go2wasm"] != sys.argv[2]:
     raise SystemExit("compiler revision mismatch")' "$work/compiled.json" "$4"
 fi
 revision=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["go2wasm"])' "$work/compiled.json")
-GOFLAGS="-modfile=$work/bench.mod" sh webcompiler/build.sh "$work/build"
 GOFLAGS="-modfile=$work/bench.mod" sh ixcompiler/build.sh "$work/build"
 node browser/compile.cjs "$web" "$work/xbp90" "$work/build" "$work/browser-compile.json" "$revision"
 cp -R "$web" "$work/replacement"

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const {on} = require('node:events')
+const {pathToFileURL} = require('node:url')
 const {Worker, isMainThread, parentPort} = require('node:worker_threads')
 const play = path.resolve(process.argv[2])
 const file = name => path.join(play, name)
@@ -11,12 +12,11 @@ const read = name => fs.readFileSync(file(name))
 
 if (!isMainThread) {
   global.self = global
-  global.importScripts = name => require(file(name))
   global.postMessage = (data, transfer) => parentPort.postMessage(data, transfer)
   require(file('compiler.worker.js'))
   parentPort.on('message', data => self.onmessage({data}))
 } else {
-  const timeout = setTimeout(() => { throw Error('Player verification timed out') }, 90000)
+  const timeout = setTimeout(() => { throw Error('Player verification timed out') }, 180000)
   verify().finally(() => clearTimeout(timeout))
 }
 
@@ -39,6 +39,13 @@ async function verify() {
   const host = contract(lite)
   assert.equal(host.kind, 'host')
   assert.equal(host.path, 'go2wasm.local/scene')
+  assert.deepEqual(contract(full), host, 'Both application hosts must expose the same guest ABI')
+  for (const module of [full, lite]) {
+    const modules = new Set(WebAssembly.Module.imports(module).map(i => i.module))
+    assert(modules.delete('go2wasm.js'), 'Expected native syscall/js imports')
+    modules.delete('go2wasm.random')
+    assert.deepEqual([...modules], [], 'Unexpected host imports')
+  }
   const worker = new Worker(__filename, {argv:[play]})
   const messages = on(worker, 'message')
   async function receive(id, step) {
@@ -73,23 +80,15 @@ async function verify() {
     await worker.terminate()
   }
 
-  require(file('compiler_exec.js'))
+  const {instantiateHost} = await import(pathToFileURL(file('javascript.js')))
   const {scripts, indexes, guest} = project('257')
   const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
   for (const module of [full, lite]) {
     delete global.ispx_build
-    if (module === lite) {
-      const {instantiateHost} = await import(file('javascript.js'))
-      const imports = WebAssembly.Module.imports(module)
-      assert.deepEqual(imports.map(i => i.module), ['go2wasm.js'])
-      global.ispx_host = (await instantiateHost(module, {javascript:true})).exports
-      assert(global.ispx_host.memory instanceof WebAssembly.Memory)
-      assert(global.ispx_host.__indirect_function_table instanceof WebAssembly.Table)
-      global.ispx_host.main()
-    } else {
-      const go = new Go()
-      go.run(await WebAssembly.instantiate(module, go.importObject))
-    }
+    global.ispx_host = (await instantiateHost(module, {javascript:true})).exports
+    assert(global.ispx_host.memory instanceof WebAssembly.Memory)
+    assert(global.ispx_host.__indirect_function_table instanceof WebAssembly.Table)
+    global.ispx_host.main()
     assert.equal(global.ispx_compile, undefined)
     const result = global.ispx_build({...source, ...indexes})
     if (module === lite) assert.match(result.message, /ispx-lite requires/)

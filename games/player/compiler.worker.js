@@ -1,18 +1,20 @@
-// The page compiles ispx.wasm once. This Worker gets its own Go heap and
-// shares the immutable Wasm module with the running SPX instance.
+// The Worker and SPX iframe share compiled code. Each instantiation has
+// private memory, a function table and its own syscall/js callbacks.
 const started = performance.now()
-importScripts('compiler_exec.js')
-self.ispxCompilerWorker = true
+globalThis.ispxCompilerWorker = true
 let active
-self.progress = (step, ms) => postMessage({id: active, step, ms: step === 'ready' ? ms - started : ms})
+globalThis.progress = (step, ms) => postMessage({id: active, step, ms: step === 'ready' ? ms - started : ms})
 
 self.onmessage = async ({data}) => {
   const {module, id, scripts, indexes} = data
   try {
     if (module) {
-      const go = new Go()
-      await go.run(await WebAssembly.instantiate(module, go.importObject))
-      throw Error(self.buildError || 'Compiler stopped')
+      const {instantiateHost} = await import('./javascript.js')
+      const host = await instantiateHost(module, {javascript:true})
+      host.exports.main()
+      if (self.buildError) throw Error(self.buildError)
+      if (typeof self.ispx_compile !== 'function') throw Error('Missing ispx compiler callback')
+      return
     }
     active = id
     const guest = self.ispx_compile(scripts, indexes)

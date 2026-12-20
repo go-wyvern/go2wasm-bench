@@ -8,7 +8,7 @@ import (
 	"syscall/js"
 )
 
-// The Go-toolchain player (including the live compiler) uses a separate
+// The historical profiling player uses a separate
 // scene instance. This file is excluded from the go2wasm host.
 //
 //go:embed host.wasm

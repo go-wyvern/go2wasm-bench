@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"runtime/debug"
 	"strings"
 	"syscall/js"
 	"testing/fstest"
@@ -54,7 +53,7 @@ func Build(host []byte, files fstest.MapFS) ([]byte, error) {
 	}, nil)
 }
 
-// RunWorker is entered only when requested before go.run. The paired benchmark
+// RunWorker is entered only when requested before main. The paired benchmark
 // uses a fresh instance per stage and exits. Live compilation keeps one instance.
 func RunWorker(host []byte) {
 	global := js.Global()
@@ -63,8 +62,6 @@ func RunWorker(host []byte) {
 			global.Set("buildError", fmt.Sprint(r))
 		}
 	}()
-	debug.SetMemoryLimit(384 << 20)
-	debug.SetGCPercent(400)
 	if stage := global.Get("benchStage"); !stage.IsUndefined() {
 		if err := benchmark(host, stage.String()); err != nil {
 			global.Set("buildError", err.Error())
@@ -100,7 +97,7 @@ func RunWorker(host []byte) {
 		return toJS(module)
 	}))
 	global.Call("progress", "deps", elapsed)
-	select {}
+	// The JS callback remains reachable after the direct host returns.
 }
 
 func benchmark(host []byte, stage string) error {

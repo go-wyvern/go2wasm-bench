@@ -15,7 +15,7 @@ if (!output || !/^[a-f0-9]{40}$/.test(revision)) {
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 const sha256 = b => createHash('sha256').update(b).digest('hex')
-const files = new Map(['ispx.wasm','ixcompiler.wasm','compiler_exec.js','compare.js','compare.worker.js']
+const files = new Map(['ispx.wasm','ixcompiler.wasm','compiler_exec.js','javascript.js','compare.js','compare.worker.js']
   .map(name=>['/'+name,fs.readFileSync(path.join(build,name))]))
 const {unzipSync} = require(path.resolve(web,'fflate.js'))
 const manifest = process.env.SPX_MANIFEST || path.resolve(__dirname,'../../corpus/manifest.csv')

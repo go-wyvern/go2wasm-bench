@@ -15,8 +15,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-
-	"github.com/go-wyvern/go2wasm"
 )
 
 //go:embed *.go.txt
@@ -39,7 +37,7 @@ func files(names ...string) map[string][]byte {
 
 // Host builds the shared scene and Scratch value implementation.
 func Host() ([]byte, error) {
-	e := go2wasm.New()
+	e := newCompiler()
 	e.HostPath = "go2wasm.local/scene"
 	return e.CompileHost(HostSources())
 }
@@ -155,8 +153,8 @@ func (p *Project) Compile(host []byte, scene *Scene) ([]byte, error) {
 	}, p, scene)
 }
 
-func guestEngine() *go2wasm.Engine {
-	e := go2wasm.New()
+func guestEngine() *engine {
+	e := newCompiler()
 	e.Packages = map[string]map[string][]byte{"go2wasm.local/math": files("math"), spxPath: files("api", "visual"), spxPath + "/pkg/scratchcompat": files("compat", "selectors")}
 	return e
 }

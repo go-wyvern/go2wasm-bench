@@ -84,17 +84,6 @@ export function createSession(screen) {
       win.document.getElementById('game-canvas').addEventListener('webglcontextlost', () => fail(Error('Lost WebGL context')))
       const progress = e => onProgress(e.detail.progress)
       win.addEventListener('onProgress', progress)
-      if (key === 'ispx-lite.wasm') {
-        // Install in the iframe's realm so syscall/js sees the SPX engine.
-        await new Promise((resolve, reject) => {
-          const script = win.document.createElement('script')
-          script.src = 'native.js'
-          script.onload = resolve
-          script.onerror = () => reject(Error('Could not load the go2wasm host adapter'))
-          win.document.head.append(script)
-        })
-        signal.throwIfAborted()
-      }
       await win.initEngine(urls, config)
       win.removeEventListener('onProgress', progress)
       signal.throwIfAborted()
