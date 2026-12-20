@@ -212,7 +212,9 @@ footer{padding:15px 0 40px}
 #game-plots table{table-layout:fixed;font-size:13px;text-align:right;white-space:normal}
 #game-plots th,#game-plots td{position:static;padding:7px 6px;overflow-wrap:anywhere}
 #game-plots th:first-child{width:max(78px,23%);text-align:left}
-#game-plots th:nth-child(4){width:20%}
+#game-plots th:nth-child(4){width:max(66px,20%)}
+#game-plots td:nth-child(4){padding-inline:2px;font-size:12px}
+#game-plots td:nth-child(4) span{white-space:nowrap}
 #game-plots tbody th{background:none;color:var(--ink)}
 #game-plots .engine{white-space:nowrap;font-size:12px;gap:4px}
 #game-plots .engine:before{width:7px;height:7px;flex:none}

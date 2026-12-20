@@ -480,6 +480,18 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     if (versions.every(Boolean) && versions[0]!==versions[1]) {
       $('history-context').append(' · Chrome '+versions.join(' → '))
     }
+    if (last && runLink(archive[b])) {
+      const hashes = r => [
+        r.browserCompile?.compilerSHA256, r.browserCompile?.ixcompilerSHA256,
+        r.runtimeConfig?.engine?.sha256, r.hosts?.ixgo?.sha256, r.hosts?.go2wasm?.sha256,
+        r.games.find(g=>String(g.id)===selection.value)?.wasmSHA256
+      ]
+      const other = hashes(archive[b])
+      if (hashes(archive[a]).every((digest,i)=>digest && digest===other[i])) {
+        $('history-context').append(t(' · Identical compiler and game binaries. Runner load can affect timings and FPS.',
+          ' · 编译器和游戏的 Wasm 文件完全相同，Runner 负载会影响耗时和帧率。'))
+      }
+    }
     if (archive[a].targetOrder !== archive[b].targetOrder) {
       $('history-context').append(t(' · The SPX adapter changed between runs',' · 两次测试的 SPX 适配器不同'))
     }
