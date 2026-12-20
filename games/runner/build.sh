@@ -16,5 +16,11 @@ mkdir spx
 cp -R "$spx/." spx/
 chmod -R u+w spx
 cp "$here/spx_bridge.go.txt" spx/go2wasm_bridge.go
+# The release binds monitors via reflection. Resolve guest-owned fields
+# first, only in this temporary copy of the pinned module.
+sed '/^func bindMonitor(g reflect.Value, /a\
+    if b, ok := guestBinding(g, targetName, val, appearance); ok { return b, nil }
+' "$spx/monitor.go" > spx/monitor.go
+grep -q 'if b, ok := guestBinding(' spx/monitor.go
 go mod edit -replace github.com/goplus/spx/v4=./spx
 go build -trimpath -ldflags='-s -w' -o "$out/ispx.wasm" .

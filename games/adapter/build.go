@@ -40,7 +40,7 @@ func files(names ...string) map[string][]byte {
 func Host() ([]byte, error) {
 	e := go2wasm.New()
 	e.HostPath = "go2wasm.local/scene"
-	return e.CompileHost(files("world", "values"))
+	return e.CompileHost(files("world", "values", "monitor"))
 }
 
 // Sprites reads XGo sprite registration order from the generated entry.
@@ -118,7 +118,7 @@ func Compile(host, src []byte, names []string, scene *Scene) ([]byte, error) {
 
 func guestEngine() *go2wasm.Engine {
 	e := go2wasm.New()
-	e.Packages = map[string]map[string][]byte{spxPath: files("api", "visual"), spxPath + "/pkg/scratchcompat": files("compat", "selectors")}
+	e.Packages = map[string]map[string][]byte{"go2wasm.local/math": files("math"), spxPath: files("api", "visual"), spxPath + "/pkg/scratchcompat": files("compat", "selectors")}
 	return e
 }
 
@@ -145,8 +145,27 @@ func compile(build func(map[string][]byte) ([]byte, error), src []byte, names []
 	for _, i := range scene.Order {
 		fmt.Fprintf(&b, "s%d.G2Register(%d)\n", i, i+1)
 	}
-	b.WriteString("g.MainEntry();spx.Begin()}\n")
-	src, err := adapt(src, &b)
+	// Reuse the parse in adapt to validate monitor fields before emitting
+	// typed references. Project JSON must never be inserted as Go source.
+	b.WriteString("g.MainEntry()\n")
+	var watches [][2]string
+	var helpers bytes.Buffer
+	src, err := adaptWithFields(src, &helpers, func(fields map[[2]string]bool) {
+		owners := map[string]string{"": "g"}
+		for i, n := range names {
+			owners[n] = fmt.Sprintf("s%d", i)
+		}
+		for _, key := range scene.Monitors {
+			owner, ok := owners[key[0]]
+			if !ok || !fields[key] {
+				continue
+			}
+			fmt.Fprintf(&b, "spx.G2Watch(%d,&%s.%s)\n", len(watches), owner, key[1])
+			watches = append(watches, key)
+		}
+	})
+	b.WriteString("spx.Begin()}\n")
+	b.Write(helpers.Bytes())
 	if err != nil {
 		return nil, err
 	}
@@ -159,11 +178,22 @@ func compile(build func(map[string][]byte) ([]byte, error), src []byte, names []
 	if err != nil {
 		return nil, err
 	}
-	const name = "spx.sprites"
+	module = customSection(module, "spx.sprites", raw)
+	if len(watches) > 0 {
+		data, err := json.Marshal(watches)
+		if err != nil {
+			return nil, err
+		}
+		module = customSection(module, "spx.monitors", data)
+	}
+	return module, nil
+}
+
+func customSection(module []byte, name string, raw []byte) []byte {
 	section := append(binary.AppendUvarint(nil, uint64(len(name))), name...)
 	section = append(section, raw...)
 	module = binary.AppendUvarint(append(module, 0), uint64(len(section)))
-	return append(module, section...), nil
+	return append(module, section...)
 }
 
 // XGo emits a Procedure wrapper around each Scratch custom block. When
@@ -227,6 +257,9 @@ func emptyProcedures(file *ast.File, text func(ast.Node) string) map[*ast.CallEx
 
 // Go positions can include XGo //line directives.
 func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
+	return adaptWithFields(src, helpers, nil)
+}
+func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([]byte, error) {
 	set := token.NewFileSet()
 	file, err := parser.ParseFile(set, "main.go", src, parser.SkipObjectResolution)
 	if err != nil {
@@ -239,10 +272,81 @@ func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 		start, end int
 		value      string
 	}
+	// Only specialize XGo fields which are unambiguously SPX lists, including
+	// fields promoted from Game. A user-defined At method can do other work.
+	lists := map[string]bool{}
+	if bind != nil {
+		fields := map[[2]string]bool{}
+		for _, d := range file.Decls {
+			decl, ok := d.(*ast.GenDecl)
+			if !ok || decl.Tok != token.TYPE {
+				continue
+			}
+			for _, item := range decl.Specs {
+				spec := item.(*ast.TypeSpec)
+				st, ok := spec.Type.(*ast.StructType)
+				if !ok {
+					continue
+				}
+				owner := spec.Name.Name
+				if owner == "Game" {
+					owner = ""
+				}
+				for _, field := range st.Fields.List {
+					for _, id := range field.Names {
+						wasList, known := lists[id.Name]
+						lists[id.Name] = (!known || wasList) && text(field.Type) == "spx.List"
+					}
+					switch text(field.Type) {
+					case "int", "float64", "string", "spx.Value", "spx.List":
+						for _, id := range field.Names {
+							if id.Name != "_" {
+								fields[[2]string{owner, id.Name}] = true
+							}
+						}
+					}
+				}
+			}
+		}
+		bind(fields)
+	}
 	empty := emptyProcedures(file, text)
+	listField := func(n ast.Expr) bool {
+		field, ok := n.(*ast.SelectorExpr)
+		return ok && text(field.X) == "this" && lists[field.Sel.Name]
+	}
 	var edits []edit
 	change := func(n ast.Node, x string) {
 		edits = append(edits, edit{set.PositionFor(n.Pos(), false).Offset, set.PositionFor(n.End(), false).Offset, x})
+	}
+	// Prefer the scene's existing Go implementations for XGo's small set of
+	// math and formatting calls. Keep other imports on the full SDK path.
+	for _, imp := range file.Imports {
+		if imp.Name != nil || (imp.Path.Value != `"fmt"` && imp.Path.Value != `"math"`) {
+			continue
+		}
+		pkg := strings.Trim(imp.Path.Value, `"`)
+		ok := true
+		ast.Inspect(file, func(n ast.Node) bool {
+			if sel, yes := n.(*ast.SelectorExpr); yes {
+				if id, yes := sel.X.(*ast.Ident); yes && id.Name == pkg {
+					switch pkg + "." + sel.Sel.Name {
+					case "fmt.Sprintf", "math.Pi", "math.Sin", "math.Cos", "math.Abs", "math.Floor",
+						"math.Ceil", "math.Sqrt", "math.Exp", "math.Tan", "math.Asin", "math.Atan":
+					default:
+						ok = false
+					}
+				}
+			}
+			return ok
+		})
+		if ok {
+			if pkg == "fmt" {
+				change(imp, `fmt "go2wasm.local/scene"`)
+			} else {
+				change(imp, `"go2wasm.local/math"`)
+			}
+		}
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
 		c, ok := n.(*ast.CallExpr)
@@ -252,6 +356,25 @@ func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 		sel, ok := c.Fun.(*ast.SelectorExpr)
 		if !ok {
 			return true
+		}
+		// Avoid round-tripping a boxed Value through the guest just to compare
+		// it in the host. Evaluate the original index exactly once.
+		if at, ok := c.Args[0].(*ast.CallExpr); ok && len(at.Args) == 1 && (sel.Sel.Name == "Equal" || sel.Sel.Name == "Contains") {
+			if get, ok := at.Fun.(*ast.SelectorExpr); ok && get.Sel.Name == "At" && listField(get.X) && simpleListIndex(at.Args[0]) {
+				if sel.Sel.Name == "Contains" && len(c.Args) == 1 && listField(sel.X) {
+					change(c, text(sel.X)+".ContainsAt(&"+text(get.X)+","+text(at.Args[0])+")")
+					return false
+				}
+				if text(sel) == "scratchcompat.Equal" && len(c.Args) == 2 {
+					if lit, ok := c.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+						s, _ := strconv.Unquote(lit.Value)
+						if i, err := strconv.ParseInt(s, 10, 32); err == nil && strconv.FormatInt(i, 10) == s {
+							change(c, "scratchcompat.EqualAtInt(&"+text(get.X)+","+text(at.Args[0])+","+s+")")
+							return false
+						}
+					}
+				}
+			}
 		}
 		switch text(sel) {
 		case "spx.Procedure":
@@ -353,4 +476,24 @@ func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 	}
 	out.Write(src[offset:])
 	return out.Bytes(), nil
+}
+
+// Keep calls with side effects and nested rewrites on the general path.
+func simpleListIndex(expr ast.Expr) bool {
+	switch n := expr.(type) {
+	case *ast.BasicLit, *ast.Ident:
+		return true
+	case *ast.SelectorExpr:
+		return simpleListIndex(n.X)
+	case *ast.ParenExpr:
+		return simpleListIndex(n.X)
+	case *ast.BinaryExpr:
+		return simpleListIndex(n.X) && simpleListIndex(n.Y)
+	case *ast.UnaryExpr:
+		return n.Op != token.ARROW && simpleListIndex(n.X)
+	case *ast.CallExpr:
+		id, ok := n.Fun.(*ast.Ident)
+		return ok && id.Name == "int" && len(n.Args) == 1 && simpleListIndex(n.Args[0])
+	}
+	return false
 }

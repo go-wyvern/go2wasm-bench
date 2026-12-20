@@ -25,3 +25,5 @@ func Rand(from, to any) float64 { return spx.RandomRange(from, to) }
 func Compare(a, b any) int { return spx.CompareExact(a, b) }
 
 func Equal(a, b any) bool { return Compare(a, b) == 0 }
+
+func EqualAtInt(list *spx.List, index, n int) bool { return list.EqualAtInt(index, n) }

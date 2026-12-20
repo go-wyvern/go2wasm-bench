@@ -3,8 +3,8 @@ package spx
 
 import (
 	"github.com/go-wyvern/go2wasm/event"
+	"go2wasm.local/math"
 	host "go2wasm.local/scene"
-	"math"
 	"runtime"
 )
 
@@ -105,7 +105,33 @@ func (p *SpriteImpl) Bind(i int, f func(int)) {
 }
 func (p *SpriteImpl) G2Cloned() bool { return p.a.ID != p.a.Proto }
 func Begin() {
-	event.On(1, func() { host.Updated() })
+	event.On(1, func() {
+		host.Updated()
+		// Match all input edges before any script can change the scene.
+		var started chan bool
+		count := 0
+		for _, c := range conditions {
+			if c.running || c.owner.Dead {
+				continue
+			}
+			value := c.test()
+			fire := value && !c.prev
+			c.prev = value
+			if fire {
+				if started == nil {
+					started = make(chan bool, len(conditions))
+				}
+				c.running = true
+				count++
+				go c.invoke(started)
+			}
+		}
+		// A plain goroutine can otherwise be deferred to the next input.
+		// Wait for each callback to start, not for suspended scripts to finish.
+		for i := 0; i < count; i++ {
+			<-started
+		}
+	})
 }
 func (p *SpriteImpl) GetTarget(name string) *SpriteImpl {
 	for i, n := range names {
@@ -123,44 +149,90 @@ func (p *SpriteImpl) Clone__0() {
 	if i >= 0 {
 		dirty = true
 		p.clone(i)
+		child := host.Get(i)
+		callbacks := cloneHandlers[child]
+		delete(cloneHandlers, child)
+		// Main completes and restores copied fields before the first
+		// handler runs. Do not let the creator return from wait(0) first.
+		if len(callbacks) > 0 {
+			t, d := active, warp
+			started := make(chan bool, len(callbacks))
+			for _, f := range callbacks {
+				go startClone(child, f, started)
+			}
+			for range callbacks {
+				<-started
+			}
+			resume(t, d)
+		}
 	}
 }
 func (p *SpriteImpl) DeleteThisClone() {
 	if p.a.Proto != p.a.ID {
 		p.a.Dead = true
+		// The host may reuse the numeric slot immediately. Drop the clone's
+		// closures by object identity before another clone binds to it.
+		n := 0
+		for _, h := range messages {
+			if h.owner != p.a {
+				messages[n] = h
+				n++
+			}
+		}
+		clear(messages[n:])
+		messages = messages[:n]
+		n = 0
+		for _, c := range conditions {
+			if c.owner != p.a {
+				conditions[n] = c
+				n++
+			}
+		}
+		clear(conditions[n:])
+		conditions = conditions[:n]
 		runtime.Goexit()
 	}
 }
+
+var cloneHandlers = make(map[*host.Actor][]func())
+
 func (p *SpriteImpl) OnCloned__0(f func()) {
 	if p.a.Proto != p.a.ID {
-		event.Once(1, func() {
-			if !p.a.Dead {
-				begin(p.a, f)
-			}
-		})
+		cloneHandlers[p.a] = append(cloneHandlers[p.a], f)
 	}
 }
+
+func startClone(child *host.Actor, f func(), started chan bool) {
+	started <- true
+	begin(child, f)
+}
+
 func (p *SpriteImpl) OnStart(f func()) {
 	if p.a.ID == p.a.Proto {
 		event.Once(0, func() { begin(p.a, f) })
 	}
 }
+
+type condition struct {
+	owner         *host.Actor
+	test          func() bool
+	run           func()
+	prev, running bool
+}
+
+var conditions []*condition
+
+func (c *condition) invoke(started chan bool) {
+	started <- true
+	defer func() { c.running = false }()
+	begin(c.owner, c.run)
+}
+
 func (p *SpriteImpl) OnCond(cond func() bool, f func()) {
-	prev := false
-	event.On(1, func() {
-		if p.a.Dead {
-			return
-		}
-		v := cond()
-		fire := v && !prev
-		prev = v
-		if fire {
-			begin(p.a, f)
-		}
-	})
+	conditions = append(conditions, &condition{owner: p.a, test: cond, run: f})
 }
 func (p *SpriteImpl) OnClick(f func()) {
-	p.OnCond(func() bool { return host.Down() && p.a.Hit(host.MouseX(), host.MouseY()) }, f)
+	p.OnCond(func() bool { return host.Clicked() && p.a.ClickHit(host.MouseX(), host.MouseY()) }, f)
 }
 func (p *SpriteImpl) OnKey__0(k int, f func()) { p.OnCond(func() bool { return host.Pressed(k) }, f) }
 func (p *SpriteImpl) KeyPressed(k int) bool    { return host.Pressed(k) }
@@ -173,27 +245,32 @@ var warp int
 // Event callbacks and broadcast receivers run cooperatively. Save the
 // current cancellation generation across both kinds of suspension.
 type task struct {
-	owner                 *host.Actor
-	actorEpoch, gameEpoch int
-	procedures            int
+	owner         *host.Actor
+	actorEpoch    int
+	procedures    int
+	chain         *broadcast
+	receiver      *handler
+	receiverEpoch int
+	starts        []chan bool
 }
 
 var active task
-var gameEpoch int
 var stopped bool
 
 func begin(owner *host.Actor, fn func()) {
 	if stopped || owner.Dead {
 		return
 	}
-	active = task{owner: owner, actorEpoch: owner.Epoch, gameEpoch: gameEpoch}
+	active = task{owner: owner, actorEpoch: owner.Epoch}
 	warp = 0
+	defer flushStarts()
 	fn()
 }
 func resume(t task, d int) {
 	active = t
 	warp = d
-	if stopped || t.gameEpoch != gameEpoch || t.owner != nil && (t.owner.Dead || t.actorEpoch != t.owner.Epoch) {
+	if stopped || t.owner != nil && (t.owner.Dead || t.actorEpoch != t.owner.Epoch) ||
+		t.receiver != nil && t.receiverEpoch != t.receiver.epoch {
 		warp = 0
 		runtime.Goexit()
 	}
@@ -202,6 +279,9 @@ func resume(t task, d int) {
 var timer float64
 
 func next() {
+	if len(active.starts) != 0 {
+		flushStarts()
+	}
 	dirty = false
 	iterations = 0
 	t, d := active, warp
@@ -262,7 +342,9 @@ func RepeatUntil(cond func() bool, fn func()) {
 	// polling separately from finite repeats over tables and sprite lists.
 	for !cond() {
 		fn()
-		if warp == 0 && iterations >= 63 {
+		// A single iteration may contain an entire warp procedure. Check
+		// elapsed work before polling again, even if Sched never ran.
+		if warp == 0 && (iterations >= 63 || host.LoopDeadline() > 0 && host.LoopMillis() >= host.LoopDeadline()) {
 			next()
 		} else {
 			Sched()
@@ -291,14 +373,16 @@ func (p *SpriteImpl) Stop(kind int) {
 		if active.procedures != 0 {
 			panic(procedureStop{})
 		}
-	case OtherScriptsInSprite:
-		p.a.Epoch++
-		if active.owner == p.a {
-			active.actorEpoch = p.a.Epoch
+	case OtherScriptsInSprite, OtherScriptsInGame:
+		// SPX's OtherScriptsInGame addresses the stage, not every sprite.
+		owner := p.a
+		if kind == OtherScriptsInGame {
+			owner = host.Get(0)
 		}
-	case OtherScriptsInGame:
-		gameEpoch++
-		active.gameEpoch = gameEpoch
+		owner.Epoch++
+		if active.owner == owner {
+			active.actorEpoch = owner.Epoch
+		}
 	case All:
 		stopped = true
 	}
@@ -309,43 +393,125 @@ func (p *SpriteImpl) Stop(kind int) {
 }
 
 type handler struct {
-	owner *host.Actor
-	name  string
-	run   func()
+	owner   *host.Actor
+	name    string
+	run     func()
+	epoch   int
+	waiting chan bool
 }
 
-var messages []handler
+var messages []*handler
 
 func (p *SpriteImpl) OnMsg__1(name string, f func()) {
-	messages = append(messages, handler{p.a, name, f})
+	messages = append(messages, &handler{owner: p.a, name: name, run: f})
 }
 func (p *SpriteImpl) OnBackdrop__1(name string, f func()) { p.OnMsg__1("backdrop:"+name, f) }
-func (p *SpriteImpl) Broadcast__0(name string) {
-	for _, h := range messages {
-		if h.name == name && !h.owner.Dead {
-			// Yield a polling sender so the queued receivers can make progress.
-			dirty = true
-			go begin(h.owner, h.run)
-		}
-	}
+
+// Like SPX's messageDispatchContext, let each receiver run once per
+// scheduler round in one broadcast tree. A receiver that re-broadcasts
+// immediately must not prevent the browser from delivering the next frame.
+type broadcast struct {
+	frame int
+	seen  map[*handler]bool
 }
-func (p *SpriteImpl) BroadcastAndWait__0(name string) {
-	done := make(chan bool, len(messages))
+
+func (b *broadcast) claim(h *handler) bool {
+	frame := host.Updates()
+	if b.frame != frame {
+		b.frame = frame
+		clear(b.seen)
+	}
+	if b.seen[h] {
+		return false
+	}
+	b.seen[h] = true
+	return true
+}
+
+// Nonblocking broadcasts schedule receivers after the sender's current
+// turn. Drain startup acknowledgements on return or suspension so handlers
+// still start in the same dispatch, before the next input arrives.
+func flushStarts() {
+	if len(active.starts) == 0 {
+		return
+	}
+	t, d := active, warp
+	warp = 0
+	for _, started := range t.starts {
+		<-started
+	}
+	t.starts = nil
+	active, warp = t, d
+}
+
+func receive(t task, done chan bool, wait bool) {
+	if wait {
+		defer func() { done <- true }()
+	} else {
+		done <- true
+	}
+	resume(t, 0)
+	defer flushStarts()
+	for !t.chain.claim(t.receiver) {
+		next()
+	}
+	t.receiver.run()
+}
+
+func (p *SpriteImpl) Broadcast__0(name string)        { dispatch(name, false) }
+func (p *SpriteImpl) BroadcastAndWait__0(name string) { dispatch(name, true) }
+func dispatch(name string, wait bool) {
+	chain := active.chain
+	if chain == nil {
+		chain = &broadcast{seen: make(map[*handler]bool)}
+	} else {
+		chain.claim(active.receiver)
+	}
+	var done chan bool
 	count := 0
 	for _, h := range messages {
 		if h.name == name && !h.owner.Dead {
 			count++
-			go func() { defer func() { done <- true }(); begin(h.owner, h.run) }()
+			if done == nil {
+				// Reserve an extra slot to wake a superseded caller. Its
+				// children can still signal completion after it has exited.
+				done = make(chan bool, len(messages)+1)
+				if wait && active.receiver != nil {
+					active.receiver.waiting = done
+				}
+			}
+			// SPX restarts each message/backdrop registration independently.
+			// Interrupt a nested BroadcastAndWait even for a self-broadcast.
+			h.epoch++
+			if h.waiting != nil {
+				h.waiting <- false
+				h.waiting = nil
+			}
+			t := task{owner: h.owner, actorEpoch: h.owner.Epoch, chain: chain, receiver: h, receiverEpoch: h.epoch}
+			go receive(t, done, wait)
+			if !wait {
+				active.starts = append(active.starts, done)
+			}
 		}
 	}
-	if count > 0 {
-		t, d := active, warp
-		warp = 0
-		for i := 0; i < count; i++ {
-			<-done
-		}
-		resume(t, d)
+	if count == 0 {
+		return
 	}
+	if !wait {
+		dirty = true
+		return
+	}
+	t, d := active, warp
+	warp = 0
+	for i := 0; i < count; i++ {
+		if !<-done {
+			break
+		}
+	}
+	if t.receiver != nil && t.receiver.waiting == done {
+		t.receiver.waiting = nil
+	}
+	resume(t, d)
 }
 func (p *SpriteImpl) Xpos() float64         { return p.a.X }
 func (p *SpriteImpl) Ypos() float64         { return p.a.Y }
@@ -363,13 +529,23 @@ func (p *SpriteImpl) StepTo__1(n string) {
 		p.SetXYpos(b.a.X, b.a.Y)
 	}
 }
-func (p *SpriteImpl) StepTo__2(obj int)    { p.SetXYpos(host.MouseX(), host.MouseY()) }
-func (p *SpriteImpl) StepTo__c(obj int)    { p.SetXYpos(RandomRange(-240, 240), RandomRange(-180, 180)) }
-func (p *SpriteImpl) Heading() float64     { return p.a.Heading }
-func (p *SpriteImpl) SetHeading(h float64) { p.a.Heading = FloorMod(h+180, 360) - 180 }
-func (p *SpriteImpl) Turn__0(h float64)    { p.SetHeading(p.a.Heading + h) }
-func (p *SpriteImpl) TurnTo__2(h float64)  { p.SetHeading(h) }
-func (p *SpriteImpl) face(x, y float64)    { p.SetHeading(math.Atan2(x-p.a.X, y-p.a.Y) * 180 / math.Pi) }
+func (p *SpriteImpl) StepTo__2(obj int) { p.SetXYpos(host.MouseX(), host.MouseY()) }
+func (p *SpriteImpl) StepTo__c(obj int) {
+	w, h := host.HalfWidth(), host.HalfHeight()
+	p.SetXYpos(RandomRange(-w, w), RandomRange(-h, h))
+}
+func (p *SpriteImpl) Heading() float64 { return p.a.Heading }
+func (p *SpriteImpl) SetHeading(h float64) {
+	if math.IsInf(h, 0) || math.IsNaN(h) {
+		return
+	}
+	dirty = dirty || p.a.Visible
+	// SPX uses (-180, 180], including for exact half turns.
+	p.a.Heading = 180 - FloorMod(180-h, 360)
+}
+func (p *SpriteImpl) Turn__0(h float64)   { p.SetHeading(p.a.Heading + h) }
+func (p *SpriteImpl) TurnTo__2(h float64) { p.SetHeading(h) }
+func (p *SpriteImpl) face(x, y float64)   { p.SetHeading(math.Atan2(x-p.a.X, y-p.a.Y) * 180 / math.Pi) }
 func (p *SpriteImpl) TurnTo__1(n string) {
 	if b := p.GetTarget(n); b != nil {
 		p.face(b.a.X, b.a.Y)
@@ -418,12 +594,12 @@ func (p *SpriteImpl) Touching__2(obj int) bool {
 	if obj == Mouse {
 		return p.a.Hit(host.MouseX(), host.MouseY())
 	}
-	return math.Abs(p.a.X)+p.a.Extent(0) >= 240 || math.Abs(p.a.Y)+p.a.Extent(1) >= 180
+	return math.Abs(p.a.X)+p.a.Extent(0) >= host.HalfWidth() || math.Abs(p.a.Y)+p.a.Extent(1) >= host.HalfHeight()
 }
 func (p *SpriteImpl) BounceOffEdge() {
 	a := p.a
-	w := 240 - a.Extent(0)
-	h := 180 - a.Extent(1)
+	w := host.HalfWidth() - a.Extent(0)
+	h := host.HalfHeight() - a.Extent(1)
 	if math.Abs(a.X) > w {
 		a.X = max(-w, min(w, a.X))
 		p.SetHeading(-a.Heading)

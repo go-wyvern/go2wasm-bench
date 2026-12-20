@@ -329,6 +329,20 @@ class Reports(unittest.TestCase):
             current.write_text(json.dumps(dict(report, browserCompile=browser)))
             self.assertNotIn("comparison", render()["games"][0])
 
+            build = root / "rebuilt"
+            build.mkdir()
+            (build / "ispx.wasm").write_bytes(b"new host")
+            new_guest = guest + bytes.fromhex("000100")
+            (build / "72.wasm").write_bytes(new_guest)
+            with patch.dict(install.__globals__, MANIFEST=manifest, __file__=root / "games/static.py"):
+                install(player, commit, build)
+            updated = json.loads((player / "catalog.json").read_text())
+            self.assertEqual(updated["hostBytes"], len(b"new host"))
+            self.assertEqual(updated["games"][0]["wasmSHA256"], hashlib.sha256(new_guest).hexdigest())
+            self.assertNotIn("comparison", updated["games"][0])
+            with zipfile.ZipFile(player / "games/72.zip") as z:
+                self.assertEqual(z.read("game.wasm"), new_guest)
+
     def test_browser_medians_and_input_identity(self):
         from browser_builds import public_games, validate_builds
         times = dict(xgoMs=50, ixgoMs=95, wasmMs=90, ixgoTotalMs=130, wasmTotalMs=190)

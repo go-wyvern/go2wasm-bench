@@ -407,6 +407,29 @@ func (p *List) Contains(value any) bool {
 	return p.IndexOf(value) != listInvalid
 }
 
+// ContainsAt is equivalent to p.Contains(other.At(index)). At wraps once
+// and IndexOf unwraps once, so the stored entry goes straight to indexOf.
+func (p *List) ContainsAt(other *List, index int) bool {
+	if index >= 0 && index < len(other.data) {
+		return p.indexOf(other.data[index]) != listInvalid
+	}
+	return p.Contains(other.At(index))
+}
+
+// EqualAtInt compares against a canonical decimal string. scratchcompat.Equal
+// uses CompareExact, unlike the two-ULP equality used by List.Contains.
+func (p *List) EqualAtInt(index, n int) bool {
+	if index >= 0 && index < len(p.data) {
+		switch x := p.data[index].(type) {
+		case int:
+			return x == n
+		case float64:
+			return x == float64(n)
+		}
+	}
+	return CompareExact(p.At(index), strconv.Itoa(n)) == 0
+}
+
 // Append adds value to the end of the list.
 func (p *List) Append(value any) {
 	p.data = append(p.data, unwrapValue(value))
@@ -453,10 +476,13 @@ func (p *List) At(index int) Value {
 // IndexOf returns the zero-based position of the first occurrence of v in the list.
 // Returns listInvalid (-1) if v is not found.
 func (p *List) IndexOf(v any) int {
+	return p.indexOf(unwrapValue(v))
+}
+
+func (p *List) indexOf(key any) int {
 	// Unwrap the search value once. For small integers, no other integer
 	// lies within the two-ULP tolerance. Retain the full comparison for
 	// large integers, mixed types, and wrapped list entries.
-	key := unwrapValue(v)
 	n, integer := key.(int)
 	small := integer && math.Abs(float64(n)) < 1<<51
 	for i, item := range p.data {
@@ -712,3 +738,15 @@ func randomNumber(value any) (float64, bool) {
 	// JS parseInt first stringifies numbers; magnitudes >= 1e21 use exponents.
 	return number, math.Trunc(number) == number && math.Abs(number) < 1e21
 }
+
+// Parse on the host, which already links strconv for Scratch coercions.
+func CostumeNumber(s string) (int, bool) {
+	n, err := strconv.Atoi(s)
+	return n, err == nil
+}
+func HexColor(s string) int {
+	n, _ := strconv.ParseUint(s, 16, 32)
+	return int(n)
+}
+
+func Sprintf(format string, args ...any) string { return fmt.Sprintf(format, args...) }

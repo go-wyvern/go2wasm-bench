@@ -1,0 +1,81 @@
+// These pointers refer to the stage or the original sprite in shared
+// memory. Cloning a sprite must not redirect an existing monitor.
+package spx
+
+import (
+	"math"
+	"unsafe"
+)
+
+var watched []any
+var monitorBytes []byte
+
+func Watch(id int, field any) {
+	if id != len(watched) {
+		panic("invalid monitor slot")
+	}
+	watched = append(watched, field)
+}
+
+func WatchNumber(id int) float64 {
+	if id >= 0 && id < len(watched) {
+		switch v := watched[id].(type) {
+		case *float64:
+			return *v
+		case *int:
+			return float64(*v)
+		case *Value:
+			switch n := v.Raw().(type) {
+			case float64:
+				return n
+			case int:
+				return float64(n)
+			}
+		}
+	}
+	return math.NaN()
+}
+
+func WatchSet(id int, n float64) int {
+	if id < 0 || id >= len(watched) {
+		return 0
+	}
+	switch v := watched[id].(type) {
+	case *int:
+		*v = int(n)
+	case *float64:
+		*v = n
+	case *Value:
+		v.Set(n)
+	default:
+		return 0
+	}
+	return 1
+}
+
+// SPX asks for visible values at its own UI refresh rate. Length-prefixed
+// list entries preserve empty strings and embedded newlines.
+func WatchText(id int) int {
+	monitorBytes = monitorBytes[:0]
+	if id < 0 || id >= len(watched) {
+		return 0
+	}
+	switch v := watched[id].(type) {
+	case *string:
+		monitorBytes = append(monitorBytes, (*v)...)
+	case *Value:
+		monitorBytes = append(monitorBytes, v.String()...)
+	case *List:
+		for _, item := range v.data {
+			text := toString(item)
+			n := len(text)
+			monitorBytes = append(monitorBytes, byte(n), byte(n>>8), byte(n>>16), byte(n>>24))
+			monitorBytes = append(monitorBytes, text...)
+		}
+	}
+	if len(monitorBytes) == 0 {
+		return 0
+	}
+	return int(uintptr(unsafe.Pointer(&monitorBytes[0])))
+}
+func WatchSize() int { return len(monitorBytes) }

@@ -13,6 +13,7 @@ import (
 type Scene struct {
 	Costumes [][]string
 	Order    []int
+	Monitors [][2]string
 }
 
 // SPX v4.0.4 sinksInTargetOrder visits sprites from front to back,
@@ -110,6 +111,20 @@ func ReadSceneIndexes(names []string, read func(string, int64) ([]byte, error)) 
 		if i == 0 {
 			items = index.Backdrops
 			result.Order = targetOrder(names, index.ZOrder)
+			seen := make(map[[2]string]bool)
+			for _, entry := range index.ZOrder {
+				shape, _ := entry.(map[string]any)
+				if shape["type"] != "monitor" && shape["type"] != "stageMonitor" {
+					continue
+				}
+				target, _ := shape["target"].(string)
+				name, _ := shape["val"].(string)
+				key := [2]string{target, strings.TrimPrefix(name, "getVar:")}
+				if key[1] != "" && !seen[key] {
+					seen[key] = true
+					result.Monitors = append(result.Monitors, key)
+				}
+			}
 		}
 		result.Costumes[i] = make([]string, len(items))
 		for j, item := range items {

@@ -18,7 +18,7 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     outputs:
@@ -62,15 +62,27 @@ jobs:
           set -eu
           bundles="$RUNNER_TEMP/favorite"
           mkdir -p "$bundles" public/play
-          compiler=ad57f778aabd0ee2754c98e3c329ce93054c5cfa
-          gh release download "spx-favorite-${compiler:0:7}" -p 'favorite-*.zip' -p 'scripts.zip' --dir "$bundles"
+          compiler=c418e47430009e0b8291c9389fc275c076cd45d2
+          gh release download spx-favorite-ad57f77 -p 'favorite-*.zip' -p 'scripts.zip' --dir "$bundles"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/favorite.sha256")
           while read -r digest archive; do
             unzip -qn "$bundles/$archive" -d public/play
           done < games/favorite.sha256
           test -f public/play/ispx.wasm
           test -f public/play/index.html
-          python3 -B games/static.py --install-player public/play "$compiler"
+          # The release supplies the engine, scripts and assets. Rebuild both
+          # sides of the shared ABI before generating the catalog or Worker.
+          work="$RUNNER_TEMP/spx-player"
+          mkdir -p "$work"
+          python3 -B games/restore.py "$bundles" "$work/xbp"
+          (
+            cd games
+            export GOTOOLCHAIN=go1.26.0 GOWORK=off
+            test "$(go list -m -f '{{.Version}}' github.com/go-wyvern/go2wasm | cut -d- -f3)" = "${compiler:0:12}"
+            CGO_ENABLED=1 go run -tags go2wasm_wide . -xbp "$work/xbp" -out "$work/build" > "$work/reference.json"
+            sh runner/build.sh "$work/build"
+          )
+          python3 -B games/static.py --install-player public/play "$compiler" "$work/build"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/scripts.sha256")
           python3 -B games/sources.py install "$bundles/scripts.zip" public/play
       - name: Build the browser compiler and verify a live guest

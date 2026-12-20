@@ -26,7 +26,8 @@ var graphicEffects = [...]spx.EffectKind{
 }
 var soundEffects = [...]spx.SoundEffectKind{spx.SoundPitchEffect, spx.SoundPanEffect}
 
-func (g *stage) actions() {
+func (g *stage) actions(pens int) {
+	drawn := 0
 	n := g.host.Call("Actions").Int()
 	defer g.host.Call("ClearActions")
 	for i := range n {
@@ -101,11 +102,17 @@ func (g *stage) actions() {
 			if sprite != nil {
 				sprite.Say__0(text())
 			}
+		case 16:
+			// A stamp observes effects at the call site, even if a later
+			// command in this frame changes the sprite's transparency.
+			g.drawPens(drawn, int(x), int(y))
+			drawn = int(x)
 		case 14, 15:
 			// Run in a separate SPX coroutine. Only the requesting task
 			// waits for the answer or sound, other scripts keep running.
 			value := text()
-			g.Broadcast__1("go2wasm.blocking", func() {
+			g.GuestAsync(func() {
+				defer reportRuntimePanic("SPX operation")
 				defer g.host.Call("Resume", int(x))
 				if op == 15 {
 					target.PlayAndWait(value)
@@ -119,6 +126,7 @@ func (g *stage) actions() {
 			})
 		}
 	}
+	g.drawPens(drawn, pens, 0)
 }
 
 // Guest variables may have no reflected SPX monitor. Isolate that optional

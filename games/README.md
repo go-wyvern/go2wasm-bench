@@ -67,21 +67,28 @@ python3 games/static.py "$work/web" "$work/run/xbp90" "$work/run/build" \
   "$work/play" 30746682 766263554 --release "$work/release" > "$work/favorite.sha256"
 ```
 
-The packager accepts only Favorite IDs. It writes a shared player and one archive per ID, with a 90 FPS cap, allowlisted asset formats and a compiled guest. Release archives contain the player in `favorite-00.zip` and game bundles in the other numbered ZIPs. Pages checks every archive against [the recorded digests](favorite.sha256) before extraction. When publishing a new set, update the pinned compiler commit in the Pages workflow and the digests together. The release tag uses the first seven digits of the compiler commit.
+The packager accepts only Favorite IDs. It writes a shared player and one archive per ID, with a 90 FPS cap, allowlisted asset formats and a compiled guest. Release archives contain the player in `favorite-00.zip` and game bundles in the other numbered ZIPs. Pages checks every archive against [the recorded digests](favorite.sha256) before extraction. The release tag identifies the input archives. Pages restores the scripts and assets, rebuilds the shared host, replacement player and guests together with the pinned SDK, and verifies the guest hashes before serving the catalog.
 
 The [separate script archive](https://github.com/go-wyvern/go2wasm-bench/releases/download/spx-favorite-ad57f77/scripts.zip) contains the approved SPX sources for the full manifest. Rebuild it with `python3 games/sources.py pack "$work/run/xbp90" "$work/scripts.zip"`. Pages checks [its digest](scripts.sha256) before use.
 
-After unpacking all numbered bundles into a fresh `$work/play` directory, place `scripts.zip` in `$work`. Run these steps with Go 1.26.0 and Node 22+ before serving the player over HTTP.
+Place the numbered bundles and `scripts.zip` in `$work` and extract the numbered bundles into a fresh `$work/play` directory. Use Go 1.26.0 and Node 22+ for the remaining steps.
 
 ```sh
-python3 -B games/static.py --install-player "$work/play" ad57f778aabd0ee2754c98e3c329ce93054c5cfa
+python3 -B games/restore.py "$work" "$work/projects"
+(
+  cd games
+  CGO_ENABLED=1 go run -tags go2wasm_wide . -xbp "$work/projects" -out "$work/build" > "$work/reference.json"
+  sh runner/build.sh "$work/build"
+)
+compiler=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["go2wasm"])' "$work/reference.json")
+python3 -B games/static.py --install-player "$work/play" "$compiler" "$work/build"
 python3 -B games/sources.py install "$work/scripts.zip" "$work/play"
 sh games/webcompiler/build.sh "$work/play"
 sh games/ixcompiler/build.sh "$work/play"
 node games/webcompiler/verify.cjs "$work/play"
 ```
 
-The installer keeps the SPX debugging controls at `lab.html` and installs the [player UI](player) at `index.html`. The generated `catalog.json` reports uncompressed module sizes from the released files. The two build scripts supply `compiler.wasm` and `ixcompiler.wasm` for on-device comparisons. The installer separates assets from compiled modules so live builds never download a precompiled guest. The precompiled and debug players use the same extracted guest.
+The installer keeps the SPX debugging controls at `lab.html` and installs the [player UI](player) at `index.html`. The generated `catalog.json` reports uncompressed module sizes from this build. The two build scripts supply `compiler.wasm` and `ixcompiler.wasm` for on-device comparisons. The installer separates assets from compiled modules so live builds never download a precompiled guest. The precompiled and debug players use the same extracted guest.
 
 The live meter counts at most one draw to the default WebGL framebuffer per SPX update, and only when the Guest has advanced. It samples once per second. The graph retains 30 samples and the dashed line marks 60 FPS. The session average excludes pauses and time spent on a hidden tab. Startup runs from the play request to the first measured draw. It includes loading the renderer, host and guest. These numbers vary with input, the device and browser caching. The separate benchmark page uses the controlled idle workload described below.
 
@@ -130,11 +137,13 @@ Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:1874
 
 ## Execution path and limitations
 
-The [adapter](adapter) compiles a shared Wasm scene and Scratch value library. Each guest retains the XGo-generated game and event handlers. It uses typed registration, list initializers split to fit browser limits, and a portable subset of SPX calls. The [runner](runner) uses SPX v4.0.4 and its normal `ispx_build`, `ispx_start` and `ispx_stop` browser entry points. The build adds sprite and pen hooks to a temporary source copy. Neither the upstream checkout nor the Go module cache is edited.
+The [adapter](adapter) compiles a shared Wasm scene and Scratch value library. Each guest retains the XGo-generated game and event handlers. It uses typed registration, list initializers split to fit browser limits, and a portable subset of SPX calls. The [runner](runner) uses SPX v4.0.4 and its normal `ispx_build`, `ispx_start` and `ispx_stop` browser entry points. The build adds sprite, monitor and pen hooks to a temporary source copy. Neither the upstream checkout nor the Go module cache is edited.
 
 The replacement embeds `host.wasm` and instantiates the guest through the browser WebAssembly API. It verifies that the linked modules share a memory and function table. The Go SPX driver remains separate and exchanges snapshots, input, queued operations and display events with them. The stock loader forwards JSON files, so the server carries the guest as base64 in `go2wasm.json` inside a local `game.zip`. The original loader and game files are preserved on disk.
 
-The adapter is experimental. Collision bounds, suspended events, clone timing, input and sound can differ from native SPX. Reflection-based variable monitors can be missing. Compiler success and a nonblank canvas alone do not prove that every script behaves identically.
+The adapter uses the host’s Go implementations for common XGo math selectors, string formatting and number parsing. Other math and formatting imports still go through the SDK. List access optimizations preserve index evaluation, Scratch coercion and out-of-range behavior. The browser dispatches hit tests against the current sprite pose and binds supported monitors to typed guest fields. Nonblocking broadcasts let the sender reach a yield point before listeners run. A repeated message restarts the receiver. Polling loops can continue on the next frame when they use three quarters of the 90 FPS frame budget.
+
+The adapter is experimental. Random events, script timing, clone order, sound and unsupported monitor shapes can produce different outcomes. Use the [paired screenshot diagnostic](browser/README.md#check-gameplay) to review an interaction. A successful run indicates that a guest advanced and the browser drew frames. It cannot establish that the game can be played to completion.
 
 ## History
 

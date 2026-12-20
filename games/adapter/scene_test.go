@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"go/parser"
 	"go/token"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -103,6 +104,26 @@ func TestAdaptGeneratedLists(t *testing.T) {
 	}
 }
 
+func TestAdaptListAccess(t *testing.T) {
+	const src = `package main
+type Game struct{ items, pool, ambiguous spx.List }
+type Other struct{ ambiguous int }
+func (this *Game) f(i float64) {
+ _ = this.pool.Contains(this.items.At(int(i)-1))
+ _ = scratchcompat.Equal(this.items.At(spx.Last), "-12")
+ _ = scratchcompat.Equal(this.items.At(0), "012")
+ _ = scratchcompat.Equal(this.items.At(next()), "2")
+ _ = this.pool.Contains(this.ambiguous.At(0))
+ _ = scratchcompat.Equal(this.items.At(0), dynamic())
+}`
+	got, err := adaptWithFields([]byte(src), new(bytes.Buffer), func(map[[2]string]bool) {})
+	want := strings.Replace(src, "this.pool.Contains(this.items.At(int(i)-1))", "this.pool.ContainsAt(&this.items,int(i)-1)", 1)
+	want = strings.Replace(want, `scratchcompat.Equal(this.items.At(spx.Last), "-12")`, "scratchcompat.EqualAtInt(&this.items,spx.Last,-12)", 1)
+	if err != nil || string(got) != want {
+		t.Fatalf("list access: %s, %v", got, err)
+	}
+}
+
 func TestStartupTargetOrder(t *testing.T) {
 	names := []string{"A", "B", "C", "D"}
 	z := []any{"A", map[string]any{"type": "monitor"}, "D", "B", "D"}
@@ -126,4 +147,248 @@ func(this *B) Main(){this.Stop(spx.ThisScript)}
 	if err != nil || string(got) != want {
 		t.Fatalf("adapt procedures: %s, %v", got, err)
 	}
+}
+
+// Use the actual guest scheduler. These tests depend on a script surviving
+// synchronous broadcasts, script exits, and suspension across input frames.
+func TestSharedImports(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{`import "math"
+var angle = math.Sin(math.Pi)`, `import "go2wasm.local/math"`},
+		{`import "math"
+var n = math.Cos(1) + math.Log(2)`, `import "math"`},
+		{`import "fmt"
+var msg = fmt.Sprintf("%v", 5)`, `import fmt "go2wasm.local/scene"`},
+		{`import "fmt"
+func f(){fmt.Println(fmt.Sprintf("%v", 5))}`, `import "fmt"`},
+		{`import m "math"
+var n = m.Sin(2)`, `import m "math"`},
+	} {
+		got, err := adapt([]byte("package main\n"+tc.input), new(bytes.Buffer))
+		if err != nil || !strings.Contains(string(got), tc.want) {
+			t.Fatalf("adapt(%s) = %s, %v, want %s", tc.input, got, err, tc.want)
+		}
+	}
+}
+
+func TestSceneEvents(t *testing.T) {
+	host, err := Host()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := guestEngine()
+	e.Packages[spxPath]["probe.go"] = []byte(`package spx
+func Listeners() int { return len(messages)+len(conditions) }
+func CheckPen(p *SpriteImpl) {
+	p.SetPenColor__0(HSB(50,100,100))
+	p.SetPenColor__1(PenBrightness,95)
+	p.SetPenColor__1(PenTransparency,75)
+	if p.a.Ink!=0x00f2f2 || p.a.Alpha!=0.25 { panic("pen brightness changed hue") }
+	p.SetPenColor__0(0xff00ff)
+	p.ChangePenColor(PenBrightness,-50)
+	if p.a.Ink!=0x800080 || p.a.Alpha!=1 { panic("pen color or opacity") }
+	p.SetPenColor__1(PenTransparency,120)
+	p.ChangePenColor(PenTransparency,-25)
+	if p.a.Alpha!=0.25 { panic("pen transparency range") }
+	p.ChangePenHue(10)
+	if p.a.Alpha!=0.25 { panic("pen hue delta reset alpha") }
+	p.SetPenHue(10)
+	if p.a.Alpha!=1 { panic("pen hue did not reset alpha") }
+	p.SetPenColor__0(0x000000)
+	p.SetPenColor__1(PenBrightness,100)
+	if p.a.Ink!=0xffffff { panic("gray became colored") }
+}`)
+	src := []byte(`package main
+import "github.com/goplus/spx/v4"
+import "github.com/goplus/spx/v4/pkg/scratchcompat"
+var ball spx.SpriteImpl
+var stage spx.Game
+var clicks, rounds, completed, resumed, cloned int
+var moves, joined, chain, level, observed int
+func Observed() int { return observed }
+func Moves() int { return moves }
+func Joined() int { return joined }
+func Chain() int { return chain }
+func Resumed() int { return resumed }
+func Clicks() int { return clicks }
+func Rounds() int { return rounds }
+func Completed() int { return completed }
+func Cloned() int { return cloned }
+func Listeners() int { return spx.Listeners() }
+func Clone(slot int) {
+	var clone spx.SpriteImpl
+	clone.Bind(slot, nil)
+	clone.OnCloned__0(func(){ cloned++; clone.Wait(0); cloned+=100 })
+	clone.OnClick(func(){ clicks+=10 })
+	clone.OnMsg__1("delete", func(){ clone.DeleteThisClone() })
+}
+func main() {
+	values:=spx.NewList(1,1.0000000000000002,"1","01","",nil,-1)
+	pool:=spx.NewList("",1)
+	for _,i:=range []int{-9,spx.Last,0,1,2,3,4,5,6,10} {
+		if pool.ContainsAt(&values,i)!=pool.Contains(values.At(i)) {panic("list inclusion")}
+		if scratchcompat.EqualAtInt(&values,i,1)!=scratchcompat.Equal(values.At(i),"1") {panic("exact comparison")}
+	}
+	if !pool.ContainsAt(&values,1)||scratchcompat.EqualAtInt(&values,1,1) {panic("ULP tolerance")}
+	single:=spx.NewList(-1)
+	if !scratchcompat.EqualAtInt(&single,spx.Random,-1) {panic("random index")}
+	values.Init(spx.NewValue(1))
+	if pool.ContainsAt(&values,0)!=pool.Contains(values.At(0)) {panic("nested value")}
+	spx.Project([]string{"","Ball"}, [][]string{nil, {"ball","offset","bee","full"}})
+	ball.Bind(1, Clone)
+	stage.Bind(0,nil)
+	spx.CheckPen(&ball)
+	ball.OnStart(func(){ ball.Wait(0); resumed++ })
+	stage.OnStart(func(){ stage.Wait(0); resumed+=100 })
+	stage.OnStart(func(){ stage.Stop(spx.OtherScriptsInGame); stage.Wait(0); resumed+=10 })
+	ball.OnClick(func(){ clicks++; ball.Stop(spx.ThisScript) })
+	ball.OnKey__0(spx.KeySpace, func(){ ball.BroadcastAndWait__0("loop") })
+	ball.OnMsg__1("loop",func(){
+		rounds++
+		if rounds < 3 {
+			ball.BroadcastAndWait__0("loop")
+			rounds += 100 // Superseded invocations must never resume.
+		}
+	})
+	ball.OnMsg__1("render",func(){ observed=level })
+	ball.OnStart(func(){
+		level=1
+		ball.Broadcast__0("render")
+		level++
+		ball.Wait(0)
+		level++
+	})
+	ball.OnMsg__1("destroy",func(){
+		ball.Wait(0)
+		moves++
+	})
+	ball.OnMsg__1("chain",func(){
+		chain++
+		if chain == 1 {
+			ball.BroadcastAndWait__0("slow")
+			chain += 100
+		}
+	})
+	ball.OnMsg__1("slow",func(){
+		ball.Broadcast__0("chain")
+		ball.Wait(0)
+		ball.Wait(0)
+	})
+	ball.OnStart(func(){
+		// Repeated broadcasts in separate trees restart the same registration.
+		ball.Broadcast__0("destroy")
+		ball.Broadcast__0("destroy")
+		// Restart a receiver while it is waiting on a nested broadcast.
+		// Its caller can finish without waiting for the slow child.
+		ball.BroadcastAndWait__0("chain")
+		joined++
+	})
+	ball.OnStart(func(){
+		// Read the position in the same turn, before the renderer executes.
+		ball.SetCostume__2(1)
+		ball.SetHeading(90)
+		ball.SetXpos(1000)
+		if ball.Xpos()!=253 { panic("right fence") }
+		ball.SetXpos(-1000)
+		if ball.Xpos()!=-228 { panic("left fence") }
+		ball.SetCostume__2(2)
+		ball.SetRotationStyle(spx.LeftRight)
+		ball.SetSize(4)
+		ball.SetXYpos(0,-200)
+		if ball.Ypos()!=-184 { panic("bottom fence") }
+		ball.SetCostume__2(3)
+		ball.SetSize(10)
+		if ball.Size()!=1.5 { panic("max size") }
+		ball.SetCostume__2(0)
+		ball.SetSize(0)
+		if ball.Size()!=0.5 { panic("min size") }
+		ball.SetSize(1)
+		ball.SetXYpos(0,0)
+		ball.SetHeading(-180)
+		if ball.Heading() != 180 { panic("heading") }
+		for i:=0;i<3;i++ {
+			ball.Clone__0()
+			if cloned!=i+1 { panic("missing clone startup") }
+			ball.BroadcastAndWait__0("delete")
+			completed++
+		}
+	})
+	spx.Begin()
+}`)
+	wasm, err := e.CompileGuest(map[string][]byte{"main.go": src}, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	h, err := e.NewHost(ctx, host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close(ctx)
+	g, err := h.Load(ctx, wasm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close(ctx)
+	call := func(name string, args ...uint64) {
+		t.Helper()
+		if _, err := h.Call(ctx, name, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(name string, want uint64) {
+		t.Helper()
+		if got, err := g.Call(ctx, name); err != nil || len(got) != 1 || got[0] != want {
+			t.Errorf("%s = %v, %v, want %d", name, got, err, want)
+		}
+	}
+	for i := range 2 {
+		call("Configure", uint64(i), 0, 0, 0, math.Float64bits(1), 1, 0, 0)
+	}
+	for i, b := range [][4]float64{
+		{10, 10, 0, 0},
+		{27.5, 27, -12.25, 31}, // Off-center, 2x bitmap.
+		{10, 6, -1, 1},
+		{480, 360, 0, 0},
+	} {
+		call("Bounds", 1, uint64(i), math.Float64bits(b[0]), math.Float64bits(b[1]), math.Float64bits(b[2]), math.Float64bits(b[3]), 0)
+	}
+	if _, err := g.Call(ctx, "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Dispatch(ctx, 0, 0); err != nil {
+		t.Fatal(err)
+	}
+	check("Completed", 3)
+	check("Listeners", 7)
+	check("Observed", 2)
+	check("Joined", 1)
+	check("Chain", 1)
+	frame := func(x float64, down uint64) {
+		t.Helper()
+		call("Input", math.Float64bits(x), 0, down)
+		if err := g.Dispatch(ctx, 1, 1.0/60); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call("Key", 32, 1)
+	frame(30, 1)
+	check("Resumed", 11) // Only the other stage script was cancelled.
+	check("Moves", 1)
+	check("Chain", 2)
+	check("Rounds", 1)
+	frame(0, 1) // Dragging from outside does not click the sprite.
+	check("Clicks", 0)
+	check("Rounds", 2)
+	frame(0, 0)
+	check("Rounds", 3)
+	frame(0, 1)
+	frame(0, 1)
+	check("Clicks", 1)
+	frame(0, 0)
+	frame(0, 1)
+	check("Clicks", 2)
+	check("Rounds", 3)
+	check("Chain", 2)
+	check("Cloned", 3) // Deleted clone scripts must not resume on reused slots.
 }

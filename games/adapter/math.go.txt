@@ -1,0 +1,22 @@
+// A small import surface for XGo-generated selectors. Keep the exact
+// untyped constant for compile-time evaluation of angle expressions.
+package math
+
+import host "go2wasm.local/scene"
+
+const Pi = 3.14159265358979323846264338327950288419716939937510582097494459
+
+func Sin(x float64) float64          { return host.MathSin(x) }
+func Cos(x float64) float64          { return host.MathCos(x) }
+func Atan(x float64) float64         { return host.MathAtan(x) }
+func Asin(x float64) float64         { return host.MathAsin(x) }
+func Exp(x float64) float64          { return host.MathExp(x) }
+func Tan(x float64) float64          { return host.MathTan(x) }
+func Abs(x float64) float64          { return host.MathAbs(x) }
+func Floor(x float64) float64        { return host.MathFloor(x) }
+func Ceil(x float64) float64         { return host.MathCeil(x) }
+func Sqrt(x float64) float64         { return host.MathSqrt(x) }
+func Atan2(x, y float64) float64     { return host.MathAtan2(x, y) }
+func Hypot(x, y float64) float64     { return host.MathHypot(x, y) }
+func IsInf(x float64, sign int) bool { return host.MathIsInf(x, sign) }
+func IsNaN(x float64) bool           { return host.MathIsNaN(x) }

@@ -2,7 +2,16 @@
 // module cache immutable. XGo class names belong to the guest metadata.
 package spx
 
-import "reflect"
+import (
+	"context"
+	"reflect"
+	"strings"
+
+	"github.com/goplus/spbase/mathf"
+	"github.com/goplus/spx/v4/internal/core/scratch"
+	"github.com/goplus/spx/v4/internal/engine"
+	"github.com/goplus/spx/v4/internal/engine/ui"
+)
 
 func (g *Game) RegisterGuestSprite(name string, shape Sprite) {
 	g.spriteTypes[name] = reflect.TypeOf(shape).Elem()
@@ -12,12 +21,38 @@ func (p *SpriteImpl) GuestClone() *SpriteImpl {
 	doClone(p.sprite, nil, func(clone *SpriteImpl) { result = clone })
 	return result
 }
-func (p *SpriteImpl) GuestBounds() (float64, float64) {
-	if !p.hasCostume() {
-		return 0, 0
+func (p *SpriteImpl) GuestCostumes(add func(index int, width, height, ox, oy, faceRight float64)) {
+	for i, c := range p.costumes {
+		if c != nil {
+			w, h := c.sizeInSPX()
+			ox, oy := getCostumeRenderOffset(c, p.getPivot(), 1, 1)
+			add(i, w, h, ox, oy, c.faceRight)
+		}
 	}
-	return p.currentCostume().sizeInSPX()
 }
+
+// An empty hit belongs to the stage. A hit on a different scene item
+// must never fall through to a stage click.
+func (g *Game) GuestClickTarget(x, y float64) (*SpriteImpl, bool) {
+	target := g.findClickTarget(mathf.NewVec2(x, y))
+	sprite, _ := target.(*SpriteImpl)
+	return sprite, target == nil
+}
+
+func (p *SpriteImpl) GuestOverlap(other *SpriteImpl) bool {
+	// Mirror touchingSpriteBy for this exact pair, including clone identity.
+	if p == other || !other.isTouchable() || other.isDragging() {
+		return false
+	}
+	pixels := !p.g.touchByShape
+	if a, ok := p.touchBounds(pixels); ok {
+		if b, ok := other.touchBounds(pixels); ok && !a.Intersects(b) {
+			return false
+		}
+	}
+	return other.touchingSprite(p)
+}
+
 func (p *SpriteImpl) GuestRotation() RotationStyle { return p.transform().rotationStyle }
 
 // Submit existing SPX pen commands without moving the actor three times
@@ -33,3 +68,41 @@ func (p *SpriteImpl) GuestStroke(x, y, u, v, size float64, color Color) {
 	}
 	p.g.queuePenUp(*pen.penObj)
 }
+
+func guestBinding(root reflect.Value, target, name string, appearance ui.MonitorAppearance) (monitorBinding, bool) {
+	if !root.CanAddr() {
+		return monitorBinding{}, false
+	}
+	g, ok := root.Addr().Interface().(interface {
+		GuestVariable(string, string, bool) (func() any, func(float64) bool)
+	})
+	if !ok {
+		return monitorBinding{}, false
+	}
+	list := appearance == ui.MonitorAppearanceList
+	read, write := g.GuestVariable(target, strings.TrimPrefix(name, getVarPrefix), list)
+	if read == nil {
+		return monitorBinding{}, false
+	}
+	b := monitorBinding{read: func() ui.MonitorValue {
+		v := read()
+		if list {
+			items, _ := v.([]string)
+			return ui.MonitorValue{Items: items}
+		}
+		return ui.MonitorValue{Text: scratch.ToString(v), Raw: v}
+	}}
+	if appearance == ui.MonitorAppearanceSlider {
+		b.write = write
+	}
+	return b, true
+}
+
+// Broadcast receivers may be restarted by another message in the same
+// frame. Give every blocking operation an independent SPX coroutine so
+// concurrent sounds and dialogs each resume their own guest request.
+func (g *Game) GuestAsync(run func()) {
+	engine.Go(g, func(context.Context, any) { run() })
+}
+
+func (g *Game) GuestWorldSize() (int, int) { return g.worldSize() }

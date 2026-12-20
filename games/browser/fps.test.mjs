@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
 import { monitorFrames } from '../player/fps.js'
 
@@ -99,4 +101,23 @@ test('auto uses original SPXBench recordings, the sand/water script or idle', ()
   assert.equal(inputFor(undefined, '26831455', true).info.firstTick, 105)
   assert.equal(inputFor(undefined, '30746682', true).info.kind, 'sand-water')
   assert.equal(inputFor(undefined, '257', true), null)
+})
+
+test('an explicit local replay overrides the synthetic run and can steer by mouse alone', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'spx-replay-'))
+  t.after(() => rmSync(dir, {recursive:true, force:true}))
+  const id = '30746682'
+  mkdirSync(join(dir,id))
+  const file = join(dir,id,'input-replay.json')
+  const data = JSON.parse(inputFor(undefined,id).data)
+  data.frames = data.frames.slice(0, 8)
+  data.frames[1].state.keysDown = [80]
+  writeFileSync(file, JSON.stringify(data))
+  assert.equal(inputFor(dir,id), null)
+  data.frames[3].state.mouse.x = 8
+  writeFileSync(file, JSON.stringify(data))
+  const {info} = inputFor(dir,id)
+  assert.equal(info.kind,'recording')
+  assert.equal(info.firstTick,3)
+  assert.equal(info.frames,8)
 })

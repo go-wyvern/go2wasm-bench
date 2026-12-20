@@ -58,12 +58,13 @@ function recording({ ticks, initial: start, changes }) {
 
 function inputFor(dir, id, bundled = false) {
   const file = dir && path.join(dir, id, 'input-replay.json')
-  const mixed = id === '30746682' && sandWater()
+  const local = file && fs.existsSync(file)
+  const mixed = !local && id === '30746682' && sandWater()
   const packed = bundled && require('./inputs.json')[id]
   let data
   if (mixed) data = mixed.data
   else if (packed) data = recording(packed)
-  else if (file && fs.existsSync(file)) data = fs.readFileSync(file, 'utf8')
+  else if (local) data = fs.readFileSync(file, 'utf8')
   else return null
   const { format, version, fixedTimestep, frames } = JSON.parse(data)
   if (format !== 'spx-input-replay' || version !== 1 || !(fixedTimestep > 0) ||
@@ -71,7 +72,13 @@ function inputFor(dir, id, bundled = false) {
     throw Error('Invalid SPX input replay for ' + id)
   }
   // Key P marks a capture in SPXBench. It alone is not gameplay.
-  const first = frames.findIndex(({state}) => state.buttons || state.keysDown?.some(key => key !== 80))
+  let first = frames.findIndex(({state}) => state.buttons || state.keysDown?.some(key => key !== 80))
+  // Some recordings steer entirely by moving the pointer. A static cursor
+  // and the capture key alone still count as no input.
+  if (first < 0 && local) {
+    const start = frames[0].state.mouse
+    first = frames.findIndex(({state}) => state.mouse.x !== start.x || state.mouse.y !== start.y)
+  }
   if (first < 0 || first >= frames.length - 2) return null
   const firstTick = mixed ? mixed.firstWater : first
   return { data, info: {

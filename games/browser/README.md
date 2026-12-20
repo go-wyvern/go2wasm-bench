@@ -47,7 +47,7 @@ Use `--auto` on both players to reproduce the Runner workload. The [input change
 
 Supply a directory containing `<Favorite ID>/input-replay.json` files recorded with SPX. Use the same directory for both runs. The command stores an input digest and tick range in the report. Recordings stay local. Without a directory, only the bundled sand and water routine runs. A missing recording, an empty recording or a recording with only capture-key presses yields `no_replay` and no FPS. An invalid replay file stops collection.
 
-For a quick test, use `node games/browser/measure.cjs "$work/web" "$work/xbp90" "$work/sand.json" 30746682`. [The input generator](replay.cjs) gives the intro 165 ticks, selects SAND and WATR twice each and drags across the same area. Timing starts on the first water stroke at tick 268. The final image must contain both colors inside the simulation, excluding the toolbar. This is a scripted workload. Other projects use their own recordings and start timing at the first button press or key other than the P capture marker.
+For a quick test, use `node games/browser/measure.cjs "$work/web" "$work/xbp90" "$work/sand.json" 30746682`. [The input generator](replay.cjs) gives the intro 165 ticks, selects SAND and WATR twice each and drags across the same area. Timing starts on the first water stroke at tick 268. The final image must contain both colors inside the simulation, excluding the toolbar. This is a scripted workload. A local recording takes precedence over the scripted input, including for 30746682. Timing starts at the first button press or key other than the P capture marker. For a pointer-only recording, timing starts at the first move.
 
 1. Each project gets a fresh 480 × 360 browser context in headless Chrome. The runner checks `maxFPS = 90`, loads the project with `initGame` and calls `startGame({input:{mode:'replay', data, captureKey:null}})`. An input tick advances the simulation by `fixedTimestep`. Real elapsed time comes from `performance.now()`.
 2. After each completed SPX update the meter reads the current tick. It accepts at most one draw or blit to the default WebGL framebuffer per update. The first draw in the measurement window anchors the clock. Each later draw counts one completed frame interval. The last timing point is the penultimate tick, since SPX can pause on the final tick. Both boundary ticks must be present.
@@ -56,3 +56,16 @@ For a quick test, use `node games/browser/measure.cjs "$work/web" "$work/xbp90" 
 5. The report rejects pairs with different replay digests, timing windows, browser settings or engine builds. The history view compares only recordings matching the current game and workload. Missing samples leave gaps.
 
 Use `--idle` instead of `--replay-dir` on both commands to reproduce the older startup baseline. This warms up for one second after the first frame and samples three seconds with no input. The site keeps these measurements under **No input**. A blank-canvas retry requires the same settings and unchanged game module, and cannot overwrite a valid measurement.
+
+## Check gameplay
+
+For a separate visual comparison, use the same recording and a fresh output folder on each side. This example compares a maze transition.
+
+```sh
+node games/browser/measure.cjs "$work/web" "$work/xbp90" "$work/ixgo-check.json" 211393717 \
+  --replay-dir "$SPX_REPLAY_DIR" --capture-dir "$work/ixgo-shots"
+node games/browser/measure.cjs "$work/replacement" "$work/xbp90" "$work/guest-check.json" 211393717 \
+  --guest-dir "$work/build" --replay-dir "$SPX_REPLAY_DIR" --capture-dir "$work/guest-shots"
+```
+
+Check the input SHA-256 values before comparing matching `<id>-<tick>.png` files. The first measured tick, up to 30 capture markers (P), and the last measured tick provide checkpoints. The JSON marks this diagnostic as `screenshots` and omits FPS because synchronous readback disturbs frame timing. Use a separate run without `--capture-dir` for FPS. Keep local recordings and screenshots out of the published results.

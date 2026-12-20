@@ -23,11 +23,18 @@ var linkedHost []byte
 
 type stage struct {
 	spx.Game
-	names           []string
-	sprites         []*spx.SpriteImpl
-	serial          []int
-	state, penBytes []byte
-	host, guest     js.Value
+	watches               map[[2]string]int
+	names                 []string
+	sprites               []*spx.SpriteImpl
+	serial                []int
+	state, penBytes       []byte
+	host, guest           js.Value
+	sensors               []js.Func
+	query                 [10 * 8]byte
+	sensorErr             error
+	pressed               [256]bool
+	clickTarget           *spx.SpriteImpl
+	clickStage, mouseDown bool
 }
 type actor struct {
 	spx.SpriteImpl
@@ -63,9 +70,17 @@ func buildGuest(host, wasm []byte) error {
 	if err := json.Unmarshal(raw, &s.names); err != nil {
 		return err
 	}
+	if err := s.loadMonitors(web.Get("Module"), code); err != nil {
+		return err
+	}
 	instance := web.Get("Instance")
 	s.host = instance.New(module(linkedHost)).Get("exports")
-	s.guest = instance.New(code, map[string]any{"host": s.host}).Get("exports")
+	defer func() {
+		if current != s {
+			s.releaseSensors()
+		}
+	}()
+	s.guest = instance.New(code, map[string]any{"host": s.imports()}).Get("exports")
 	for _, key := range []string{"memory", "__indirect_function_table"} {
 		if s.host.Get(key).IsUndefined() || !s.host.Get(key).Equal(s.guest.Get(key)) {
 			return fmt.Errorf("host/guest mismatch: %s", key)
@@ -82,6 +97,7 @@ func buildGuest(host, wasm []byte) error {
 func closeGuest() {
 	if g := current; g != nil {
 		current = nil
+		defer g.releaseSensors()
 		g.guest.Call("__go2wasm_close")
 	}
 }
@@ -99,12 +115,6 @@ func (g *stage) OnEngineStart() {
 	g.Game.OnEngineStart()
 }
 func (g *stage) MainEntry() {
-	g.OnMsg__0(func(name spx.MsgName, data any) {
-		if name == "go2wasm.blocking" {
-			defer reportRuntimePanic("SPX operation")
-			data.(func())()
-		}
-	})
 	g.OnStart(g.start)
 }
 func flag(v bool) int {
@@ -120,6 +130,8 @@ func (g *stage) start() {
 	defer reportRuntimePanic("go2wasm")
 	h := g.host
 	g.sprites = []*spx.SpriteImpl{nil}
+	w, hgt := g.GuestWorldSize()
+	h.Call("SetWorldSize", w, hgt)
 	h.Call("Configure", 0, 0, 0, 90, 1, 1, 2, g.BackdropIndex())
 	for i, n := range g.names {
 		p := g.GetTarget(n)
@@ -134,54 +146,72 @@ func (g *stage) start() {
 			}
 		}
 		h.Call("Configure", i+1, p.Xpos(), p.Ypos(), p.Heading(), p.Size(), flag(p.Visible()), r, p.CostumeIndex())
-		w, height := p.GuestBounds()
-		h.Call("Bounds", i+1, p.CostumeIndex(), w, height)
+		p.GuestCostumes(func(index int, w, height, ox, oy, faceRight float64) {
+			h.Call("Bounds", i+1, index, w, height, ox, oy, faceRight)
+		})
 	}
 	g.serial = make([]int, len(g.sprites))
 	h.Call("SetHour", time.Now().Hour())
+	g.input()
 	g.guest.Call("main")
+	// SPX spends up to three quarters of a frame on extra loop rounds.
+	// Use the Favorite suite's 90 FPS cap. Always finish the current
+	// iteration and resume from the next condition on the next frame.
+	const loopBudgetMS = 1000.0 * 3 / (4 * 90)
+	clock := js.Global().Get("performance")
+	h.Call("SetLoopDeadline", clock.Call("now").Float()+loopBudgetMS)
 	g.guest.Call("__go2wasm_dispatch", 0, 0)
 	g.sync()
 	for {
 		dt := g.WaitNextFrame()
 		h.Call("Advance", dt)
-		h.Call("Input", g.MouseX(), g.MouseY(), flag(g.MousePressed()))
-		for k, v := range keys {
-			h.Call("Key", k, flag(g.KeyPressed(v)))
-		}
-		for i := range h.Call("HitCount").Int() {
-			slot := h.Call("HitField", i, 0).Int()
-			if slot < 1 || slot >= len(g.sprites) || g.sprites[slot] == nil {
-				continue
-			}
-			p := g.sprites[slot]
-			first := spx.NewColor(h.Call("HitField", i, 1).Int())
-			second := h.Call("HitField", i, 2).Int()
-			var hit bool
-			if second < 0 {
-				hit = p.TouchingColor__0(first)
-			} else {
-				hit = p.TouchingColor__1(first, spx.NewColor(second))
-			}
-			h.Call("SetHit", i, flag(hit))
-		}
+		g.input()
+		h.Call("SetLoopDeadline", clock.Call("now").Float()+loopBudgetMS)
 		g.guest.Call("__go2wasm_dispatch", 1, dt)
 		g.sync()
 		js.Global().Set("ispx_guest_updates", h.Call("Updates"))
 	}
 }
 
-var keys = map[int]spx.Key{
-	32: spx.KeySpace, 37: spx.KeyLeft, 38: spx.KeyUp, 39: spx.KeyRight, 40: spx.KeyDown,
-	49: spx.Key1, 50: spx.Key2, 51: spx.Key3, 53: spx.Key5, 57: spx.Key9, 33: spx.KeyExclam, 61: spx.KeyEqual,
-	65: spx.KeyA, 67: spx.KeyC, 68: spx.KeyD, 69: spx.KeyE, 72: spx.KeyH, 73: spx.KeyI,
-	75: spx.KeyK, 77: spx.KeyM, 78: spx.KeyN, 80: spx.KeyP, 81: spx.KeyQ, 82: spx.KeyR,
-	83: spx.KeyS, 84: spx.KeyT, 87: spx.KeyW, 88: spx.KeyX, 90: spx.KeyZ,
+func (g *stage) input() {
+	x, y, down := g.MouseX(), g.MouseY(), g.MousePressed()
+	// Resolve once on the input edge, before any handler moves or hides a sprite.
+	g.clickTarget, g.clickStage = nil, false
+	if down && !g.mouseDown {
+		g.clickTarget, g.clickStage = g.GuestClickTarget(x, y)
+	}
+	g.mouseDown = down
+	g.host.Call("Input", x, y, flag(down))
+	// Keys persist in the host, so forward transitions only. Runtime
+	// KeyFromString calls can use letters and digits absent from the API constants.
+	for code, key := range keys {
+		if down := g.KeyPressed(key); down != g.pressed[code] {
+			g.host.Call("Key", code, flag(down))
+			g.pressed[code] = down
+		}
+	}
 }
 
-// A real SPX coroutine owns all mutations. A suspended Wasm event never
-// retains the engine lock or reenters Godot from a JavaScript callback.
+var keys = func() map[int]spx.Key {
+	m := map[int]spx.Key{
+		32: spx.KeySpace, 37: spx.KeyLeft, 38: spx.KeyUp, 39: spx.KeyRight, 40: spx.KeyDown,
+		33: spx.KeyExclam, 61: spx.KeyEqual,
+	}
+	for k := spx.Key0; k <= spx.Key9; k++ {
+		m[int(k)] = k
+	}
+	for k := spx.KeyA; k <= spx.KeyZ; k++ {
+		m[int(k)] = k
+	}
+	return m
+}()
+
+// Only frame sync delivers blocking operations or changes clone lifetimes.
+// Guest queries can synchronously update the pose of an existing sprite.
 func (g *stage) sync() {
+	if g.sensorErr != nil {
+		panic(g.sensorErr)
+	}
 	h := g.host
 	n := h.Call("Count").Int()
 	g.state = g.records(g.state, "Snapshot", n, 10)
@@ -206,7 +236,14 @@ func (g *stage) sync() {
 		}
 		if p == nil {
 			parent := int(f(8))
-			if parent >= len(g.sprites) || g.sprites[parent] == nil {
+			// A parent can be deleted, or its slot reused, before the first
+			// frame containing its child. Keep the child's original type.
+			if parent <= 0 || parent >= n || parent >= len(g.sprites) ||
+				g.sprites[parent] == nil || int(number(g.state, parent*10)) != proto ||
+				g.serial[parent] != int(number(g.state, parent*10+9)) {
+				parent = proto
+			}
+			if parent <= 0 || parent >= len(g.sprites) || g.sprites[parent] == nil {
 				continue
 			}
 			p = g.sprites[parent].GuestClone()
@@ -216,56 +253,45 @@ func (g *stage) sync() {
 			g.sprites[i] = p
 			g.serial[i] = serial
 		}
-		if c := int(f(7)); p.CostumeIndex() != c {
-			p.SetCostume__2(c)
-			w, height := p.GuestBounds()
-			h.Call("Bounds", proto, c, w, height)
-		}
-		if x, y := f(1), f(2); x != p.Xpos() || y != p.Ypos() {
-			p.SetXYpos(x, y)
-		}
-		if heading := f(3); heading != p.Heading() {
-			p.SetHeading(heading)
-		}
-		if size := f(4); size != p.Size() {
-			p.SetSize(size)
-		}
-		if v := f(5) != 0; v != p.Visible() {
-			if v {
-				p.Show()
-			} else {
-				p.Hide()
-			}
-		}
-		if r := rotation[int(f(6))]; r != p.GuestRotation() {
-			p.SetRotationStyle(r)
-		}
+		applyPose(p, g.state[i*80:])
 	}
-	g.actions()
 	pens := h.Call("Pens").Int()
 	g.penBytes = g.records(g.penBytes, "PenData", pens, 9)
-	for i := range pens {
+	g.actions(pens)
+	h.Call("ClearPens")
+}
+
+func (g *stage) drawPens(start, end, stampSerial int) {
+	for i := start; i < end; i++ {
 		field := func(k int) float64 { return number(g.penBytes, i*9+k) }
 		if field(0) == 0 {
 			g.Game.EraseAll()
 			continue
 		}
-		p := g.sprites[int(field(8))]
-		if p == nil {
-			continue
-		}
+		slot := int(field(8))
+		p := g.sprites[slot]
 		if field(0) == 2 {
-			x, y := p.Xpos(), p.Ypos()
-			p.SetXYpos(field(1), field(2))
-			p.Stamp()
-			p.SetXYpos(x, y)
-		} else {
+			// For a retired clone, temporarily use its prototype to draw
+			// the captured costume. Never stamp a recycled slot's sprite.
+			if p == nil || g.serial[slot] != stampSerial {
+				slot = int(field(7))
+				p = g.sprites[slot]
+			}
+			if p != nil {
+				p.SetCostume__2(int(field(6)))
+				p.SetRotationStyle(rotation[int(field(5))])
+				p.SetHeading(field(3))
+				p.SetSize(field(4))
+				p.SetXYpos(field(1), field(2))
+				p.Stamp()
+				applyPose(p, g.state[slot*80:])
+			}
+		} else if p != nil {
 			color := spx.NewColor(int(field(6)))
 			color.X_3 = field(7)
 			p.GuestStroke(field(1), field(2), field(3), field(4), field(5), color)
 		}
 	}
-	h.Call("ClearPens")
 }
 
 // Copy each array only once. Reacquire the JS view after Snapshot, as
@@ -290,4 +316,32 @@ func (g *stage) records(dst []byte, method string, n, stride int) []byte {
 }
 func number(data []byte, index int) float64 {
 	return math.Float64frombits(binary.LittleEndian.Uint64(data[8*index:]))
+}
+
+// Keep the pose used by synchronous sensing and frame publication identical.
+func applyPose(p *spx.SpriteImpl, state []byte) {
+	f := func(k int) float64 { return number(state, k) }
+	if c := int(f(7)); p.CostumeIndex() != c {
+		p.SetCostume__2(c)
+	}
+	if heading := f(3); heading != p.Heading() {
+		p.SetHeading(heading)
+	}
+	if size := f(4); size != p.Size() {
+		p.SetSize(size)
+	}
+	if v := f(5) != 0; v != p.Visible() {
+		if v {
+			p.Show()
+		} else {
+			p.Hide()
+		}
+	}
+	if r := rotation[int(f(6))]; r != p.GuestRotation() {
+		p.SetRotationStyle(r)
+	}
+	// SPX clamps the position against the transformed costume bounds.
+	if x, y := f(1), f(2); x != p.Xpos() || y != p.Ypos() {
+		p.SetXYpos(x, y)
+	}
 }

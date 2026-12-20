@@ -2,16 +2,15 @@
 package spx
 
 import (
+	"go2wasm.local/math"
 	host "go2wasm.local/scene"
-	"math"
-	"strconv"
 )
 
 func (p *SpriteImpl) Show()                  { dirty = true; p.a.Visible = true }
 func (p *SpriteImpl) Hide()                  { dirty = true; p.a.Visible = false }
 func (p *SpriteImpl) Size() float64          { return p.a.Scale }
 func (p *SpriteImpl) ChangeSize(v float64)   { p.SetSize(p.a.Scale + v) }
-func (p *SpriteImpl) SetSize(v float64)      { dirty = dirty || p.a.Visible; p.a.Scale = max(0.0, v) }
+func (p *SpriteImpl) SetSize(v float64)      { dirty = dirty || p.a.Visible; p.a.SetScale(v) }
 func (p *SpriteImpl) SetRotationStyle(s int) { p.a.Rotation = s }
 func (p *SpriteImpl) SetLayer__0(where int)  { dirty = true; p.a.Action(1, float64(where), 0, "") }
 func (p *SpriteImpl) SetLayer__1(where, n int) {
@@ -33,7 +32,7 @@ func (p *SpriteImpl) ResolveCostumeIndex(s string) int {
 			return i
 		}
 	}
-	if n, err := strconv.Atoi(s); err == nil {
+	if n, ok := host.CostumeNumber(s); ok {
 		return p.ResolveCostumeNumber(n)
 	}
 	return -1
@@ -121,39 +120,90 @@ func NewColor(c any) int {
 	v := NewValue(c)
 	s := v.String()
 	if len(s) > 0 && s[0] == '#' {
-		n, _ := strconv.ParseUint(s[1:], 16, 32)
-		return int(n)
+		return host.HexColor(s[1:])
 	}
 	return v.Int() & 0xffffff
 }
-func (p *SpriteImpl) SetPenColor__0(c int) { p.a.Ink = float64(c) }
-func (p *SpriteImpl) SetPenColor__1(k int, v float64) {
-	switch k {
-	case PenTransparency:
-		p.a.Alpha = 1 - v/100
+func (p *SpriteImpl) SetPenColor__0(c int) {
+	a := p.a
+	a.Ink = float64(c)
+	a.Alpha = 1
+	// RGB-only drawing doesn't need a conversion per stroke. A negative
+	// saturation marks the HSV components stale until a script edits one.
+	a.Saturation = -1
+}
+
+func (p *SpriteImpl) syncPenHSV() {
+	a := p.a
+	if a.Saturation >= 0 {
 		return
-	case PenBrightness:
-		p.a.Light = v
-	case PenHue:
-		p.a.Hue = v
 	}
-	p.SetPenColor__0(HSB(p.a.Hue, p.a.Saturation, p.a.Light))
+	rgb := int(a.Ink)
+	r, g, b := float64(rgb>>16&255), float64(rgb>>8&255), float64(rgb&255)
+	hi := max(r, g, b)
+	delta := hi - min(r, g, b)
+	a.Light = hi * 100 / 255
+	if delta == 0 {
+		a.Hue, a.Saturation = 0, 0
+		return
+	}
+	a.Saturation = delta * 100 / hi
+	var hue float64
+	switch hi {
+	case r:
+		hue = (g - b) / delta
+		if hue < 0 {
+			hue += 6
+		}
+	case g:
+		hue = (b-r)/delta + 2
+	default:
+		hue = (r-g)/delta + 4
+	}
+	a.Hue = hue * 100 / 6
 }
-func (p *SpriteImpl) ChangePenColor(k int, v float64) {
+
+func (p *SpriteImpl) SetPenColor__1(k int, v float64) { p.updatePenColor(k, v, false) }
+func (p *SpriteImpl) ChangePenColor(k int, v float64) { p.updatePenColor(k, v, true) }
+
+func (p *SpriteImpl) updatePenColor(k int, v float64, change bool) {
+	a := p.a
+	if k == PenTransparency {
+		if change {
+			v += (1 - a.Alpha) * 100
+		}
+		a.Alpha = 1 - min(100.0, max(0.0, v))/100
+		return
+	}
+	p.syncPenHSV()
 	switch k {
-	case PenTransparency:
-		v += (1 - p.a.Alpha) * 100
 	case PenBrightness:
-		v += p.a.Light
+		if change {
+			v += a.Light
+		}
+		a.Light = min(100.0, max(0.0, v))
 	case PenHue:
-		v += p.a.Hue
+		if change {
+			v += a.Hue
+		}
+		a.Hue = FloorMod(v, 100)
+	default:
+		return
 	}
-	p.SetPenColor__1(k, v)
+	a.Ink = float64(HSB(a.Hue, a.Saturation, a.Light))
 }
-func (p *SpriteImpl) SetPenHue(v float64)    { p.SetPenColor__1(PenHue, v/2) }
+
+func (p *SpriteImpl) SetPenHue(v float64) {
+	// Scratch's legacy "set pen color" also restores opacity.
+	p.a.Alpha = 1
+	p.SetPenColor__1(PenHue, v/2)
+}
 func (p *SpriteImpl) ChangePenHue(v float64) { p.ChangePenColor(PenHue, v/2) }
 func (p *SpriteImpl) SetPenShade(v float64) {
 	p.SetPenColor__1(PenBrightness, 100-math.Abs(FloorMod(v, 200)-100))
 }
 func (p *SpriteImpl) TouchingColor__0(c int) bool    { return p.a.Pixel(c, -1) }
 func (p *SpriteImpl) TouchingColor__1(a, b int) bool { return p.a.Pixel(a, b) }
+
+// Keep the variable address rather than the value at registration time.
+func G2Watch(id int, field any) { host.Watch(id, field) }

@@ -157,9 +157,21 @@ def player_catalog(player, commit, data):
     return result
 
 
-def install_player(player, commit):
+def install_player(player, commit, build=None):
     """Keep the release lab available while letting Pages update the UI independently."""
     here = Path(__file__).resolve().parent
+    if build is not None:
+        # Use one build for both the runtime and every guest. An old module
+        # from an asset bundle may still validate but use a different ABI.
+        build = build.resolve()
+        modules = check_player(player)
+        for key in modules:
+            path = player / "games" / (key + ".zip")
+            new = path.with_suffix(".tmp")
+            bundle(new, path, local_file(build, key + ".wasm"))
+            check_bundle(new)
+            new.replace(path)
+        shutil.copyfile(local_file(build, "ispx.wasm"), player / "ispx.wasm")
     catalog = player_catalog(player, commit, here.parent / "data")
     if not (player / "lab.html").exists():
         shutil.copyfile(player / "index.html", player / "lab.html")
@@ -197,8 +209,8 @@ def release_files(player, destination):
 
 if __name__ == "__main__":
     import sys
-    if len(sys.argv) == 4 and sys.argv[1] == "--install-player":
-        install_player(Path(sys.argv[2]), sys.argv[3])
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "--install-player":
+        install_player(Path(sys.argv[2]), sys.argv[3], Path(sys.argv[4]) if len(sys.argv) == 5 else None)
         sys.exit(0)
     if len(sys.argv) == 3 and sys.argv[1] == "--check":
         check_player(Path(sys.argv[2]))

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -65,7 +66,7 @@ func TestBuildGuest(t *testing.T) {
 	}
 	z := zip.NewWriter(f)
 	for key, body := range map[string]string{
-		"main.spx": "onStart => { }\n",
+		"main.spx": "var Score float64 = 3\nonStart => { Score += 4 }\n",
 		"Ball.spx": `@procedure
 func inner(x int) {
     wait 0
@@ -82,7 +83,7 @@ onStart => {
     penDown
 }
 `,
-		"assets/index.json":              `{"zorder":["Ball"]}`,
+		"assets/index.json":              `{"zorder":["Ball",{"type":"monitor","val":"getVar:Score"},{"type":"monitor","val":"Score"},{"type":"monitor","val":"missing"}]}`,
 		"assets/sprites/Ball/index.json": `{"costumes":[] }`,
 	} {
 		w, err := z.Create(key)
@@ -142,6 +143,22 @@ onStart => {
 	}
 	if err := guest.Dispatch(ctx, 1, 1.0/60); err != nil {
 		t.Fatal(err)
+	}
+	// The guest update and slider write must address the same live field.
+	checkScore := func(want float64) {
+		t.Helper()
+		result, err := h.Call(ctx, "WatchNumber", 0)
+		if err != nil || len(result) != 1 || math.Float64frombits(result[0]) != want {
+			t.Fatalf("WatchNumber = %v, %v, want %v", result, err, want)
+		}
+	}
+	checkScore(7)
+	if result, err := h.Call(ctx, "WatchSet", 0, math.Float64bits(18.5)); err != nil || len(result) != 1 || result[0] != 1 {
+		t.Fatalf("WatchSet = %v, %v", result, err)
+	}
+	checkScore(18.5)
+	if result, err := h.Call(ctx, "WatchSet", 1, 0); err != nil || len(result) != 1 || result[0] != 0 {
+		t.Fatalf("unexpected monitor slot: %v, %v", result, err)
 	}
 	for _, key := range []string{"Pens", "Updates"} {
 		results, err := h.Call(ctx, key)
