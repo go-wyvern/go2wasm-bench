@@ -1,7 +1,7 @@
 // Attach after startGame installs the SPX dispatcher. As in browser/measure.cjs, count at most one
 // submission to the canvas per completed SPX update. Require a new Guest
 // tick as well, so a paused script or the idle engine cannot inflate FPS.
-export function monitorFrames(win, onDraw) {
+export function monitorFrames(win, onDraw, onUpdate) {
   const canvas = win.document.getElementById('game-canvas')
   const gl = canvas?.getContext('webgl2') || canvas?.getContext('webgl')
   if (!gl || typeof win.gdspx_dispatch !== 'function') {
@@ -48,7 +48,9 @@ export function monitorFrames(win, onDraw) {
 
   try {
     wrap(win, 'gdspx_dispatch', ([event]) => {
-      if (event === 'OnEngineUpdate') pending = true
+      if (event !== 'OnEngineUpdate') return
+      pending = true
+      if (!win.document.hidden && !win.ispx_guest_error) onUpdate?.()
     })
     wrap(gl, 'bindFramebuffer', ([target, fb]) => {
       if (target !== gl.READ_FRAMEBUFFER) output = fb == null

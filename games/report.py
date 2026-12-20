@@ -80,6 +80,7 @@ def runtime(row, compiled, replacement):
         steps = row["updates"]
         if (not replay or steps != row["lastTick"] - row["firstDraw"]
                 or count > steps or len(samples) != steps or not all(map(positive, samples))
+                or (replacement and not count <= row["guestUpdates"] <= steps)
                 or not positive(duration) or not math.isclose(sum(samples), duration, abs_tol=0.01)
                 or not math.isclose(row["logicHz"], 1000 * steps / duration)
                 or not math.isclose(row["simulationSpeed"], row["logicHz"] * replay["fixedTimestep"])):
@@ -87,7 +88,8 @@ def runtime(row, compiled, replacement):
         result.update(logicElapsedMs=duration, logicHz=row["logicHz"], simulationSpeed=row["simulationSpeed"])
         if "activityCount" in row:
             n = row["activityCount"]
-            if row["id"] not in {"30746682", "257"} or type(n) is not int or n < 0:
+            if (row["id"] not in {"30746682", "257"} or type(n) is not int or n < 0
+                    or (row["id"] == "257" and n > steps)):
                 raise ValueError(f"{row['id']}: invalid observed gameplay count")
             result.update(activityCount=n, activityHz=1000 * n / duration)
     if "updatesMs" in row:

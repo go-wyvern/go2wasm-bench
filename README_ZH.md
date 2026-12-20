@@ -44,7 +44,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 切换计时口径后，概览、排序、游戏明细和历史曲线同步更新。[历史数据](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json)中缺少对应浏览器测量的提交会在曲线上留空，已有的平均 FPS、P90 FPS、`ispx.wasm` 和 `game.wasm` 体积仍可查看。
 
-[SPX 工作流](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml)在 GitHub 托管的 Linux Runner 上测试全部 54 款游戏。一次推送包含多个提交时，按 `go2wasm/main` 的第一父提交链逐个测试。每款游戏的两套后端在同一台 Runner 上依次运行，Chrome 使用软件 WebGL。[历史页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&env=runner&game=30746682#game-history)将 Runner 数据与旧的本地 Chrome 数据分开展示。
+[SPX 工作流](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml)在 GitHub 托管的 Linux Runner 上测试全部 54 款游戏。一次推送包含多个提交时，按 `go2wasm/main` 的第一父提交链逐个测试。历史页可切换 60 Hz 与 30 Hz 回放。同一游戏、同一频率的两套后端在同一台 Runner 上依次运行，Chrome 使用软件 WebGL，画布保持 480 × 360。绘制 FPS 计入向画布提交的帧，逻辑 UPS 单独统计每秒完成的 SPX 更新次数。UPS 除以回放频率，得到每秒实际推进的模拟秒数。[历史页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&env=runner&game=30746682#game-history)将 Runner 数据与旧的本地 Chrome 数据分开展示。
 
 [SPX 回放](games/browser/README.md#spx-replay)覆盖 54 款游戏，其中 21 款沿用录制操作，5 款调整了操作，28 款使用专门编写的试玩脚本。两端输入和采样窗口一致。回放失败时曲线留空。随机事件仍会造成场景差异。[沙水对照实验](https://go-wyvern.github.io/go2wasm-bench/api/sand-water.json)在同一台 Runner 上对比实时鼠标操作和固定回放，数据单列，不计入提交曲线。
 

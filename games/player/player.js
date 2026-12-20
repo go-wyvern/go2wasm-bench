@@ -72,7 +72,7 @@ function display(state, message = '') {
 // click-to-first-frame measurement. Each sample spans one visible second.
 function createMeter() {
   const samples = []
-  let started = null, elapsed = 0, count = 0, recent = 0, timer
+  let started = null, elapsed = 0, count = 0, recent = 0, updates = 0, timer
   function update() {
     const now = performance.now()
     const seconds = (now - started) / 1000
@@ -80,7 +80,8 @@ function createMeter() {
     count += recent
     elapsed += seconds
     started = now
-    recent = 0
+    $('ups').textContent = (updates / seconds).toFixed(1)
+    recent = updates = 0
     $('avg').textContent = (count / elapsed).toFixed(1)+' FPS'
     $('fps').textContent = rate.toFixed(1)
     samples.push(rate)
@@ -99,19 +100,23 @@ function createMeter() {
       if (elapsed > 0 && count) $('avg').textContent = (count / elapsed).toFixed(1)+' FPS'
     }
     started = null
-    recent = 0
-    $('fps').textContent = '—'
+    recent = updates = 0
+    $('ups').textContent = $('fps').textContent = '—'
   }
   function resume() {
     if (document.hidden || started != null) return
     started = performance.now()
     timer = setInterval(update, 1000)
   }
-  return { suspend, resume, draw() { if (started != null) recent++ } }
+  return {
+    suspend, resume,
+    draw() { if (started != null) recent++ },
+    step() { if (started != null) updates++ }
+  }
 }
 
 function clearStats() {
-  $('fps').textContent = $('avg').textContent = $('startup').textContent = '—'
+  $('ups').textContent = $('fps').textContent = $('avg').textContent = $('startup').textContent = '—'
   for (const id of ['area','line']) $(id).removeAttribute('d')
   if (live) {
     for (const id of ['guestSize','xgoTime','sceneTime','compileTime','goTotal']) $(id).textContent = '—'
@@ -360,6 +365,8 @@ async function launch() {
       } else {
         run.meter.draw()
       }
+    }, () => {
+      if (session === run && !run.paused) run.meter.step()
     })
   } catch (error) {
     fail(run,error)
@@ -540,6 +547,7 @@ function configure(data) {
   $('sourceMode').onclick = () => selectMode(true)
   if (embedded) new ResizeObserver(syncDemo).observe(document.body)
   selectMode(params.get('mode') === 'source')
+  label($('ups'), t('Completed SPX updates per second, independent of drawing','每秒完成的 SPX 逻辑更新次数，独立于绘制计数'))
   label($('fps'), t('Game frames drawn in the last second','最近一秒的游戏绘制帧率'))
   label($('graph'), t('Last 30 seconds, dashed line at 60 FPS','最近 30 秒，虚线表示 60 FPS'))
   linked(false)

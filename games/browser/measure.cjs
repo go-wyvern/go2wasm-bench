@@ -290,7 +290,10 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
       const logicElapsedMs = logicIntervals.reduce((sum, dt) => sum + dt, 0)
       const logicHz = logicIntervals.length * 1000 / logicElapsedMs
       Object.assign(progress, { logicIntervals, logicElapsedMs, logicHz, simulationSpeed: logicHz * replay.info.fixedTimestep })
-      if (probeStart != null && probeEnd != null) progress.activityCount = probeEnd - probeStart
+      if (gameId === '257' || gameId === '30746682') {
+        if (probeStart == null || probeEnd == null) return { status: 'invalid_probe' }
+        progress.activityCount = probeEnd - probeStart
+      }
       if (draws.length < 3 || firstDraw !== replay.info.firstTick || lastTick !== count - 2) {
         return { status: 'incomplete_draws', firstDraw, lastTick, frames }
       }

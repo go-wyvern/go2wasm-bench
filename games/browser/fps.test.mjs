@@ -1,14 +1,50 @@
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
-import { gameRows, suiteSizes } from '../../site/games.js'
+import { atReplayRate, gameRows, suiteSizes } from '../../site/games.js'
 import { monitorFrames } from '../player/fps.js'
 
-function fixture() {
+test('observe actual SPX activity independently of update and rendering counts', () => {
+  const window = {}
+  class GdspxFuncs {
+    gdspx_sprite_set_type_name() {}
+    gdspx_sprite_batch_update_transforms() {}
+    gdspx_pen_batch_update_commands() { return 42 }
+  }
+  runInNewContext(readFileSync(new URL('./probes.cjs', import.meta.url), 'utf8'), {window, GdspxFuncs})
+  const api = new GdspxFuncs()
+  const batch = values => ({data: new Float32Array(values), count: values.length})
+  const movement = window.installProbe('257')
+  const move = (y, visible = 1) => api.gdspx_sprite_batch_update_transforms(
+    batch([1, 0, 1, 0, y, 0, 0, 0, 0, 0, visible]))
+  api.gdspx_sprite_set_type_name(1, 0, 'Game_Numbers')
+  move(20)
+  assert.equal(movement(), 0)
+  move(15)
+  move(10)
+  assert.equal(movement(), 1)
+  move(5, 0)
+  move(0)
+  assert.equal(movement(), 1)
+  const board = window.installProbe('30746682')
+  const stroke = (op, x, y) => api.gdspx_pen_batch_update_commands(batch([1, op, 0, 0, x, y, 0, 0, 0]))
+  stroke(1, -200, 140)
+  stroke(1, -200, -100)
+  assert.equal(board(), 0)
+  stroke(2, 0, 0)
+  stroke(1, -200, 140)
+  assert.equal(stroke(1, -200, -100), 42)
+  assert.equal(board(), 1)
+  api.gdspx_pen_batch_update_commands(batch([1]))
+  assert.equal(board(), null)
+})
+
+function fixture(onUpdate) {
   const gl = {
     FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2,
     getParameter() { return null },
@@ -23,13 +59,28 @@ function fixture() {
     gdspx_dispatch(event) { return event }
   }
   const frames = []
-  const cleanup = monitorFrames(win, time => frames.push(time))
+  const cleanup = monitorFrames(win, time => frames.push(time), onUpdate)
   function tick() {
     win.ispx_guest_updates++
     assert.equal(win.gdspx_dispatch('OnEngineUpdate'), 'OnEngineUpdate')
   }
   return { gl, win, tick, frames, cleanup }
 }
+
+test('count completed updates independently of canvas submissions', () => {
+  let updates = 0
+  const {gl, win, tick, frames, cleanup} = fixture(() => updates++)
+  tick()
+  tick()
+  win.gdspx_dispatch('Other')
+  gl.drawArrays()
+  gl.drawArrays()
+  assert.equal(updates, 2)
+  assert.equal(frames.length, 1)
+  cleanup()
+  tick()
+  assert.equal(updates, 2)
+})
 
 test('only count output with a new engine update and guest tick', () => {
   const {gl, win, tick, frames} = fixture()
@@ -204,4 +255,31 @@ test('commit FPS requires the same sampling window and native prompt, not just t
     assert.equal(row.wasmFps,null)
   }
   assert.equal(gameRows(report,true,'auto')[0].wasmFps,44)
+})
+
+test('switching replay rates keeps logic, simulation speed and drawings on the same input', () => {
+  const replay = {sha256:'30hz',firstTick:30,frames:92,fixedTimestep:1/30}
+  const run = {status:'ok',fps:40,frames:60,elapsedMs:1500}
+  const original = {id:'257',wasmStatus:'ok',wasmBytes:100,replay,runtime:{ixgo:run,go2wasm:run}}
+  const runtimeConfig = {protocol:'spx-input-replay-v1',workload:'gameplay-v1'}
+  const past = {runtimeConfig,games:[original]}
+  const game = {...original,
+    replay30:replay, runtime30:{ixgo:{...run,logicHz:42,simulationSpeed:1.4},go2wasm:{status:'timeout'}},
+    replay:{sha256:'60hz',firstTick:60,frames:182,fixedTimestep:1/60},
+    runtime:{ixgo:{...run,fps:55,logicHz:54,simulationSpeed:0.9},go2wasm:{...run,logicHz:48,simulationSpeed:0.8}}}
+  const latest = {runtimeConfig:{...runtimeConfig,workload:'gameplay-v2'},games:[game]}
+  const rows = (snapshot,hz) => gameRows(atReplayRate(snapshot,hz),true,'replay',atReplayRate(latest,hz))[0]
+  const primary = rows(latest,60), legacy = rows(latest,30)
+  assert.equal(primary.ixgoFps,55)
+  assert.equal(primary.ixgoUps,54)
+  assert.equal(primary.wasmSpeed,0.8)
+  assert.equal(legacy.ixgoFps,40)
+  assert.equal(legacy.ixgoUps,42)
+  assert.equal(legacy.ixgoSpeed,1.4)
+  assert.equal(legacy.wasmUps,null)
+  assert.equal(rows(past,30).ixgoFps,40)
+  assert.equal(rows(past,30).ixgoUps,null)
+  assert.equal(rows(past,60).ixgoFps,null)
+  assert.equal(rows(past,60).wasmBytes,100)
+  assert.deepEqual(rows(latest,60),primary)
 })

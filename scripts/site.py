@@ -91,6 +91,42 @@ def check_runtime(game, replay=False):
             raise ValueError(f"{label}: invalid frame percentiles")
 
 
+def check_gameplay(game, hz):
+    source = game["replay"]
+    if not source or (hz and source["fixedTimestep"] != 1 / hz):
+        raise ValueError(f"{game['id']}: unexpected replay timestep")
+    span = source["frames"] - 2 - source["firstTick"]
+    for item in game["runtime"].values():
+        if item["status"] != "ok":
+            if {"logicHz", "simulationSpeed", "activityHz"}.intersection(item):
+                raise ValueError(f"{game['id']}: failed run carries rates")
+            continue
+        if (item["updates" if hz else "frames"] != span or item["frames"] > span
+                or item.get("buffer") != [480, 360]
+                or not isinstance(item.get("renderer"), str) or not item["renderer"]
+                or not positive_number(item.get("updateMeanMs"))
+                or not positive_number(item.get("updateP90Ms"))
+                or item["updateMeanMs"]*item["frames"] > item["elapsedMs"] + .01
+                or type(item.get("overBudget")) is not int
+                or not 0 <= item["overBudget"] <= item["frames"]):
+            raise ValueError(f"{game['id']}: invalid SPX frame diagnostics")
+        if not hz:  # Archived gameplay-v1 reports only timed draws.
+            continue
+        elapsed = item.get("logicElapsedMs")
+        if (not positive_number(elapsed) or not positive_number(item.get("logicHz"))
+                or not positive_number(item.get("simulationSpeed"))
+                or ("guestUpdates" in item and not item["frames"] <= item["guestUpdates"] <= span)
+                or not math.isclose(item["logicHz"], 1000 * span / elapsed)
+                or not math.isclose(item["simulationSpeed"], item["logicHz"] / hz)):
+            raise ValueError(f"{game['id']}: invalid logic speed")
+        if game["id"] in {"257", "30746682"}:
+            n, rate = item.get("activityCount"), item.get("activityHz")
+            if (type(n) is not int or n < 0 or type(rate) not in (int, float)
+                    or (game["id"] == "257" and n > span)
+                    or not math.isclose(rate, 1000 * n / elapsed)):
+                raise ValueError(f"{game['id']}: invalid gameplay activity")
+
+
 def check_runner(report):
     config = report.get("runtimeConfig", {})
     builds = report.get("browserCompile", {})
@@ -104,25 +140,23 @@ def check_runner(report):
             or not all(positive_int(config.get(k)) and config[k] < 2**53 for k in ("runId", "attempt"))
             or (report.get("spx"), report.get("ixgo")) != ("v4.0.4", "v1.2.6")):
         raise ValueError("invalid SPX Runner or browser metadata")
-    if config.get("workload") == "gameplay-v1":
+    if config.get("workload") in ("gameplay-v1", "gameplay-v2"):
         if idle:
             raise ValueError("unexpected idle configuration for gameplay")
         for g in report["games"]:
-            source = g.get("replay")
-            if not source or "idle" in g:
+            if not g.get("replay") or "idle" in g:
                 raise ValueError(f"{g['id']}: expected a gameplay input")
-            for item in g["runtime"].values():
-                if item["status"] != "ok":
-                    continue
-                if (item["frames"] != source["frames"] - 2 - source["firstTick"]
-                        or item.get("buffer") != [480, 360]
-                        or not isinstance(item.get("renderer"), str) or not item["renderer"]
-                        or not positive_number(item.get("updateMeanMs"))
-                        or not positive_number(item.get("updateP90Ms"))
-                        or item["updateMeanMs"]*item["frames"] > item["elapsedMs"] + .01
-                        or type(item.get("overBudget")) is not int
-                        or not 0 <= item["overBudget"] <= item["frames"]):
-                    raise ValueError(f"{g['id']}: invalid SPX frame diagnostics")
+            dual = config["workload"] == "gameplay-v2"
+            check_gameplay(g, 60 if dual else None)
+            if dual:
+                baseline = dict(g, replay=g.get("replay30"), runtime=g.get("runtime30", {}))
+                check_runtime(baseline, replay=True)
+                check_gameplay(baseline, 30)
+                fast, slow = g["replay"], baseline["replay"]
+                if (fast["kind"] != slow["kind"] or fast["frames"] - 2 != 2*(slow["frames"] - 2)
+                        or fast["firstTick"] != 2*slow["firstTick"]
+                        or fast.get("confirmTick", 0) != 2*slow.get("confirmTick", 0)):
+                    raise ValueError(f"{g['id']}: mismatched 30 and 60 Hz replays")
     elif (idle.get("warmupMs") != 1000 or idle.get("windowMs") != 3000 or idle.get("protocol")
             or any(idle.get(k) != config[k] for k in ("runner", "platform", "runId", "attempt",
                                                      "chrome", "headless", "maxFPS", "targetFPS"))):

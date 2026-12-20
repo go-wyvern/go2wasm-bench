@@ -266,3 +266,21 @@ footer{padding:15px 0 40px}
   .frame-info{grid-column:1/-1;grid-row:2}
   .frame-total span{margin-top:0}
 }
+
+/* Replay clock and logic measurements */
+.replay-picker{font-size:14px;white-space:nowrap;color:var(--mid)}
+.replay-picker select{background:var(--paper);border-color:#c6d6ff;color:var(--blue);font-weight:600}
+.sim-speed{display:block;margin-top:5px;color:var(--ink);font-weight:550}
+#results td small,.logic-panel td small{display:block;color:var(--mid);font-size:12px}
+.logic-panel{margin-top:14px}
+.logic-panel table{table-layout:fixed;white-space:normal}
+.logic-panel :is(th,td){padding:8px 12px;overflow-wrap:anywhere}
+.logic-panel :is(th,td):not(:first-child){text-align:right;font-weight:600}
+.logic-panel tbody td:nth-child(2){color:var(--blue)}
+.logic-panel tbody td:nth-child(3){color:var(--mint)}
+.logic-panel .note,.control-study .frame-heading{margin-top:10px}
+.control-study summary{font-size:14px;font-weight:550;color:var(--mid);cursor:pointer}
+@media(max-width:660px){
+  .logic-panel :is(th,td){font-size:12px;padding:8px 4px}
+  .logic-panel :is(th,td):first-child{width:32%}
+}

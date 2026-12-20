@@ -432,6 +432,31 @@ class Reports(unittest.TestCase):
         self.assertEqual(metrics["updateMeanMs"], 5)
         self.assertEqual(metrics["updateP90Ms"], 8)
         self.assertEqual(metrics["overBudget"], 3)
+        # One update produces no frame. Rate denominators are independent.
+        dual = dict(timed, id="257", logicIntervals=[20, 20, 30, 30], logicElapsedMs=100,
+                    logicHz=40, simulationSpeed=40/30, activityCount=2, frames=3, intervalCount=3,
+                    fps=37.5, intervals=[10, 20, 50], frameTimeP90Ms=50, updatesMs=[2, 3, 8])
+        measurement = convert(dual, "ok", False)
+        self.assertEqual(measurement["activityHz"], 20)
+        self.assertEqual(measurement["fps"], 37.5)
+        self.assertEqual(measurement["logicHz"], 40)
+        validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_gameplay"]
+        case = dict(id="257", replay=source, runtime={"ixgo": measurement})
+        convert(dict(dual, guestUpdates=3), "ok", True)
+        for invalid in (2, 5):
+            with self.assertRaises(ValueError):
+                convert(dict(dual, guestUpdates=invalid), "ok", True)
+        validate(case, 30)
+        with self.assertRaises(ValueError):
+            validate(case, 60)
+        for change in (dict(simulationSpeed=1), dict(logicHz=37.5), dict(logicElapsedMs=80),
+                       dict(updates=3), dict(activityCount=-1), dict(activityCount=5, activityHz=50)):
+            with self.assertRaises(ValueError):
+                convert(dict(dual, **change), "ok", False)
+            with self.assertRaises(ValueError):
+                validate(dict(case, runtime={"ixgo": dict(measurement, **change)}), 30)
+        with self.assertRaises(ValueError):
+            validate(dict(case, runtime={"ixgo": dict(measurement, buffer=[240, 180])}), 30)
         pixels = {"sand": 405, "water": 681}
         colored = dict(timed, id="30746682", input=dict(source, kind="sand-water"), materialPixels=pixels)
         confirmed = convert(colored, "ok", False)
