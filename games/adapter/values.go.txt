@@ -1,0 +1,674 @@
+/*
+ * Copyright (c) 2021 The XGo Authors (xgo.dev). All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+// Adapted from SPX v4.0.4 internal/core/scratch, internal/base/numeric and
+// runtime.go. The guest uses a shared math/rand stream and standard Go casing.
+package spx
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"math/big"
+	"math/rand"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
+)
+
+// Value stores a value with conversion and comparison helpers.
+type Value struct {
+	data any
+}
+
+// NewValue creates a Value, unwrapping one layer of Value from v.
+func NewValue(v any) Value {
+	return wrapValue(unwrapValue(v))
+}
+
+// wrapValue stores v unchanged, including any existing Value wrapper.
+func wrapValue(v any) Value {
+	return Value{data: v}
+}
+
+// Raw returns the stored value without converting its type or contents.
+func (p Value) Raw() any {
+	return p.data
+}
+
+func (p Value) Equal(otherValue any) bool {
+	return Equal(p.data, otherValue)
+}
+
+func (p Value) String() string {
+	return toString(p.data)
+}
+
+func (p Value) Int() int {
+	i, _ := toInt(p.data)
+	return i
+}
+
+func (p Value) Float() float64 {
+	f, _ := toFloat64(p.data)
+	return f
+}
+
+func (p *Value) Set(v any) {
+	if p == nil {
+		return
+	}
+	p.data = unwrapValue(v)
+}
+
+// unwrapValue unwraps one layer of Value. It uses the concrete value type so
+// pointers and other types with a Raw method retain their original behavior.
+func unwrapValue(v any) any {
+	if v, ok := v.(Value); ok {
+		return v.Raw()
+	}
+	return v
+}
+
+// toString formats Scratch numbers as JavaScript does and nil as empty text.
+// Native integers and other Go values keep their usual text representation.
+func toString(v any) string {
+	switch v := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	case float64:
+		return formatNumber(v)
+	default:
+		return fmt.Sprint(v)
+	}
+}
+
+// formatNumber uses the decimal and exponent forms of JavaScript String(number).
+func formatNumber(number float64) string {
+	magnitude := math.Abs(number)
+	switch {
+	case number == 0:
+		return "0"
+	case math.IsInf(number, 1):
+		return "Infinity"
+	case math.IsInf(number, -1):
+		return "-Infinity"
+	case magnitude >= 1e-6 && magnitude < 1e21:
+		return strconv.FormatFloat(number, 'f', -1, 64)
+	}
+	// Go pads single-digit exponents; JavaScript renders e-7, for example.
+	text := strconv.FormatFloat(number, 'e', -1, 64)
+	return strings.Replace(text, "e-0", "e-", 1)
+}
+
+// toInt converts values to int, accepting compound signs and preserving integer
+// precision. Nil becomes zero; failed conversions return zero and false.
+func toInt(v any) (int, bool) {
+	switch x := v.(type) {
+	case nil:
+		return 0, true
+	case bool:
+		if x {
+			return 1, true
+		}
+		return 0, true
+	case string:
+		return parseIntString(x)
+	}
+	return numberAsInt(v)
+}
+
+// toFloat64 converts values to float64, accepting compound signs. Nil becomes
+// zero; failed conversions return zero and false.
+func toFloat64(v any) (float64, bool) {
+	switch x := v.(type) {
+	case nil:
+		return 0, true
+	case bool:
+		if x {
+			return 1, true
+		}
+		return 0, true
+	case string:
+		return parseFloat64(normalizeSigns(x))
+	}
+	return numberAsFloat(v)
+}
+
+func parseIntString(s string) (int, bool) {
+	normalized := normalizeSigns(s)
+	if i, err := strconv.Atoi(normalized); err == nil {
+		return i, true
+	}
+
+	f, ok := parseFloat64(normalized)
+	if !ok {
+		return 0, false
+	}
+	return numberAsInt(f)
+}
+
+func normalizeSigns(s string) string {
+	s = strings.TrimSpace(s)
+	negative := false
+	i := 0
+	for i < len(s) && (s[i] == '+' || s[i] == '-') {
+		if s[i] == '-' {
+			negative = !negative
+		}
+		i++
+	}
+	rest := s[i:]
+	if negative && rest != "" {
+		return "-" + rest
+	}
+	return rest
+}
+
+// numberAsFloat converts built-in integer and floating-point values to float64.
+// Other types, including defined number types, return zero and false.
+func numberAsFloat(value any) (float64, bool) {
+	switch value := value.(type) {
+	case float64:
+		return value, true
+	case float32:
+		return float64(value), true
+	case int:
+		return float64(value), true
+	case int8:
+		return float64(value), true
+	case int16:
+		return float64(value), true
+	case int32:
+		return float64(value), true
+	case int64:
+		return float64(value), true
+	case uint:
+		return float64(value), true
+	case uint8:
+		return float64(value), true
+	case uint16:
+		return float64(value), true
+	case uint32:
+		return float64(value), true
+	case uint64:
+		return float64(value), true
+	}
+	return 0, false
+}
+
+// numberAsInt converts built-in numbers to int, truncating floats toward zero.
+// Non-finite floats, out-of-range results, and other types return zero and false.
+func numberAsInt(value any) (int, bool) {
+	switch value := value.(type) {
+	case int:
+		return value, true
+	case int8:
+		return int(value), true
+	case int16:
+		return int(value), true
+	case int32:
+		return int(value), true
+	case int64:
+		if value >= math.MinInt && value <= math.MaxInt {
+			return int(value), true
+		}
+	case uint:
+		if value <= math.MaxInt {
+			return int(value), true
+		}
+	case uint8:
+		return int(value), true
+	case uint16:
+		return int(value), true
+	case uint32:
+		if uint64(value) <= uint64(math.MaxInt) {
+			return int(value), true
+		}
+	case uint64:
+		if value <= math.MaxInt {
+			return int(value), true
+		}
+	case float32:
+		return floatToInt(float64(value))
+	case float64:
+		return floatToInt(value)
+	}
+	return 0, false
+}
+
+func floatToInt(value float64) (int, bool) {
+	value = math.Trunc(value)
+	// The exclusive upper bound is exact in float64; this also rejects NaN.
+	if !(value >= float64(math.MinInt) && value < -float64(math.MinInt)) {
+		return 0, false
+	}
+	return int(value), true
+}
+
+// parseFloat64 converts built-in numbers or parses a numeric string.
+func parseFloat64(unk any) (float64, bool) {
+	if text, ok := unk.(string); ok {
+		f, err := strconv.ParseFloat(text, 64)
+		if err != nil {
+			return 0, false
+		}
+		return f, true
+	}
+	return numberAsFloat(unk)
+}
+
+// parseNumber parses nonblank JavaScript numeric strings. Blank and invalid
+// text return (0, false), so arithmetic callers can still use the zero value.
+func parseNumber(value string) (float64, bool) {
+	value = trimNumberSpace(value)
+	switch value {
+	case "":
+		return 0, false
+	case "Infinity", "+Infinity":
+		return math.Inf(1), true
+	case "-Infinity":
+		return math.Inf(-1), true
+	}
+	if len(value) > 2 && value[0] == '0' {
+		base := 0
+		switch value[1] {
+		case 'x', 'X':
+			base = 16
+		case 'b', 'B':
+			base = 2
+		case 'o', 'O':
+			base = 8
+		}
+		if base != 0 {
+			if value[2] == '+' || value[2] == '-' {
+				return 0, false
+			}
+			integer, ok := new(big.Int).SetString(value[2:], base)
+			if !ok {
+				return 0, false
+			}
+			number, _ := integer.Float64()
+			return number, true
+		}
+	}
+	// ParseFloat supplies decimal rounding, but also accepts Go-only syntax.
+	// Restrict its alphabet to JS decimal syntax before checking the grammar.
+	for _, c := range value {
+		if !(c >= '0' && c <= '9' || c == '+' || c == '-' || c == '.' || c == 'e' || c == 'E') {
+			return 0, false
+		}
+	}
+	number, err := strconv.ParseFloat(value, 64)
+	if err != nil && !errors.Is(err, strconv.ErrRange) {
+		return 0, false
+	}
+	return number, true
+}
+
+func trimNumberSpace(value string) string {
+	return strings.TrimFunc(value, func(r rune) bool {
+		return unicode.Is(unicode.Zs, r) || r >= '\t' && r <= '\r' ||
+			r == '\u2028' || r == '\u2029' || r == '\ufeff'
+	})
+}
+
+// Special list positions retain their SPX values and types.
+const (
+	listInvalid int = -1
+	listLast    int = -2
+	listAll         = -3
+	listRandom  int = -4
+)
+
+// List stores values using 0-based indexes.
+type List struct {
+	data []any
+}
+
+// NewList copies items into a new list, unwrapping one layer of Value.
+func NewList(items ...any) List {
+	data := make([]any, len(items))
+	for i, v := range items {
+		data[i] = unwrapValue(v)
+	}
+	return List{data: data}
+}
+
+func (p *List) Init(values ...any) {
+	p.data = values
+}
+
+func (p *List) InitFrom(sourceList *List) {
+	data := make([]any, len(sourceList.data))
+	copy(data, sourceList.data)
+	p.data = data
+}
+
+func (p *List) Len() int {
+	return len(p.data)
+}
+
+// listItems returns a string snapshot without retaining the list's storage.
+func listItems(list List) []string {
+	items := make([]string, len(list.data))
+	for i, item := range list.data {
+		items[i] = toString(item)
+	}
+	return items
+}
+
+// String joins without spaces only when every item is a single UTF-16 code unit string.
+func (p *List) String() string {
+	sep := ""
+	for _, item := range p.data {
+		text, _ := unwrapValue(item).(string)
+		// A single UTF-16 code unit takes at most three UTF-8 bytes.
+		if len(text) > 3 || utf8.RuneCountInString(text) != 1 {
+			sep = " "
+			break
+		}
+	}
+	return strings.Join(listItems(*p), sep)
+}
+
+// Contains returns true if the list contains value.
+func (p *List) Contains(value any) bool {
+	return p.IndexOf(value) != listInvalid
+}
+
+// Append adds value to the end of the list.
+func (p *List) Append(value any) {
+	p.data = append(p.data, unwrapValue(value))
+}
+
+// Set sets the element at index to value.
+func (p *List) Set(index int, value any) {
+	index = getListPos(index, len(p.data))
+	if index != listInvalid {
+		p.data[index] = unwrapValue(value)
+	}
+}
+
+// Insert inserts value at index.
+func (p *List) Insert(index int, value any) {
+	index = getListPos(index, len(p.data)+1)
+	if index == listInvalid {
+		return
+	}
+	p.data = slices.Insert(p.data, index, unwrapValue(value))
+}
+
+// Delete removes the element at the specified index.
+func (p *List) Delete(index int) {
+	if index == listAll {
+		p.Clear()
+		return
+	}
+	index = getListPos(index, len(p.data))
+	if index != listInvalid {
+		p.data = append(p.data[:index], p.data[index+1:]...)
+	}
+}
+
+// At returns the Value at the specified index.
+func (p *List) At(index int) Value {
+	index = getListPos(index, len(p.data))
+	if index == listInvalid {
+		return Value{}
+	}
+	return wrapValue(p.data[index])
+}
+
+// IndexOf returns the zero-based position of the first occurrence of v in the list.
+// Returns listInvalid (-1) if v is not found.
+func (p *List) IndexOf(v any) int {
+	for i, item := range p.data {
+		if Equal(item, v) {
+			return i
+		}
+	}
+	return listInvalid
+}
+
+// Clear removes all elements from the list.
+func (p *List) Clear() {
+	p.data = p.data[:0]
+}
+
+// getListPos resolves special positions and validates the operation's range.
+// Insert includes the position after the last element in that range.
+func getListPos(i int, n int) int {
+	switch i {
+	case listLast:
+		i = n - 1
+	case listRandom:
+		if n > 0 {
+			i = int(rand.Int31n(int32(n)))
+		}
+	}
+	if i < 0 || i >= n {
+		return listInvalid
+	}
+	return i
+}
+
+// Iround returns an integer value, while math.Round returns a float value.
+func Iround(v float64) int {
+	if v >= 0 {
+		return int(v + 0.5)
+	}
+	return int(v - 0.5)
+}
+
+const maxEqualityULPs = 2
+
+// LimitPrecision rounds a coordinate when it is strictly within 1e-9 of an
+// integer. NaN and infinities pass through.
+func LimitPrecision(coordinate float64) float64 {
+	rounded := math.Round(coordinate)
+	if math.Abs(coordinate-rounded) < 1e-9 {
+		return rounded
+	}
+	return coordinate
+}
+
+// Div divides a by b, converting a NaN result to zero and preserving infinities.
+func Div(a, b float64) float64 {
+	result := a / b
+	if math.IsNaN(result) {
+		return 0
+	}
+	return result
+}
+
+// FloorMod implements Scratch's remainder adjustment: it adds divisor when
+// remainder/divisor is negative, preserving floating-point underflow behavior.
+// A zero divisor produces NaN. This follows Scratch's mod operator:
+// https://github.com/scratchfoundation/scratch-vm/blob/3070e30241c391254d94f3a98129f9e96b902631/src/blocks/scratch3_operators.js#L118-L125
+func FloorMod(dividend, divisor float64) float64 {
+	result := math.Mod(dividend, divisor)
+	if result/divisor < 0 {
+		result += divisor
+	}
+	return result
+}
+
+// Contains reports whether substr occurs in s, ignoring case.
+func Contains(s, substr string) bool {
+	return strings.Contains(strings.ToLower(s), strings.ToLower(substr))
+}
+
+// CharAt returns the rune at the 0-based index in s, or "" if out of range.
+func CharAt(s string, idx int) string {
+	if idx < 0 {
+		return ""
+	}
+	for _, r := range s {
+		if idx == 0 {
+			return string(r)
+		}
+		idx--
+	}
+	return ""
+}
+
+// Compare compares numbers when both operands are numeric, otherwise strings
+// ignoring case. It returns -1, 0, or 1 without Equal's numeric tolerance.
+// Value operands are unwrapped once.
+func Compare(v1, v2 any) int {
+	return compare(v1, v2, false)
+}
+
+// CompareExact implements Scratch comparison, with NaN operands compared as text.
+func CompareExact(v1, v2 any) int {
+	return compare(v1, v2, true)
+}
+
+// Equal compares like Compare, allowing up to two ULPs of numeric rounding error.
+// Numeric comparisons involving NaN return false.
+// Value operands are unwrapped once.
+func Equal(v1, v2 any) bool {
+	v1, v2 = unwrapValue(v1), unwrapValue(v2)
+	if n1, n2, ok := comparisonNumbers(v1, v2); ok {
+		return nearlyEqual(n1, n2)
+	}
+	return compareText(v1, v2, false) == 0
+}
+
+func compare(v1, v2 any, exact bool) int {
+	v1, v2 = unwrapValue(v1), unwrapValue(v2)
+	if n1, n2, ok := comparisonNumbers(v1, v2); ok {
+		switch {
+		case n1 < n2:
+			return -1
+		case n1 > n2:
+			return 1
+		case n1 == n2 || !exact:
+			// Legacy Compare also returns zero for unordered numbers (NaN).
+			return 0
+		}
+	}
+
+	return compareText(v1, v2, exact)
+}
+
+func compareText(v1, v2 any, exact bool) int {
+	var a, b string
+	if exact {
+		a, b = strings.ToLower(comparisonText(v1)), strings.ToLower(comparisonText(v2))
+	} else {
+		a, b = strings.ToLower(toString(v1)), strings.ToLower(toString(v2))
+	}
+	// JavaScript orders strings by UTF-16 code units, including surrogate pairs.
+	return slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b)))
+}
+
+// Scratch compares all built-in numeric types as JavaScript numbers.
+func comparisonText(value any) string {
+	if n, ok := numberAsFloat(value); ok {
+		return formatNumber(n)
+	}
+	return toString(value)
+}
+
+func nearlyEqual(a, b float64) bool {
+	if a == b {
+		return true
+	}
+	if math.IsNaN(a) || math.IsNaN(b) || math.IsInf(a, 0) || math.IsInf(b, 0) {
+		return false
+	}
+	for range maxEqualityULPs {
+		a = math.Nextafter(a, b)
+		if a == b {
+			return true
+		}
+	}
+	return false
+}
+
+func comparisonNumbers(v1, v2 any) (float64, float64, bool) {
+	// Nil compares as empty text, although arithmetic converts it to zero.
+	if v1 == nil || v2 == nil {
+		return 0, 0, false
+	}
+	n1, ok := comparisonNumber(v1)
+	if !ok {
+		return 0, 0, false
+	}
+	n2, ok := comparisonNumber(v2)
+	return n1, n2, ok
+}
+
+func comparisonNumber(value any) (float64, bool) {
+	if text, ok := value.(string); ok {
+		return parseNumber(text)
+	}
+	return toFloat64(value)
+}
+
+// RandomRange implements Scratch's random operator for scalar inputs.
+// Equal bounds do not consume random numbers. Nil represents null;
+// unsupported Go values convert to zero without being classified as integers.
+//
+// https://github.com/scratchfoundation/scratch-editor/blob/50081d95d53db1186af38a05491efb98c0f36c96/packages/scratch-vm/src/blocks/scratch3_operators.js
+func RandomRange(from, to any) float64 {
+	from, to = unwrapValue(from), unwrapValue(to)
+	low, fromInt := randomNumber(from)
+	high, toInt := randomNumber(to)
+	if low > high {
+		low, high = high, low
+	}
+	if low == high {
+		return low
+	}
+	if fromInt && toInt {
+		width := float64(high+1) - low
+		product := float64(rand.Float64() * width)
+		return low + math.Floor(product)
+	}
+	// The conversion forces multiplication to round before addition, as in JS.
+	product := float64(rand.Float64() * (high - low))
+	return product + low
+}
+
+// randomNumber keeps Cast.toNumber and Cast.isInt separate: strings containing
+// a decimal point select continuous draws even when their numeric value is whole.
+// https://github.com/scratchfoundation/scratch-editor/blob/50081d95d53db1186af38a05491efb98c0f36c96/packages/scratch-vm/src/util/cast.js
+func randomNumber(value any) (float64, bool) {
+	switch value := value.(type) {
+	case nil:
+		return 0, false
+	case string:
+		number, _ := parseNumber(value)
+		return number, !strings.ContainsRune(value, '.')
+	}
+	number, ok := toFloat64(value)
+	if !ok {
+		return 0, false
+	}
+	if math.IsNaN(number) {
+		return 0, true
+	}
+	// JS parseInt first stringifies numbers; magnitudes >= 1e21 use exponents.
+	return number, math.Trunc(number) == number && math.Abs(number) < 1e21
+}

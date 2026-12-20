@@ -2,6 +2,7 @@
 import csv
 from bisect import bisect_right
 import json
+import math
 import re
 from pathlib import Path
 import shutil
@@ -11,33 +12,122 @@ from replay import history_entry
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "public"
 API = SITE / "api"
+BACKENDS = {"ixgo": "ixgoStatus", "go2wasm": "wasmStatus"}
+PERCENTILES = {"p90Fps", "intervalCount", "frameTimeP90Ms"}
 
 
 def write(filename, obj):
     (API / filename).write_text(json.dumps(obj, ensure_ascii=False, indent=2) + "\n")
 
 
-def check_games():
-    report = json.loads((ROOT / "data/games.json").read_text())
-    if not re.fullmatch("[0-9a-f]{40}", report["go2wasm"]) or not 1 <= report["runs"] <= 100:
+def positive_int(value):
+    return type(value) is int and value > 0
+
+
+def positive_number(value):
+    return type(value) in (int, float) and math.isfinite(value) and value > 0
+
+
+def measurements(records):
+    if not isinstance(records, dict) or records.keys() - BACKENDS.keys():
+        raise ValueError("invalid benchmark backend")
+    for backend, data in records.items():
+        if (not isinstance(data, dict) or not isinstance(data.get("status"), str)
+                or not data["status"].strip()):
+            raise ValueError(f"missing {backend} benchmark status")
+        yield backend, data
+
+
+def check_runtime(game):
+    for backend, data in measurements(game.get("runtime", {})):
+        label = f"{game['id']} {backend}"
+        frames, elapsed = data.get("frames"), data.get("elapsedMs")
+        if data["status"] != "ok":
+            if ("fps" in data or PERCENTILES.intersection(data)
+                    or ("frames" in data and not positive_int(frames))
+                    or ("elapsedMs" in data and not positive_number(elapsed))):
+                raise ValueError(f"{label}: invalid measurements for failed run")
+            continue
+        if game.get(BACKENDS[backend]) != "ok":
+            raise ValueError(f"{label}: successful run requires a successful game build")
+        fps = data.get("fps")
+        if (data.get("maxFPS") != 90 or not positive_int(data.get("updates"))
+                or (backend == "go2wasm" and not positive_int(data.get("guestUpdates")))
+                # One draw can belong to the last update before the sampling window.
+                or not positive_int(frames) or frames > data["updates"] + 1
+                or not positive_number(elapsed) or not positive_number(fps)
+                or not math.isclose(fps, 1000 * frames / elapsed, rel_tol=0, abs_tol=0.05)):
+            raise ValueError(f"{label}: invalid frame rate")
+        # FPS and frame duration are ranked separately, so their P90s are not reciprocals.
+        if PERCENTILES.intersection(data) and (
+                not positive_int(data.get("intervalCount")) or data["intervalCount"] != frames - 1
+                or not positive_number(data.get("p90Fps"))
+                or not positive_number(data.get("frameTimeP90Ms"))):
+            raise ValueError(f"{label}: invalid frame percentiles")
+
+
+def check_games(archive=None):
+    report = json.loads((archive or ROOT / "data/games.json").read_text())
+    sha = report.get("go2wasm")
+    if (not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha)
+            or (archive is not None and archive.stem != sha)
+            or not positive_int(report["runs"]) or report["runs"] > 100):
         raise ValueError("invalid game benchmark metadata")
+    if archive is not None or "compilerCommitTime" in report:
+        seconds = report.get("compilerCommitTime")
+        if not positive_int(seconds) or seconds >= 10**10:
+            raise ValueError("expected compilerCommitTime in Unix seconds")
+    if any(game.get("runtime") for game in report["games"]):
+        config = report.get("runtimeConfig", {})
+        if config.get("maxFPS") != 90 or config.get("targetFPS") != 60:
+            raise ValueError("expected maxFPS 90 and targetFPS 60")
+    for backend, host in measurements(report.get("hosts", {})):
+        if "fps" in host or PERCENTILES.intersection(host):
+            raise ValueError("frame rates belong to individual game runs")
+        if host["status"] == "ok":
+            if not positive_int(host.get("bytes")):
+                raise ValueError(f"invalid {backend} host size")
+        elif "bytes" in host or not isinstance(host.get("reason"), str) or not host["reason"].strip():
+            raise ValueError(f"invalid {backend} host failure")
     rows = report["games"]
     with (ROOT / "corpus/manifest.csv").open() as f:
         inputs = list(csv.DictReader(f))
-    if len(rows) != 100 or len(set(g["id"] for g in rows)) != len(rows):
+    ids = [g["id"] for g in rows]
+    allowed = [entry["id"] for entry in inputs if entry["suite"] == "favorite"]
+    if (not ids or len(set(ids)) != len(ids) or len(allowed) != len(inputs)
+            or (archive is None and ids != allowed)):
         raise ValueError("incomplete game report")
-    if sorted(g["suite"] for g in rows) != ["extra"] * 46 + ["favorite"] * 54:
-        raise ValueError("unexpected game groups")
-    for g, entry in zip(rows, inputs, strict=True):
-        if (g["id"], g["suite"]) != (entry["id"], entry["suite"]):
-            raise ValueError("game IDs do not match manifest")
+    for g in rows:
+        if g["id"] not in allowed or g["suite"] != "favorite":
+            raise ValueError("game does not match the Favorite games manifest")
         for pair in (g, g.get("expressions", {})):
-            if (pair.get("wasmStatus") == "ok") != bool(pair.get("wasmBytes")):
+            if (pair.get("wasmStatus") == "ok") != ("wasmBytes" in pair) or (
+                    "wasmBytes" in pair and not positive_int(pair["wasmBytes"])):
                 raise ValueError("wrong Wasm size or status")
+        check_runtime(g)
+    return report
+
+
+def game_history():
+    latest = check_games()
+    reports = []
+    for path in sorted((ROOT / "data/games-history").glob("*.json")):
+        report = check_games(path)
+        committed = report["compilerCommitTime"]
+        if committed > latest.get("compilerCommitTime", 0):
+            raise ValueError("games.json must contain the latest compiler commit")
+        if report["go2wasm"] == latest["go2wasm"]:
+            if committed != latest["compilerCommitTime"]:
+                raise ValueError("inconsistent compilerCommitTime for the same commit")
+            continue
+        reports.append(report)
+    # Legacy reports without commit times are readable only as a single snapshot.
+    reports.append(latest)
+    return sorted(reports, key=lambda r: r.get("compilerCommitTime", 0))
 
 
 def main():
-    check_games()
+    games = game_history()
     shutil.copytree(ROOT / "site", SITE, dirs_exist_ok=True)
     API.mkdir(parents=True, exist_ok=True)
     history = []
@@ -64,6 +154,7 @@ def main():
     else:
         (API / "stdlib.csv").unlink(missing_ok=True)
     shutil.copyfile(ROOT / "data/games.json", API / "games.json")
+    write("games-history.json", {"history": games})
     write("packages.json", latest["packages"]["items"])
     write("latest.json", latest)
     write("history.json", history)

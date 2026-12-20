@@ -1,40 +1,59 @@
-# Local SPX compiler benchmark
+# Favorite game benchmarks
 
-The [corpus](../corpus) contains 54 SPXBench favorites and 46 additional projects. The executable reads local XBP archives. It emits only measurements, project IDs, suite names and bounded status labels. It never invokes the game's entry point or instantiates an output module.
+[Compare a game across commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) · [Local demos](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) · [Browser measurement](browser/README.md)
+
+The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. Only `ispx.wasm` changes between players. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
 
 ## Reproduce
 
-First [prepare the archives](../corpus/README.md). Use a native macOS or Linux host with Go 1.26.0. The worker uses a POSIX file descriptor to separate metrics from diagnostics. From the benchmark repository root, run these commands in the same shell as the conversion.
+Use Go 1.26.0, a C toolchain for the desktop SPX dependencies, Python 3.10+, Node.js 22+, Chrome and WebGL. [Convert the private corpus](../corpus/README.md) into `$work/xbp`, then use the same shell at the repository root. The download is the official [SPX Web runtime](https://github.com/goplus/spx/releases/tag/v4.0.4).
 
 ```sh
-cd games
-export GOTOOLCHAIN=go1.26.0
-go mod download
-go test ./...
-go run . -xbp "$work/xbp" -runs 3 > "$work/games.json"
+curl -fL https://github.com/goplus/spx/releases/download/v4.0.4/spx_web.zip -o "$work/spx_web.zip"
+echo "335d3112ec3257294f194e06489f9a3c10bfae336d44129ca9ac2e3d58285a17  $work/spx_web.zip" | shasum -a 256 -c -
+unzip -q "$work/spx_web.zip" -d "$work/web"
+npm install --prefix "$work/tools" --no-save playwright-core@1.66.1
+export NODE_PATH="$work/tools/node_modules"
+export CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+sh games/benchmark.sh "$work/xbp" "$work/web" "$work/run"
 ```
 
-For a smaller selection, pass `-manifest subset.csv` with the same columns. Run on an otherwise idle machine. Use the pinned module versions and keep the benchmark directory as the working directory, since `go list` selects dependency sources from its module graph. Only benchmark trusted local inputs. A process timeout and Go heap target do not sandbox arbitrary code.
+Pass an optional fourth argument with a full go2wasm commit SHA to measure a new revision without editing the pinned dependency. Use a fresh work directory on every run. The builder refuses to mix new Guests with existing game binaries. The command updates `data/games.json` locally and archives the preceding report by compiler SHA in `data/games-history/`. Rerunning a revision replaces its current sample. The script never pushes or publishes. Review the JSON before committing. The games require local files and are measured separately from public compiler CI.
 
-## Reading a row
+### Local player
 
-- Each project gets a fresh worker with `GOMAXPROCS=2`, a 768 MiB Go soft memory limit and a 60 s deadline. Archive loading, dependency reads and `ispx.Init` happen before timing. The root scripts are read in memory with a 16 MiB total limit. The last entry wins for duplicate script paths, and `duplicateScripts` records the collision count. Assets stay outside both compilers.
-- Every stage gets one warm-up and three measured invocations by default. The report contains the median in milliseconds. A forced GC before each invocation and interpreter release afterwards are outside the timer. A change in status between attempts is marked `unstable`.
-- **Shared frontend** — `xgoMs` covers `xgobuild.BuildFSDir` with the SPX project registered by ispx. The final generated Go source is passed unchanged to both backends. `sourceBytes` and `goBytes` track the input scripts and generated code, respectively.
-- **ixgo** — `ixgoMs` covers `ctx.LoadFile` and `ctx.NewInterp` with the same pre-registered native SPX packages and default options as [ispx.BuildFS](https://github.com/goplus/spx/blob/v4.0.4/pkg/ispx/ispx.go). It excludes resource mounting and execution.
-- **go2wasm** — `wasmMs` covers `Engine.Compile` in standalone mode. It receives real Go sources selected for `js/wasm` with cgo disabled. The compiler checks SPX and its dependencies alongside the program. There is no prelinked SPX host for this compiler yet. A successful build also has to pass wazero validation outside the timer. Only then is `wasmBytes` populated.
-- **Failures** — `wasmStatus` or `ixgoStatus` other than `ok` means any reported time is time to failure. Keep failed rows in the denominator and omit them from successful timing statistics. A common `external_decl` for `github.com/visualfc/gid.fastGet` identifies a dependency on Go runtime assembly. This is the first observed compiler error. Later errors may still exist.
+To run without the benchmark, build the local artifacts once. Skip the first four lines if the benchmark already populated `$work/run`.
 
-These paths have different dependency costs. The native ixgo build uses the host word size. The go2wasm target uses 32-bit integers and pointers. Report shared frontend and backend timings separately. A failed Wasm attempt does not measure time to produce a runnable module. No row measures rendering, execution speed or FPS.
+```sh
+python3 games/prepare.py "$work/xbp" "$work/run/xbp90"
+(cd games && CGO_ENABLED=1 GOTOOLCHAIN=go1.26.0 go run -tags go2wasm_wide . \
+  -xbp "$work/run/xbp90" -out "$work/run/build" -runs 1 > "$work/run/compiled.json")
+sh games/runner/build.sh "$work/run/build"
+python3 games/serve.py --web "$work/web" --xbp "$work/run/xbp90" --build "$work/run/build"
+```
 
-## Diagnose the SPX host independently
+Open the [demo catalog](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682), choose an ID and select a player. Alternatively open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:18747/30746682/ixgo/) and press Start. The server binds only to loopback. It can also prepare a 90 FPS copy in memory when pointed at original archives. Use only trusted game files. Code that shares a host's Wasm memory can modify its state.
 
-Run `go run . -probe-host` from this directory to call `CompileHost` on the actual SPX package without loading game archives. The command prints both compiler outcomes. It exits successfully after completing the probes even when the compiler cannot build the host.
+## What is measured
 
-With the pinned versions, normal `js/wasm` selection stops at `github.com/visualfc/gid.fastGet`, an assembly function used by SPX coroutines. A second, diagnostic-only attempt selects the same dependency’s portable `gid.go` and `gid_slow.go` implementations, which use `runtime.Stack`. It then reaches `internal/godebug.setUpdate`, an external runtime declaration imported through `archive/zip` by SPX file utilities. Neither probe affects the timed workload.
+* **Host bytes** compare raw `ispx.wasm` files. The ixgo file is the distributed player (Go 1.26.5). The replacement is built locally with Go 1.26.0, `-trimpath -ldflags='-s -w'` and includes the go2wasm host. Do not add `hostBytes` a second time. Both players load the same separate `engine.wasm`. The replacement loads precompiled scripts and omits the in-browser XGo and ixgo compiler. Its size includes that difference in capabilities.
+* **Compile milliseconds** use a fresh process per XBP. Duplicate script paths use their final entry. `xgobuild.BuildFSDir` runs once. Both measurements start with the same generated Go source. The ixgo path calls `LoadFile` and `NewInterp`. The go2wasm path compiles the scripts and SPX bindings into a Guest against an existing Host. Each backend discards a warm-up and reports the median of three runs. Loading the archive, extracting costume names, compiling the common Host, validating with wazero and writing results are outside those intervals. Failures stay out of the timing charts. These are desktop build times.
+* **Game bytes** count the full validated Guest, including the adapter and sprite metadata. Assets, the common host and the transport envelope are excluded. ixgo builds an in-memory interpreter and produces no per-game Wasm.
+* **Average FPS** counts WebGL submissions after distinct SPX updates, after one second of warm-up over a three-second idle sample in headless Chrome at 480 × 360. The denominator is actual elapsed time. Scores at or above 60 meet the average target. The summary weights each game equally. A menu or intro can be the sampled scene.
+* **P90 FPS** uses the 90th percentile of instantaneous FPS between consecutive valid draws. The separate `frameTimeP90Ms` measures the slower end of the frame-time distribution. The report builder recalculates both from local intervals. A high FPS percentile does not establish a 60 FPS minimum. The replacement also requires guest dispatch to keep advancing. This is a startup and frame-delivery test. Gameplay, interaction and visual equivalence require separate checks.
 
-## Separate arithmetic comparison
+## Execution path and limitations
 
-`expressions` is an optional microbenchmark, never a successful game build. After ixgo type-checks the generated Go file, the extractor visits its syntax tree in source order and keeps up to 128 non-overlapping numeric binary expressions. It preserves operators, numeric literals and explicit casts. Scalar variable reads, field accesses, indexing and call results become typed function parameters. Eligible expressions require one to 16 such parameters. An extracted module contains the resulting functions and an empty entry point. Both compilers receive those same bytes.
+The [adapter](adapter) compiles a shared Wasm scene and Scratch value library. Each guest retains the XGo-generated game and event handlers. It uses typed registration, list initializers split to fit browser limits, and a portable subset of SPX calls. The [runner](runner) uses SPX v4.0.4 and its normal `ispx_build`, `ispx_start` and `ispx_stop` browser entry points. The build adds sprite and pen hooks to a temporary source copy. Neither the upstream checkout nor the Go module cache is edited.
 
-The expression benchmark excludes SPX, callbacks, control flow, rendering and the cost of generating inputs. It only indicates how the two compilers handle arithmetic in small Go functions. Only compare rows where both expression statuses are `ok`. The absence of `expressions` means there were no eligible expressions or no successful ixgo build.
+The replacement embeds `host.wasm` and instantiates the guest through the browser WebAssembly API. It verifies that the linked modules share a memory and function table. The Go SPX driver remains separate and exchanges snapshots, input, queued operations and display events with them. The stock loader forwards JSON files, so the server carries the guest as base64 in `go2wasm.json` inside a local `game.zip`. The original loader and game files are preserved on disk.
+
+The adapter is experimental. Collision bounds, suspended events, clone timing, input and sound can differ from native SPX. Reflection-based variable monitors can be missing. Compiler success and a nonblank canvas alone do not prove that every script behaves identically.
+
+## History
+
+[History API](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) orders reports by the compiler commit timestamp. Select a game and any two measured commits to compare compilation, P90 FPS, player bytes and Guest bytes. Missing values leave gaps. Commits without a local run have no data point.
+
+The first two archives (10c1d44 and 361e125) preserve only the Favorite entries from the original standalone attempt. Those builds stopped at an unavailable runtime symbol, so they contribute ixgo compilation results only. The linked comparison replays 136b50e with its original 255 slots and 28990f5 with the optional 4,095-slot layout. Both use identical adapter code and the same original SPX 4.0.4 browser sample as the ixgo control. Each compiler has its own build and replacement-player run. Browser measurements include the sampled Chrome version and collection time.
+
+SPX-derived code is distributed under the [Apache 2.0 license](adapter/LICENSE.spx). Game source, game modules, assets, input archives and raw browser traces stay local.

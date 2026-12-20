@@ -1,0 +1,230 @@
+// Shared scene and input for the SPX runtime. IDs index slots in this
+// instance only. A new host is created when a different project is opened.
+package spx
+
+import (
+	"math"
+	"unsafe"
+)
+
+type Actor struct {
+	Epoch                                        int
+	ID, Proto, Rotation, Costume, Parent, Serial int
+	X, Y, Heading, Scale                         float64
+	Visible, Dead, Draw                          bool
+	Ink, Width, Alpha, Hue, Saturation, Light    float64
+}
+
+var actors []*Actor
+var bounds map[int][2]float64
+var clock, mouseX, mouseY float64
+var down bool
+var keys [256]bool
+var strokes [][9]float64
+var updates int
+
+func Configure(id int, x, y, heading, size float64, visible, rotation, costume int) {
+	if id == 0 {
+		bounds = make(map[int][2]float64)
+	}
+	if id != len(actors) {
+		panic("bad actor order")
+	}
+	a := &Actor{ID: id, Proto: id, X: x, Y: y, Heading: heading, Scale: size, Visible: visible != 0, Rotation: rotation, Costume: costume, Width: 1, Alpha: 1, Ink: 255, Saturation: 100, Light: 100}
+	actors = append(actors, a)
+}
+func Bounds(id, idx int, w, h float64) { bounds[id*65536+idx] = [2]float64{w, h} }
+func Count() int                       { return len(actors) }
+func Get(i int) *Actor                 { return actors[i] }
+
+// The bridge reads one contiguous snapshot per frame. Keep it rooted
+// until the next call. Offsets are valid only in this host's wasm32 memory.
+var snapshot [][10]float64
+
+func Snapshot() int {
+	if cap(snapshot) < len(actors) {
+		snapshot = make([][10]float64, len(actors))
+	} else {
+		snapshot = snapshot[:len(actors)]
+	}
+	for i, a := range actors {
+		visible := 0.0
+		if a.Visible {
+			visible = 1
+		}
+		proto := a.Proto
+		if a.Dead {
+			proto = -1
+		}
+		snapshot[i] = [10]float64{float64(proto), a.X, a.Y, a.Heading, a.Scale, visible, float64(a.Rotation), float64(a.Costume), float64(a.Parent), float64(a.Serial)}
+	}
+	if len(snapshot) == 0 {
+		return 0
+	}
+	return int(uintptr(unsafe.Pointer(&snapshot[0])))
+}
+func (a *Actor) Clone() int {
+	next := *a
+	sequence++
+	next.Serial = sequence
+	next.Parent = a.ID
+	for i, p := range actors {
+		if p.Dead {
+			next.ID = i
+			actors[i] = &next
+			return i
+		}
+	}
+	if len(actors) > 1024 {
+		return -1
+	}
+	next.ID = len(actors)
+	actors = append(actors, &next)
+	return next.ID
+}
+func (a *Actor) Extent(axis int) float64 {
+	b := bounds[a.Proto*65536+a.Costume]
+	return math.Abs(b[axis]*a.Scale) * 0.5
+}
+func (a *Actor) Hit(x, y float64) bool {
+	return !a.Dead && a.Visible && math.Abs(x-a.X) <= a.Extent(0) && math.Abs(y-a.Y) <= a.Extent(1)
+}
+func (a *Actor) Overlap(b *Actor) bool {
+	return a != b && a.Visible && b.Visible && !b.Dead && math.Abs(a.X-b.X) <= a.Extent(0)+b.Extent(0) && math.Abs(a.Y-b.Y) <= a.Extent(1)+b.Extent(1)
+}
+func (a *Actor) Stroke(kind int, x, y float64) {
+	if len(strokes) >= 65536 {
+		panic("pen budget exceeded")
+	}
+	strokes = append(strokes, [9]float64{float64(kind), a.X, a.Y, x, y, a.Width, a.Ink, a.Alpha, float64(a.ID)})
+}
+func (a *Actor) Move(x, y float64) {
+	if a.Draw {
+		a.Stroke(1, x, y)
+	}
+	a.X = x
+	a.Y = y
+}
+func Pens() int { return len(strokes) }
+func PenData() int {
+	if len(strokes) == 0 {
+		return 0
+	}
+	return int(uintptr(unsafe.Pointer(&strokes[0])))
+}
+func ClearPens()                    { strokes = strokes[:0] }
+func Input(x, y float64, press int) { mouseX = x; mouseY = y; down = press != 0 }
+func Key(k, v int) {
+	if k >= 0 && k < 256 {
+		keys[k] = v != 0
+	}
+}
+func Pressed(k int) bool {
+	if k == 0 {
+		for _, v := range keys {
+			if v {
+				return true
+			}
+		}
+		return false
+	}
+	return k > 0 && k < 256 && keys[k]
+}
+func MouseX() float64    { return mouseX }
+func MouseY() float64    { return mouseY }
+func Down() bool         { return down }
+func Advance(dt float64) { clock += dt }
+func Clock() float64     { return clock }
+func Updated()           { updates++ }
+func Updates() int       { return updates }
+
+var sequence int
+
+type command struct {
+	id, op int
+	x, y   float64
+	text   string
+}
+
+var ops []command
+
+func (a *Actor) Action(op int, x, y float64, text string) {
+	if len(ops) > 16384 {
+		panic("command budget")
+	}
+	ops = append(ops, command{a.ID, op, x, y, text})
+}
+func Actions() int { return len(ops) }
+func Action(i, k int) float64 {
+	c := ops[i]
+	switch k {
+	case 0:
+		return float64(c.id)
+	case 1:
+		return float64(c.op)
+	case 2:
+		return c.x
+	case 3:
+		return c.y
+	case 4:
+		return float64(len(c.text))
+	}
+	return float64(c.text[k-5])
+}
+func ClearActions() { clear(ops); ops = ops[:0] }
+
+var hour int
+
+func SetHour(h int) { hour = h }
+func Hour() int     { return hour }
+
+var answer string
+
+func ClearAnswer()     { answer = "" }
+func PushAnswer(c int) { answer += string([]byte{byte(c)}) }
+func Answer() string   { return answer }
+
+// Keep the guest task suspended while SPX handles blocking UI or sound.
+var sequenceID int
+var pending = make(map[int]bool)
+
+func (a *Actor) Request(op int, name string) int {
+	sequenceID++
+	pending[sequenceID] = true
+	a.Action(op, float64(sequenceID), 0, name)
+	return sequenceID
+}
+func Pending(id int) bool { return pending[id] }
+func Resume(id int)       { delete(pending, id) }
+
+type hit struct {
+	actor    *Actor
+	src, dst int
+	result   bool
+}
+
+var hits []hit
+
+func (a *Actor) Pixel(c, d int) bool {
+	for i := range hits {
+		h := &hits[i]
+		if h.actor == a && h.src == c && h.dst == d {
+			return h.result
+		}
+	}
+	if len(hits) < 256 {
+		hits = append(hits, hit{a, c, d, false})
+	}
+	return false
+}
+func HitCount() int { return len(hits) }
+func HitField(i, k int) int {
+	if k == 0 {
+		return hits[i].actor.ID
+	}
+	if k == 1 {
+		return hits[i].src
+	}
+	return hits[i].dst
+}
+func SetHit(i, v int) { hits[i].result = v != 0 }

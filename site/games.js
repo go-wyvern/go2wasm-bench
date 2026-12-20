@@ -1,0 +1,403 @@
+// Normalize once so the overview, histogram, ordering and table use identical samples.
+const positive = n => Number.isFinite(n) && n > 0
+const size = n => Number.isSafeInteger(n) && n > 0
+const valid = (result, value, check = positive) => result?.status === 'ok' && check(value) ? value : null
+const mean = a => a.length ? a.reduce((s,n)=>s+n,0)/a.length : null
+const met = n => n != null && n >= 60
+const low = n => n != null && n < 60
+const limits = [384,512,768,1024,2048,Infinity]
+const binOf = n => n == null ? -1 : limits.findIndex(k=>n < k*1024)
+const range = i => i === 0 ? '< '+limits[0] : i === limits.length-1 ? '≥ '+limits[i-1] : limits[i-1]+'–'+limits[i]
+
+function game(g) {
+  const stage = name => ({status:g[name+'Status'], reason:g[name+'Reason']})
+  const xgo = stage('xgo'), ixgo = stage('ixgo'), wasm = stage('wasm')
+  const ixRun = g.runtime?.ixgo, wasmRun = g.runtime?.go2wasm
+  const fps = r => size(r?.frames) && positive(r.elapsedMs) ? valid(r,r.fps) : null
+  return {
+    id:String(g.id), xgo, ixgo, wasm, ixRun, wasmRun,
+    xgoMs:valid(xgo,g.xgoMs), goBytes:valid(xgo,g.goBytes,size),
+    ixgoMs:valid(ixgo,g.ixgoMs), wasmMs:valid(wasm,g.wasmMs),
+    wasmBytes:valid(wasm,g.wasmBytes,size), ixgoFps:fps(ixRun), wasmFps:fps(wasmRun),
+    ixgoP90:valid(ixRun,ixRun?.p90Fps), wasmP90:valid(wasmRun,wasmRun?.p90Fps)
+  }
+}
+
+export function renderGames(report, { $, root, lang, t, intro, revision, esc, median, duration, bytes, table, bench, docs }) {
+  const games = report.games.filter(g=>!g.suite || g.suite==='favorite').map(game)
+  const n = games.length
+  const samples = key => games.map(g=>g[key]).filter(positive)
+  const unavailable = t('Not measured','未测量')
+  const missing = t('Incomplete measurement','数据不完整')
+  const issue = r => {
+    const s = r?.status
+    if (s==='callback_limit') return t('Callback limit exceeded','回调槽位不足')
+    if (s==='external_decl') return t('Unsupported external symbol','不支持的外部符号')
+    if (s==='guest_missing') return t('No Guest module','未生成 Guest 模块')
+    const text = !s ? unavailable : s === 'not_run' ? t('Not run','未运行') : s === 'ok' ? missing : s
+    return esc(r?.reason && r.reason !== s ? text+' · '+r.reason : text)
+  }
+  function mainIssue(results) {
+    const counts = new Map()
+    for (const r of results) {
+      const text = issue(r)
+      counts.set(text,(counts.get(text)||0)+1)
+    }
+    const [text,count] = [...counts].sort((a,b)=>b[1]-a[1])[0] || [unavailable,0]
+    return text + (count > 1 ? ' × '+count : '')
+  }
+  const engine = name => `<span class="engine">${name}</span>`
+  const cell = (name,value,unit,note) => `<div class="measure">${engine(name)}
+    <div class="big">${value ?? '—'} <small>${value == null ? '' : unit}</small></div>
+    <p class="note">${note}</p></div>`
+  const hosts = ['ixgo','go2wasm'].map(name=>{
+    const host = report.hosts?.[name]
+    const b = valid(host,host?.bytes,size)
+    return cell(name==='ixgo' ? 'ixgo · ispx.wasm' : 'go2wasm · ispx.wasm',b?.toLocaleString(lang),'B',b ? (b/1048576).toFixed(2)+' MiB' : issue(host))
+  })
+  function compare(id,title,subtitle,keys,stages,aggregate,format,unit) {
+    const paired = games.filter(g=>keys.every(key=>g[key]!=null))
+    const cells = keys.map((key,i)=>{
+      const values = samples(key)
+      const pair = aggregate(paired.map(g=>g[key]))
+      const count = `${values.length} / ${n}${t(' games',' 款')}`
+      let note = count
+      if (pair != null) note += ` · ${t('Paired','配对')} ${format(pair)} ${unit}`
+      if (!values.length) note += ' · '+mainIssue(games.map(g=>g[stages[i]]))
+      if (id === 'fps') {
+        const hits = values.filter(met).length
+        note += `<span class="fps-counts"><b>≥ 60 FPS · ${hits} / ${n}</b>
+          ${t('Below','未达标')} ${values.length-hits} · ${t('Unmeasured or failed','未测或失败')} ${n-values.length}</span>`
+      }
+      return cell(['ixgo','go2wasm'][i],values.length ? format(aggregate(values)) : null,unit,note)
+    })
+    return `<div class="compare" id="${id}">
+      <div><h3>${title}</h3><p class="note">${subtitle} · ${t('Paired','配对')} ${paired.length} / ${n}</p></div>
+      ${cells.join('')}</div>`
+  }
+  const time = v => v.toFixed(v<10 ? 3 : 2)
+  const rate = v => low(v) && v.toFixed(2)==='60.00' ? '&lt;60' : v.toFixed(2)
+  const sizes = samples('wasmBytes')
+  const counts = limits.map((_,i)=>sizes.filter(v=>binOf(v)===i).length)
+  const byID = t('Game ID','游戏编号')
+  const options = {id:byID,xgoMs:'XGo (ms)',goBytes:t('Go bytes','Go 字节'),ixgoMs:'ixgo (ms)',wasmMs:'go2wasm (ms)',
+    ixgoFps:'ixgo '+t('Avg FPS','平均 FPS'),wasmFps:'go2wasm '+t('Avg FPS','平均 FPS'),
+    ixgoP90:'ixgo P90 FPS',wasmP90:'go2wasm P90 FPS',wasmBytes:t('Guest size','Guest 体积')}
+  const fpsFilters = {
+    all:[t('All FPS results','全部帧率结果'),()=>true],
+    below:[t('Either below 60 FPS','任一引擎未达标'),g=>low(g.ixgoFps)||low(g.wasmFps)],
+    'ixgo-low':['ixgo < 60 FPS',g=>low(g.ixgoFps)],
+    'go2wasm-low':['go2wasm < 60 FPS',g=>low(g.wasmFps)],
+    met:[t('Both ≥ 60 FPS','双端均达标'),g=>met(g.ixgoFps)&&met(g.wasmFps)],
+    'ixgo-missing':['ixgo · '+t('Unmeasured or failed','未测或失败'),g=>g.ixgoFps==null],
+    'go2wasm-missing':['go2wasm · '+t('Unmeasured or failed','未测或失败'),g=>g.wasmFps==null]
+  }
+  const pick = new URL(location.href).searchParams
+  const chosen = new URLSearchParams()
+  for (const key of ['game','from','to']) if (pick.has(key)) chosen.set(key,pick.get(key))
+  const title = t('Game history by commit','按提交查看游戏历史')
+  root.innerHTML = intro(n + t(' Favorite games from SPXBench. Both engines use the same Go source generated by XGo.',
+      ' 款来自 SPXBench 的 Favorite 游戏。两个引擎使用同一份 XGo 生成的 Go 源码。'),
+    `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(report.ixgo)}</span><span>SPX ${esc(report.spx)}</span><span>${esc(report.go)} · ${esc(report.platform)}</span>`) +
+    `<section class="panel" id="comparison">
+      <div class="section-head"><h2>${t('Engine comparison','引擎对比')}</h2>
+        <div class="links"><a href="#game-history">${title} ↓</a><a href="api/games.json">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>
+      </div>
+      <div class="compare" id="hosts">
+        <div><h3>${t('Host size','宿主体积')}</h3><p class="note">${t('Raw bytes','原始字节数')}</p></div>
+        ${hosts.join('')}</div>
+      ${compare('builds',t('Build time · P50','编译耗时 · P50'),'ixgo → interp / go2wasm → Guest',
+        ['ixgoMs','wasmMs'],['ixgo','wasm'],median,time,'ms')}
+      ${compare('fps',t('Average FPS','平均帧率'),t('Equal weight per game','每款游戏等权'),
+        ['ixgoFps','wasmFps'],['ixRun','wasmRun'],mean,rate,'FPS')}
+      <div class="scope">
+        <p class="note">${t('Both configurations use the official SPX 4.0.4 renderer. The experimental go2wasm setup replaces the original ixgo ispx.wasm. The shared host is included in ispx.wasm. The Guest adapter and game scripts form a separate game.wasm.',
+          '两套配置都使用官方 SPX 4.0.4 渲染器。go2wasm 实验版替换原版 ixgo 的 ispx.wasm，共享 Host 已计入 ispx.wasm。游戏脚本与适配层单独生成 game.wasm。')}</p>
+        <p class="note">${t('With maxFPS set to 90, we measure 3 seconds without input after a 1-second warm-up. The 60 FPS threshold uses raw averages. Chrome ran near 60 Hz. A draw crossing the sampling boundary may fall outside the window. Missing and failed samples count separately.',
+          '设置 maxFPS 为 90，启动后预热 1 秒，在无输入场景下采集 3 秒。按未取整的平均值判断是否达到 60 FPS。此次 Chrome 刷新回调约 60 Hz，跨窗口绘制可能少计一帧。未测或失败的游戏单独统计。')}</p>
+      </div>
+      <p class="note">${t('Only successful measurements count. Paired values use games measured on both engines for that metric. Build times exclude XGo → Go',
+        '只统计成功的测量值。配对值只计算该指标在两个引擎上都测得结果的游戏。编译耗时不含 XGo → Go')} (P50 ${duration(median(samples('xgoMs')))})${t('.','。')}</p>
+    </section>
+    <section class="panel metrics" id="guest-sizes">
+      <div class="section-head"><div><h2>${t('Guest Wasm size distribution','Guest Wasm 体积分布')}</h2>
+        <p>${sizes.length} / ${n} ${t('full game modules','个完整游戏模块')}${sizes.length ? ' · P50 '+bytes(median(sizes)) : ''}</p></div>
+        <button type="button" id="all-sizes" hidden>${t('Clear size filter','清除体积筛选')} ×</button>
+      </div>
+      ${sizes.length ? `<div id="bins" role="group" aria-label="${t('Filter by Guest size','按 Guest 体积筛选')}">
+        ${counts.map((count,i)=>`<button type="button" data-bin="${i}" aria-controls="results" aria-pressed="false" ${count ? '' : 'disabled'}>
+          <span class="col">${count}<i style="--share:${100*count/Math.max(...counts)}%"></i></span>
+          <span>${esc(range(i))} <small>KiB</small></span></button>`).join('')}</div>
+        <p class="note details">${t('Select a bar to filter the table. Each range excludes its upper limit.',
+          '点击柱形筛选下方明细。每个区间不含上限。')}</p>` :
+        `<p class="note">${t('No successful full game build reported a Guest size. Host bytes are excluded.',
+          '暂无成功编译且记录了 Guest 体积的完整游戏。宿主体积不计入分布。')} ${mainIssue(games.map(g=>g.wasm))}</p>`}
+    </section>
+    <section class="panel" id="game-history" tabindex="-1">
+      <div class="section-head"><h2>${title}</h2>
+        <div class="links"><a href="api/games-history.json">JSON ↓</a><a href="#games">${t('All results','游戏明细')} ↓</a></div></div>
+      <div class="history-options">
+        <label>${byID}<select id="history-game">${[...games].sort((a,b)=>Number(a.id)-Number(b.id)).map(g=>
+          `<option value="${esc(g.id)}">${esc(g.id)}</option>`).join('')}</select></label>
+        <label>A · ${t('Baseline','基准提交')}<select id="history-from" disabled></select></label>
+        <label>B · ${t('Compare','对照提交')}<select id="history-to" disabled></select></label>
+      </div>
+      <p id="history-context" class="note" role="status">${t('Loading history…','加载历史记录中…')}</p>
+      <div id="game-plots"></div>
+      <p class="note details">${t('Commits run from oldest to newest. Select a point to set B. Gaps mark missing samples. P90 uses the nearest rank of instantaneous FPS calculated between consecutive valid draws. The 60 FPS filter uses averages.',
+        '提交从旧到新排列。点击图表可设置 B，缺测处断开。相邻有效绘制的时间间隔换算为瞬时 FPS，按最近秩法取 P90。60 FPS 筛选仍按平均值判断。')}</p>
+    </section>
+    <section class="panel" id="games">
+      <div class="filters"><h2>${t('Game results','游戏明细')} <span class="note" role="status" id="matches"></span></h2>
+        <input type="search" id="search" inputmode="numeric" maxlength="16" aria-label="${byID}" placeholder="${t('Find game ID','搜索游戏编号')}">
+        <select id="fps-filter" aria-label="${t('Filter by FPS','按帧率筛选')}">
+          ${Object.entries(fpsFilters).map(([v,[label]])=>`<option value="${v}">${esc(label)}</option>`).join('')}
+        </select>
+        <select id="sort" aria-label="${t('Sort by','排序方式')}">
+          ${Object.entries(options).map(([v,label])=>`<option value="${v}">${label} ${v==='id'?'↑':'↓'}</option>`).join('')}
+        </select>
+      </div>
+      <div id="results"></div>
+      <p class="note details">${t('Select a game ID to open its showcase. Each build time is the median of ', '点击游戏编号查看对应示例。编译耗时取预热后 ')}${esc(report.runs)}${t(' runs after warm-up. A dash indicates no valid sample.', ' 次测量的中位数。横线表示没有有效样本。')}</p>
+    </section>`
+
+  function outcome(g) {
+    const errors = [
+      ['XGo',g.xgo,g.xgoMs],['ixgo',g.ixgo,g.ixgoMs],['go2wasm',g.wasm,g.wasmMs && g.wasmBytes],
+      ['ixgo FPS',g.ixRun,g.ixgoFps],['go2wasm FPS',g.wasmRun,g.wasmFps],
+      ['ixgo P90',null,g.ixgoFps==null || g.ixgoP90],['go2wasm P90',null,g.wasmFps==null || g.wasmP90]
+    ].filter(([,r,value])=>value == null)
+    if (!errors.length && (g.ixRun?.retry || g.wasmRun?.retry)) return `<details><summary class="tag">${t('Retested','已复测')}</summary>
+      <p>${g.ixRun?.retry ? 'ixgo' : 'go2wasm'} · ${t('Blank first capture. A fresh run passed.','首次采样画布为纯色，重新启动后通过。')}</p></details>`
+    if (!errors.length) return `<span class="tag">${t('Complete','完整')}</span>`
+    const failed = errors.some(([,r])=>r?.status && !['ok','not_run'].includes(r.status))
+    const label = failed ? t('Failed','失败') : t('Incomplete','缺数据')
+    return `<details><summary class="tag ${failed?'fail':'absent'}">${label}</summary>${errors.map(([name,r])=>
+      `<p><b>${name}</b> · ${issue(r)}</p>`).join('')}</details>`
+  }
+  const fpsCell = (fps,r) => fps == null ? '—' : `<span title="${r.frames} ${t('frames','帧')} / ${duration(r.elapsedMs)}">${rate(fps)}</span>`
+  const search = $('search'), sort = $('sort'), fpsFilter = $('fps-filter')
+  search.value = pick.get('id') || ''
+  if (Object.hasOwn(options,pick.get('sort'))) sort.value = pick.get('sort')
+  if (Object.hasOwn(fpsFilters,pick.get('fps'))) fpsFilter.value = pick.get('fps')
+  let bin = counts[pick.get('bin')] > 0 ? Number(pick.get('bin')) : -1
+  const buttons = document.querySelectorAll('#bins button')
+  const selection = $('history-game')
+  selection.value = [pick.get('game'),search.value,games[0]?.id].find(id=>games.some(g=>g.id===id)) || ''
+  function share(hash = location.hash) {
+    const params = new URLSearchParams(chosen)
+    params.set('lang',lang)
+    if (search.value) params.set('id',search.value)
+    if (sort.value!=='id') params.set('sort',sort.value)
+    if (fpsFilter.value!=='all') params.set('fps',fpsFilter.value)
+    if (bin >= 0) params.set('bin',bin)
+    history.replaceState(null,'','?'+params+hash)
+    params.set('lang',t('zh','en'))
+    document.querySelector('.tools a').href = '?'+params+hash
+  }
+  function render() {
+    search.value = search.value.replace(/\D/g,'').slice(0,16)
+    const key = sort.value
+    const passes = fpsFilters[fpsFilter.value][1]
+    const list = games.filter(g=>passes(g) && g.id.includes(search.value) && (bin < 0 || binOf(g.wasmBytes) === bin))
+    list.sort((a,b)=>(key === 'id' ? 0 : (b[key]??-1)-(a[key]??-1)) || Number(a.id)-Number(b.id))
+    const rows = list.map(g=>[
+      `<a href="${docs}showcase.html?game=${encodeURIComponent(g.id)}">${esc(g.id)} ↗</a>
+       <button type="button" data-history="${esc(g.id)}" aria-controls="game-history">${t('History','历史')}</button>`,
+      timeOrDash(g.xgoMs),g.goBytes?.toLocaleString(lang) ?? '—',timeOrDash(g.ixgoMs),timeOrDash(g.wasmMs),
+      fpsCell(g.ixgoFps,g.ixRun),fpsCell(g.wasmFps,g.wasmRun),
+      fpsCell(g.ixgoP90,g.ixRun),fpsCell(g.wasmP90,g.wasmRun),bytes(g.wasmBytes),outcome(g)
+    ])
+    $('matches').textContent = list.length+' / '+n+(bin<0 ? '' : ' · '+range(bin)+' KiB')
+    const headers = Object.values(options).map(label=>label.replace(/^(ixgo|go2wasm) /,'$1<br>'))
+    $('results').innerHTML = rows.length ? table([...headers,t('Status','状态')],rows)
+      : `<p>${t('No games match these filters.','没有符合筛选条件的游戏。')}</p>`
+    buttons.forEach((button,i)=>button.setAttribute('aria-pressed',bin===i))
+    $('all-sizes').hidden = bin < 0
+    share()
+  }
+  selection.onchange = ()=>{
+    chosen.set('game',selection.value)
+    share('#game-history')
+  }
+  $('results').onclick = e=>{
+    const button = e.target.closest('button[data-history]')
+    if (!button) return
+    selection.value = button.dataset.history
+    selection.dispatchEvent(new Event('change'))
+    $('game-history').focus({preventScroll:true})
+    $('game-history').scrollIntoView()
+  }
+  const timeOrDash = value => value == null ? '—' : time(value)
+  buttons.forEach((button,i)=>button.onclick=()=>{bin=bin===i ? -1 : i; render()})
+  $('all-sizes').onclick=()=>{bin=-1; render()}
+  search.oninput = sort.onchange = fpsFilter.onchange = render
+  render()
+  if (n) gameHistory(report, { $, lang, t, esc, revision, issue, selection, chosen, share })
+}
+
+// Reports arrive in commit order. A missing measurement occupies its own
+// position on the x axis, including when a game was absent from an old run.
+async function gameHistory(current, { $, lang, t, esc, revision, issue, selection, chosen, share }) {
+  const from = $('history-from'), to = $('history-to'), plots = $('game-plots')
+  let archive, offline = false
+  try {
+    const response = await fetch('api/games-history.json')
+    if (!response.ok) throw new Error()
+    archive = (await response.json()).history
+    if (!Array.isArray(archive) || !archive.length ||
+        archive.some(r=>!Array.isArray(r.games) || !/^[a-f0-9]{40}$/.test(r.go2wasm))) throw new Error()
+  } catch {
+    archive = [current]
+    offline = true
+  }
+  const last = archive.length-1
+  const ids = archive.map(r=>r.go2wasm)
+  const sha = i=>esc(ids[i].slice(0,7))
+  for (const control of [from,to]) {
+    ids.forEach((id,i)=>control.add(new Option(`${i+1} · ${id.slice(0,7)}`,id)))
+    control.disabled = !last
+  }
+  to.value = ids.includes(chosen.get('to')) ? chosen.get('to') : ids[last]
+  from.value = ids.includes(chosen.get('from')) ? chosen.get('from') : ids[Math.max(0,to.selectedIndex-1)]
+  if (last && from.value===to.value) from.selectedIndex = to.selectedIndex===0 ? 1 : to.selectedIndex-1
+  const metrics = [
+    ['build',t('Build time · P50','编译耗时 · P50'),'ms',['ixgoMs','wasmMs']],
+    ['p90','P90 FPS','FPS',['ixgoP90','wasmP90']],
+    ['host','ispx.wasm','B',['ixgoHost','wasmHost']],
+    ['guest','game.wasm','B',['wasmBytes']]
+  ]
+  const series = {ixgoMs:'ixgo',wasmMs:'wasm',ixgoP90:'ixRun',wasmP90:'wasmRun',
+    ixgoHost:'ixgoFile',wasmHost:'wasmFile',wasmBytes:'wasm'}
+  function read(report) {
+    const row = report.games.find(g=>String(g.id)===selection.value && (!g.suite || g.suite==='favorite'))
+    const ixgoFile = report.hosts?.ixgo, wasmFile = report.hosts?.go2wasm
+    return {...(row ? game(row) : {}),ixgoFile,wasmFile,
+      ixgoHost:valid(ixgoFile,ixgoFile?.bytes,size),wasmHost:valid(wasmFile,wasmFile?.bytes,size)}
+  }
+  function reason(point,key) {
+    if (!point.id && !key.endsWith('Host')) return t('Game absent','未收录该游戏')
+    const result = point[series[key]]
+    if (key.endsWith('P90') && ['guest_missing','not_run'].includes(result?.status) && point.wasm?.status !== 'ok' && key==='wasmP90') return issue(point.wasm)
+    if (key.endsWith('P90') && (!result || result.status==='ok')) return t('P90 not recorded','未记录 P90')
+    return issue(result)
+  }
+  const format = (value,unit)=>unit==='B' ? value.toLocaleString(lang)+' B' :
+    value.toFixed(unit==='ms' && value<10 ? 3 : 2)+' '+unit
+  const label = key => key.startsWith('ixgo') ? 'ixgo' : 'go2wasm'
+  function changed(a,b,unit) {
+    if (a == null || b == null) return '—'
+    const change = b-a
+    if (change===0) return t('Same','不变')
+    const sign = change>0 ? '+' : '−'
+    const pct = Math.abs(change/a)*100
+    const diff = sign+(pct<.01 ? '&lt;0.01' : pct.toFixed(2))+'%'
+    return `<span title="${sign}${format(Math.abs(change),unit)}">${diff}</span>`
+  }
+  function readings(key,unit,a,b) {
+    const value = p=>p[key] == null ? `<span class="unavailable">— ${reason(p,key)}</span>` : format(p[key],unit)
+    return `<tr><th scope="row"><span class="engine ${label(key)}">${label(key)}</span></th>
+      ${last ? `<td>${value(a)}</td>` : ''}
+      <td>${value(b)}</td>${last ? `<td>${changed(a[key],b[key],unit)}</td>` : ''}</tr>`
+  }
+
+  let points
+  function drawCharts() {
+    for (const [name,title,unit,keys] of metrics) {
+      const svg = $('history-'+name).querySelector('svg')
+      const width = Math.max(svg.clientWidth,220), start = 58, end = width-26
+      const base = 120, top = 14
+      const x = i=>last ? start+(end-start)*i/last : (start+end)/2
+      const values = points.flatMap(p=>keys.map(k=>p[k])).filter(positive)
+      const max = values.length ? Math.max(...values) : 1, min = values.length ? Math.min(...values) : 0
+      const factor = unit!=='B' ? 1 : max>=1048576 ? 1048576 : max>=1024 ? 1024 : 1
+      const axisUnit = factor===1048576 ? 'MiB' : factor===1024 ? 'KiB' : unit
+      $('history-'+name).querySelector('small').textContent = values.length && unit!=='FPS' ? axisUnit : ''
+      const span = Math.max(max-min,max*.04)
+      const lower = Math.max(0,(max+min)/2-span*.64), upper = (max+min)/2+span*.64
+      const y = v=>base-(base-top)*(v-lower)/(upper-lower)
+      const ticks = [0,1,2].map(i=>{
+        const v = lower+(upper-lower)*i/2
+        return `<line x1="${start}" x2="${end}" y1="${y(v)}" y2="${y(v)}"/>
+          <text x="${start-9}" y="${y(v)+4}" text-anchor="end">${Number((v/factor).toPrecision(4))}</text>`
+      })
+      const n = Math.max(1,Math.floor((end-start)/84))
+      const indices = new Set(Array.from({length:n+1},(_,i)=>Math.round(i*last/n)))
+      const marks = [...indices].map(i=>`<text x="${x(i)}" y="143" text-anchor="middle">${sha(i)}</text>`)
+      const paths = keys.map(key=>{
+        let line = '', dots = '', join = false
+        points.forEach((p,i)=>{
+          const v = p[key]
+          if (v==null) {join=false;return}
+          line += `${join?'L':'M'}${x(i)} ${y(v)} `
+          join = true
+          const active = i===to.selectedIndex || (last && i===from.selectedIndex)
+          dots += `<circle cx="${x(i)}" cy="${y(v)}" r="${active?4.5:3}"><title>${sha(i)} · ${label(key)} · ${format(v,unit)}</title></circle>`
+        })
+        return `<g class="${label(key)}"><path d="${line}" fill="none"/>${dots}</g>`
+      })
+      const guides = [from,to].map(control=>{
+        if (!last && control===from) return ''
+        const cx = x(control.selectedIndex)
+        return `<line class="guide" x1="${cx}" x2="${cx}" y1="${top}" y2="${base}"/>`
+      })
+      const empty = t('No measurements','暂无测量值')
+      svg.setAttribute('viewBox',`0 0 ${width} 154`)
+      svg.setAttribute('aria-label',title+' · '+axisUnit)
+      svg.innerHTML = marks.join('')+(values.length ?
+        ticks.join('')+guides.join('')+paths.join('') :
+        `<text x="${width/2}" y="74" text-anchor="middle">${empty}</text>`)
+      svg.onclick = event=>{
+        if (!last) return
+        const dx = event.clientX-svg.getBoundingClientRect().left-start
+        const i = Math.max(0,Math.min(last,Math.round(dx*last/(end-start))))
+        if (i===from.selectedIndex) from.value = to.value
+        to.selectedIndex = i
+        refresh(true)
+      }
+    }
+  }
+  function refresh(shareChanges=false) {
+    points = archive.map(read)
+    const a = from.selectedIndex, b = to.selectedIndex
+    $('history-context').innerHTML = (offline ? t('Archive unavailable. Showing the current report. ','历史归档暂不可用，展示当前报告。') : '')+
+      (last ? `A ${revision(ids[a])} → B ${revision(ids[b])} · ${archive.length} ${t('commits','次提交')}` :
+        `${revision(ids[b])} · ${t('One recorded commit. Changes require a second commit.','仅有一次提交，暂不计算变化。')}`)
+    const left = archive[a].runtimeConfig?.measuredAt?.ixgo
+    const right = archive[b].runtimeConfig?.measuredAt?.ixgo
+    if (last && left && left === right && archive[a].hosts?.ixgo?.sha256 === archive[b].hosts?.ixgo?.sha256) {
+      $('history-context').append(t(' · Same ixgo browser sample for A and B',' · A 和 B 共用同一次 ixgo 浏览器测量'))
+    }
+    plots.innerHTML = metrics.map(([name,title,unit,keys])=>
+      `<section id="history-${name}"><h3>${title} <small></small></h3><svg role="img"></svg>
+        <table aria-label="${title}"><thead><tr><th scope="col">${t('Engine','引擎')}</th>
+          ${last ? `<th scope="col">A</th><th scope="col">B</th><th scope="col">${t('Change','变化')}</th>` :
+            `<th scope="col">${sha(b)}</th>`}</tr></thead>
+        <tbody>${keys.map(k=>readings(k,unit,points[a],points[b])).join('')}</tbody></table></section>`).join('')
+    drawCharts()
+    if (shareChanges) {
+      chosen.set('game',selection.value)
+      if (last) {
+        chosen.set('from',from.value)
+        chosen.set('to',to.value)
+      }
+      share('#game-history')
+    }
+  }
+  function change(control,other) {
+    if (control.value===other.value) other.selectedIndex = control.selectedIndex ? control.selectedIndex-1 : 1
+    refresh(true)
+  }
+  from.onchange = ()=>change(from,to)
+  to.onchange = ()=>change(to,from)
+  selection.onchange = ()=>refresh(true)
+  refresh()
+  let previousWidth = plots.clientWidth
+  new ResizeObserver(()=>{
+    if (plots.clientWidth!==previousWidth) {
+      previousWidth = plots.clientWidth
+      drawCharts()
+    }
+  }).observe(plots)
+  if (location.hash==='#game-history' || location.hash==='#games') $(location.hash.slice(1)).scrollIntoView()
+}

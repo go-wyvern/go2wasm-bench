@@ -1,0 +1,280 @@
+// Package adapter compiles a complete XGo-generated game and its SPX event
+// bindings as a linked guest. Sprite handlers and their script bodies remain in the guest.
+package adapter
+
+import (
+	"bytes"
+	"embed"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"go/ast"
+	"go/constant"
+	"go/parser"
+	"go/token"
+	"strconv"
+
+	"github.com/go-wyvern/go2wasm"
+)
+
+//go:embed *.go.txt
+var library embed.FS
+
+const spxPath = "github.com/goplus/spx/v4"
+
+func files(names ...string) map[string][]byte {
+	m := map[string][]byte{}
+	for _, n := range names {
+		f := n + ".go"
+		data, err := library.ReadFile(f + ".txt")
+		if err != nil {
+			panic(err)
+		}
+		m[f] = data
+	}
+	return m
+}
+
+// Host builds the shared scene and Scratch value implementation.
+func Host() ([]byte, error) {
+	e := go2wasm.New()
+	e.HostPath = "go2wasm.local/scene"
+	return e.CompileHost(files("world", "values"))
+}
+
+// Sprites reads XGo sprite registration order from the generated entry.
+func Sprites(src []byte) ([]string, error) {
+	f, err := parser.ParseFile(token.NewFileSet(), "main.go", src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	// Preserve XGo's object order, which differs from the project's z-order.
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Recv == nil || fn.Name.Name != "Main" {
+			continue
+		}
+		a, ok := fn.Recv.List[0].Type.(*ast.StarExpr)
+		if !ok {
+			continue
+		}
+		recv, ok := a.X.(*ast.Ident)
+		if !ok || recv.Name != "Game" {
+			continue
+		}
+		refs := map[string]string{}
+		for _, stmt := range fn.Body.List {
+			if assign, ok := stmt.(*ast.AssignStmt); ok && len(assign.Rhs) == 1 {
+				id, ok := assign.Lhs[0].(*ast.Ident)
+				if !ok {
+					continue
+				}
+				addr, ok := assign.Rhs[0].(*ast.UnaryExpr)
+				if !ok || addr.Op != token.AND {
+					continue
+				}
+				lit, ok := addr.X.(*ast.CompositeLit)
+				if !ok {
+					continue
+				}
+				if name, ok := lit.Type.(*ast.Ident); ok {
+					refs[id.Name] = name.Name
+				}
+			}
+			st, ok := stmt.(*ast.ExprStmt)
+			if !ok {
+				continue
+			}
+			call, ok := st.X.(*ast.CallExpr)
+			if !ok || len(call.Args) == 0 {
+				continue
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "XGot_Game_Main" {
+				continue
+			}
+			var names []string
+			for _, arg := range call.Args[1:] {
+				r, ok := arg.(*ast.Ident)
+				if !ok || refs[r.Name] == "" {
+					return nil, fmt.Errorf("unknown sprite registration")
+				}
+				names = append(names, refs[r.Name])
+			}
+			return names, nil
+		}
+	}
+	return nil, fmt.Errorf("no XGo game entry")
+}
+
+// Compile links one game to its shared host and records the SPX sprite names.
+func Compile(host, src []byte, names []string, costumes [][]string) ([]byte, error) {
+	if len(names)+1 != len(costumes) {
+		return nil, fmt.Errorf("inconsistent sprite metadata")
+	}
+	e := go2wasm.New()
+	e.Packages = map[string]map[string][]byte{spxPath: files("api", "visual"), spxPath + "/pkg/scratchcompat": files("compat", "selectors")}
+	var b bytes.Buffer
+	fmt.Fprintf(&b, "package main\nimport %q\n", spxPath)
+	fmt.Fprintf(&b, "func init(){spx.Project(%#v,%#v)}\n", append([]string{""}, names...), costumes)
+	for _, n := range names {
+		if !token.IsIdentifier(n) {
+			return nil, fmt.Errorf("invalid sprite identifier %s", strconv.Quote(n))
+		}
+		fmt.Fprintf(&b, "func (s *%s) G2Register(id int){s.SpriteImpl.Bind(id,func(j int){copy:=*s;copy.G2Register(j)});snapshot:=*s;s.Main();if s.G2Cloned(){*s=snapshot}}\n", n)
+	}
+	// A typed entry avoids registering every promoted sprite method as an
+	// interface callback. The generated script bodies stay intact.
+	b.WriteString("func g2Main(g *Game")
+	for i, n := range names {
+		fmt.Fprintf(&b, ",s%d *%s", i, n)
+	}
+	b.WriteString("){g.Game.Bind(0,nil)\n")
+	for i := range names {
+		fmt.Fprintf(&b, "s%d.G2Register(%d)\n", i, i+1)
+	}
+	b.WriteString("g.MainEntry();spx.Begin()}\n")
+	src, err := adapt(src, &b)
+	if err != nil {
+		return nil, err
+	}
+	module, err := e.CompileGuest(map[string][]byte{"main.go": src, "bindings.go": b.Bytes()}, host)
+	if err != nil {
+		return nil, err
+	}
+	// The native SPX loader needs the prototype names before Game.Main runs.
+	raw, err := json.Marshal(names)
+	if err != nil {
+		return nil, err
+	}
+	const name = "spx.sprites"
+	section := append(binary.AppendUvarint(nil, uint64(len(name))), name...)
+	section = append(section, raw...)
+	module = binary.AppendUvarint(append(module, 0), uint64(len(section)))
+	return append(module, section...), nil
+}
+
+// adapt only changes the generated entry, receiver shims and constant
+// argument representation. Go positions can include XGo //line directives.
+func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
+	set := token.NewFileSet()
+	file, err := parser.ParseFile(set, "main.go", src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	text := func(n ast.Node) string {
+		return string(src[set.PositionFor(n.Pos(), false).Offset:set.PositionFor(n.End(), false).Offset])
+	}
+	type edit struct {
+		start, end int
+		value      string
+	}
+	var edits []edit
+	change := func(n ast.Node, x string) {
+		edits = append(edits, edit{set.PositionFor(n.Pos(), false).Offset, set.PositionFor(n.End(), false).Offset, x})
+	}
+	ast.Inspect(file, func(n ast.Node) bool {
+		c, ok := n.(*ast.CallExpr)
+		if !ok || len(c.Args) == 0 {
+			return true
+		}
+		sel, ok := c.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		switch text(sel) {
+		case "spx.XGot_Game_Main":
+			change(sel, "g2Main")
+		case "scratchcompat.ResolveCostumeIndex", "scratchcompat.SetVolume", "scratchcompat.ResolveBackdropIndex":
+			if a := text(c.Args[0]); a == "this" || a == "this.Game" {
+				change(c.Args[0], a+".G2Base()")
+			}
+		case "spx.NewList":
+			// Large XBP lists otherwise become a huge single Wasm function
+			// with thousands of live boxed arguments. Keep literal runs compact.
+			var args []string
+			for _, arg := range c.Args {
+				expr := arg
+				if u, ok := expr.(*ast.UnaryExpr); ok && u.Op == token.SUB {
+					expr = u.X
+				}
+				v, ok := expr.(*ast.BasicLit)
+				if !ok {
+					return true
+				}
+				x := text(arg)
+				if v.Kind == token.INT && constant.BitLen(constant.MakeFromLiteral(v.Value, token.INT, 0)) > 31 {
+					x = "float64(" + x + ")"
+				}
+				args = append(args, x)
+			}
+			if len(args) <= 128 {
+				for i, x := range args {
+					if x != text(c.Args[i]) {
+						change(c.Args[i], x)
+					}
+				}
+				return false
+			}
+			name := fmt.Sprintf("g2List%d", int(c.Pos()))
+			fmt.Fprintf(helpers, "func %s() spx.List{ xs:=make([]any,0,%d)\n", name, len(args))
+			// Chunk distinct literals to stay well below V8's per-function
+			// limit on locals, even for large nonrepeating numeric tables.
+			var chunks bytes.Buffer
+			chunkStart := -1
+			for i := 0; i < len(args); {
+				if len(args) > 512 && (chunkStart < 0 || i-chunkStart >= 128) {
+					if chunkStart >= 0 {
+						chunks.WriteString("return xs}\n")
+					}
+					chunkStart = i
+					fmt.Fprintf(helpers, "xs=%sPart%d(xs)\n", name, i)
+					fmt.Fprintf(&chunks, "func %sPart%d(xs []any)[]any{\n", name, i)
+				}
+				dst := helpers
+				if chunkStart >= 0 {
+					dst = &chunks
+				}
+
+				end := i + 1
+				for end < len(args) && args[end] == args[i] {
+					end++
+				}
+				if end-i > 2 {
+					fmt.Fprintf(dst, "for i:=0;i<%d;i++{xs=append(xs,%s)}\n", end-i, args[i])
+				} else {
+					for j := i; j < end; j++ {
+						fmt.Fprintf(dst, "xs=append(xs,%s)\n", args[j])
+					}
+				}
+				i = end
+			}
+			helpers.WriteString("return spx.NewList(xs...)}\n")
+			if chunkStart >= 0 {
+				chunks.WriteString("return xs}\n")
+				helpers.Write(chunks.Bytes())
+			}
+			change(c, name+"()")
+			return false
+		default:
+			if sel.Sel.Name == "SetLayer__1" && len(c.Args) == 2 {
+				if v, ok := c.Args[1].(*ast.BasicLit); ok && v.Kind == token.INT && constant.BitLen(constant.MakeFromLiteral(v.Value, token.INT, 0)) > 31 {
+					change(v, "2147483647")
+				}
+			}
+		}
+		return true
+	})
+	var out bytes.Buffer
+	offset := 0
+	for _, e := range edits {
+		if e.start < offset {
+			return nil, fmt.Errorf("overlapping SPX source edits")
+		}
+		out.Write(src[offset:e.start])
+		out.WriteString(e.value)
+		offset = e.end
+	}
+	out.Write(src[offset:])
+	return out.Bytes(), nil
+}

@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Join the full compiler and browser reports, verifying the measured Wasm files."""
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+
+MANIFEST = Path(__file__).resolve().parents[1] / "corpus" / "manifest.csv"
+ORIGINAL = "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
+
+
+def module(path, *sources):
+    """Verify both the build on disk and every reported byte count and digest."""
+    data = path.read_bytes()
+    if not data.startswith(b"\0asm\x01\0\0\0"):
+        raise ValueError(f"{path}: expected a Wasm module")
+    digest = hashlib.sha256(data).hexdigest()
+    for record, prefix in sources:
+        if record[prefix + "Bytes"] != len(data) or record[prefix + "SHA256"] != digest:
+            raise ValueError(f"{path}: {prefix} size or SHA-256 differs from browser report")
+    return {"bytes": len(data), "sha256": digest}
+
+
+def index(report, ids, label):
+    rows = {game["id"]: game for game in report["games"]}
+    if len(rows) != len(report["games"]) or rows.keys() != set(ids):
+        raise ValueError(f"{label}: expected one row for every Favorite game")
+    return rows
+
+
+def positive(value):
+    return type(value) in (int, float) and math.isfinite(value) and value > 0
+
+
+def runtime(row, compiled, replacement):
+    status = row["status"]
+    if not isinstance(status, str) or not re.fullmatch("[a-z_]+", status):
+        raise ValueError(f"{row['id']}: invalid runtime status")
+    if status != "ok":
+        # Never turn a failed run's partial counters into a frame-rate sample.
+        return {"status": status}
+    if compiled != "ok":
+        raise ValueError(f"{row['id']}: runtime success without a successful build")
+    counters = ["frames", "updates"] + (["guestUpdates"] if replacement else [])
+    if (any(type(row[k]) is not int or row[k] <= 0 for k in counters)
+            or row["maxFPS"] != 90 or not positive(row["elapsedMs"]) or not positive(row["fps"])
+            or not math.isclose(row["fps"], 1000 * row["frames"] / row["elapsedMs"],
+                                abs_tol=0.05, rel_tol=0)):
+        raise ValueError(f"{row['id']}: invalid FPS sample")
+    intervals = row["intervals"]
+    count = row["frames"] - 1
+    if (not count or len(intervals) != count or row["intervalCount"] != count
+            or not all(map(positive, intervals)) or sum(intervals) > row["elapsedMs"] + 0.01):
+        raise ValueError(f"{row['id']}: inconsistent inter-frame samples")
+    rank = math.ceil(0.9 * count) - 1
+    # A high FPS percentile and a high frame-time percentile describe
+    # opposite ends of the distribution. Validate each against raw draws.
+    if (not math.isclose(row["frameTimeP90Ms"], sorted(intervals)[rank])
+            or not math.isclose(row["p90Fps"], sorted(1000 / dt for dt in intervals)[rank])):
+        raise ValueError(f"{row['id']}: invalid 90th percentile")
+    result = {k: row[k] for k in ["status", "maxFPS", "elapsedMs", "fps", "p90Fps",
+                                  "frameTimeP90Ms", "intervalCount", *counters]}
+    if "retry" in row:
+        result["retry"] = row["retry"]
+    return result
+
+
+def merge(compiled, original, replacement, web, build):
+    sha = compiled["go2wasm"]
+    if (not re.fullmatch("[a-f0-9]{40}", sha)
+            or not positive(compiled.get("compilerCommitTime"))):
+        raise ValueError("expected a versioned compiler build with a full SHA and commit time")
+    if (type(compiled["runs"]) is not int or not 1 <= compiled["runs"] <= 100
+            or compiled["ixgo"] != original["ixgo"] or replacement["player"] != "replacement"
+            or any(r["spx"] != "v4.0.4" for r in (compiled, original, replacement))):
+        raise ValueError("invalid build count or incompatible SPX releases")
+    settings = {k: original[k] for k in ("chrome", "platform", "headless", "viewport", "warmupMs", "windowMs")}
+    if (any(replacement[k] != v for k, v in settings.items())
+            or settings["warmupMs"] != 1000 or settings["windowMs"] != 3000):
+        raise ValueError("expected matching browser settings, 1 s warm-up and a 3 s window")
+    engine = module(web / "engine.wasm", (original, "engine"), (replacement, "engine"))
+    ixgo = module(web / "ispx.wasm", (original, "ispx"))
+    go2wasm = module(build / "ispx.wasm", (replacement, "ispx"))
+    if ixgo["sha256"] != ORIGINAL or go2wasm["sha256"] == ORIGINAL:
+        raise ValueError("expected original ixgo and replacement go2wasm ispx.wasm")
+    shared = module(build / "host.wasm", (replacement, "host"))
+    if (build / "host.wasm").read_bytes() not in (build / "ispx.wasm").read_bytes():
+        raise ValueError("player does not contain the measured host")
+    # Report ispx.wasm on each side. hostBytes describes the embedded host, already included in ispx.wasm.
+    hosts = {
+        "ixgo": {"status": "ok", **ixgo},
+        "go2wasm": {"status": "ok", **go2wasm, "hostBytes": shared["bytes"], "hostSHA256": shared["sha256"]},
+    }
+
+    with MANIFEST.open(encoding="utf-8", newline="") as f:
+        ids = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
+    if not ids or len(set(ids)) != len(ids) or not all(re.fullmatch("[0-9]+", key) for key in ids):
+        raise ValueError("invalid Favorite manifest")
+    builds = index(compiled, ids, "compiler")
+    left = index(original, ids, "ixgo")
+    right = index(replacement, ids, "go2wasm")
+    games = []
+    for key in ids:
+        fields = ("id", "suite", "sourceBytes", "duplicateScripts", "xgoMs", "xgoStatus",
+                  "goBytes", "ixgoMs", "ixgoStatus", "ixgoReason", "wasmMs", "wasmStatus",
+                  "wasmReason", "wasmBytes")
+        game = {k: builds[key][k] for k in fields if k in builds[key]}
+        trial = right[key]
+        success = game["wasmStatus"] == "ok"
+        if game["suite"] != "favorite" or success != ("wasmBytes" in game):
+            raise ValueError(f"{key}: inconsistent compilation result")
+        # Archive preparation may fail before the browser obtains the guest.
+        measured = "guestBytes" in trial or "guestSHA256" in trial
+        if measured and not success:
+            raise ValueError(f"{key}: measured a stale guest after a failed build")
+        if not measured and trial["status"] not in ("guest_missing", "archive_error"):
+            raise ValueError(f"{key}: missing guest measurements")
+        if success:
+            sources = [(trial, "guest")] if measured else []
+            guest = module(build / (key + ".wasm"), *sources)
+            if guest["bytes"] != game["wasmBytes"]:
+                raise ValueError(f"{key}: guest size differs from compiler report")
+            game["wasmSHA256"] = guest["sha256"]
+        game["runtime"] = {
+            "ixgo": runtime(left[key], game["ixgoStatus"], False),
+            "go2wasm": runtime(trial, game["wasmStatus"], True),
+        }
+        games.append(game)
+    settings.update(maxFPS=90, targetFPS=60, engine=engine,
+                    measuredAt={"ixgo": original["measuredAt"], "go2wasm": replacement["measuredAt"]})
+    public = {key: compiled[key] for key in ("go", "spx", "ixgo", "go2wasm", "platform",
+                                              "runs", "compilerCommitTime")}
+    return {**public, "hosts": hosts, "runtimeConfig": settings, "games": games}
+
+
+def publish(folder, report, payload):
+    latest = folder / "games.json"
+    history = folder / "games-history"
+    history.mkdir(exist_ok=True, parents=True)
+    if latest.exists():
+        previous = json.loads(latest.read_text())
+        sha = previous["go2wasm"]
+        if not re.fullmatch("[a-f0-9]{40}", sha):
+            raise ValueError("invalid previous revision")
+        if previous["compilerCommitTime"] > report["compilerCommitTime"]:
+            raise ValueError("refusing to replace a newer report")
+        if sha != report["go2wasm"]:
+            destination = history / (sha + ".json")
+            if destination.exists() and json.loads(destination.read_text()) != previous:
+                raise ValueError("conflicting history for " + sha)
+            destination.write_bytes(latest.read_bytes())
+    temp = latest.with_suffix(".tmp")
+    temp.write_text(payload + "\n")
+    temp.replace(latest)
+
+
+def recover_blank_frame(batch, repeat):
+    """Accept one independent repeat only for a previously blank canvas."""
+    metadata = {k: v for k, v in batch.items() if k not in ("games", "measuredAt")}
+    if metadata != {k: v for k, v in repeat.items() if k not in ("games", "measuredAt")}:
+        raise ValueError("retry must use the same player and settings")
+    if len(repeat["games"]) != 1:
+        raise ValueError("expected a single-project retry")
+    trial = repeat["games"][0].copy()
+    original = next((r for r in batch["games"] if r["id"] == trial["id"]), None)
+    if (not original or original["status"] != "blank_canvas" or "retry" in original
+            or trial.get("guestSHA256") != original.get("guestSHA256")):
+        raise ValueError("retry requires an unchanged guest and a blank first sample")
+    if trial["status"] == "ok":
+        trial["retry"] = {"firstStatus": "blank_canvas", "measuredAt": repeat["measuredAt"]}
+        batch["games"][batch["games"].index(original)] = trial
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for option in ("compile", "ixgo", "go2wasm", "web", "build"):
+        parser.add_argument("--" + option, type=Path, required=True)
+    parser.add_argument("--publish", type=Path, help="write games.json here and archive the previous commit")
+    parser.add_argument("--retry", type=Path, action="append", default=[],
+                        help="single-project browser report repeating a blank canvas")
+    args = parser.parse_args()
+    try:
+        reports = [json.loads(p.read_text(encoding="utf-8")) for p in (args.compile, args.ixgo, args.go2wasm)]
+        for path in args.retry:
+            repeat = json.loads(path.read_text())
+            recover_blank_frame(reports[1 if "ixgo" in repeat else 2], repeat)
+        result = merge(*reports, args.web, args.build)
+        payload = json.dumps(result, indent=2, allow_nan=False)
+        if args.publish:
+            publish(args.publish, result, payload)
+        else:
+            print(payload)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

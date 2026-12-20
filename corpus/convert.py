@@ -19,6 +19,8 @@ def sources(root, rows):
     for row in rows:
         project, source = row["id"], row["source_id"]
         checksum = row["source_sha256"]
+        if row["suite"] != "favorite":
+            raise ValueError(f"{project}: expected the favorite suite")
         if not all(re.fullmatch(r"[0-9]+", v) for v in (project, source)):
             raise ValueError("Expected numeric project IDs")
         if project in ids or checksum in checksums:

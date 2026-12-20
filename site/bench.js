@@ -41,7 +41,7 @@ async function data(name) {
   return res.json()
 }
 document.documentElement.lang = t('en','zh-CN')
-const title = games ? t('SPX compilation','SPX 编译对照') : t('Compiler benchmarks','编译器基准测试')
+const title = games ? t('SPX game benchmarks','SPX 游戏基准测试') : t('Compiler benchmarks','编译器基准测试')
 document.title = title + ' · go2wasm'
 const other = new URL(location.href)
 other.searchParams.set('lang', t('zh','en'))
@@ -173,111 +173,8 @@ async function overview() {
 }
 
 async function gamePage() {
-  const report = await data('games')
-  const pick = url.searchParams
-  const main = t('Full games','完整游戏')
-  const expr = t('Arithmetic modules','算术模块')
-  const wasmtime = t('Wasm build','Wasm 编译')
-  const errorTime = t('Time to error','至报错')
-  const byID = t('Game ID','游戏编号')
-  const n = report.games.length
-  root.innerHTML = intro(n + t(' local XBP projects. Both compilers receive the same Go source from XGo. The figures below show medians across projects.',' 个本地 XBP 项目。两个编译器接收同一份 XGo 生成的 Go 源码。下方展示各项耗时的中位数。'),
-    `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(report.ixgo)}</span><span>SPX ${esc(report.spx)}</span><span>${esc(report.go)} · ${esc(report.platform)}</span>`) +
-  `<div class="filters">
-    <div class="switch" role="group" aria-label="${t('Comparison','比较对象')}">
-      <button id="full">${main}</button><button id="expressions">${expr}</button>
-    </div>
-    <a href="${home}#trends">${t('Wasm size and run time by commit','按提交查看 Wasm 体积和运行耗时')} →</a>
-  </div>
-    <div id="stats" class="stats" aria-live="polite"></div>
-    <div id="context"></div>
-    <section class="panel">
-      <div class="section-head"><h2 id="tabletitle"></h2>
-      <div class="links"><a href="api/games.json">JSON ↓</a>
-      <a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div></div>
-      <div class="filters"><input type="search" id="search" inputmode="numeric" maxlength="16" aria-label="${byID}" placeholder="${t('Find game ID','搜索游戏编号')}">
-        <select id="sort" aria-label="${t('Sort by','排序方式')}">
-          <option value="id">${byID} ↑</option>
-          <option value="goBytes">Go ${t('bytes','字节')} ↓</option>
-          <option value="ixgoMs">ixgo ↓</option>
-          <option value="wasmMs">go2wasm ↓</option>
-        </select>
-      </div>
-      <div id="results"></div>
-      <p class="note details">${t('Times in ms. Each stage ran once to warm up, then ', '单位为毫秒。每阶段预热一次，再测 ')}${report.runs}${t(' times for the median. Loading, setup and validation are excluded. No game code was executed.', ' 次取中位数。加载、初始化、验证不计时，未执行游戏代码。')}</p>
-    </section>
-    <section class="panel"><h2>${t('Sample and scope','样本与范围')}</h2>
-      <p class="details note">${t('Each project was converted with sb2xbp and measured in its own process. Only compilation was timed. The archives and scripts stay local.','项目均使用 sb2xbp 转换，分别在独立进程中测量。这里只测编译耗时，游戏归档和脚本仅保留在本地。')}
-      <a href="${bench}/tree/main/corpus">${t('Manifest and conversion notes','清单与转换说明')} ↗</a></p>
-    </section>`
-  const search = $('search'), sort = $('sort')
-  search.value = (pick.get('id')||'').replace(/[^0-9]/g,'').slice(0,16)
-  if (['goBytes','ixgoMs','wasmMs'].includes(pick.get('sort'))) sort.value = pick.get('sort')
-  let arithmetic = pick.get('mode') === 'expressions'
-  let current
-  function render() {
-    $('full').setAttribute('aria-pressed', !arithmetic)
-    $('expressions').setAttribute('aria-pressed', arithmetic)
-    const rows = report.games
-    current = arithmetic ? rows.map(g=>({id:g.id,...g.expressions})) : rows
-    const good = (key)=>current.filter(r=>r[key+'Status']==='ok')
-    const med = (key)=>ms(median(good(key).map(g=>g[key+'Ms'])))
-    const ok = good('wasm')
-    const both = ok.filter(r=>r.ixgoStatus==='ok')
-    const failed = current.filter(r=>r.wasmStatus && !['ok','not_run'].includes(r.wasmStatus))
-    const skipped = current.length - failed.length - ok.length
-    const failures = ms(median(failed.map(g=>g.wasmMs)))
-    const causes = new Map()
-    for (const row of failed) {
-      const reason = row.wasmReason || row.wasmStatus
-      causes.set(reason, (causes.get(reason) || 0) + 1)
-    }
-    const reasons = [...causes].sort((a,b)=>b[1]-a[1]).slice(0,3)
-      .map(([reason,total])=>`<code>${esc(reason)}</code> × ${total}`).join(' · ')
-    const count = current.reduce((n,r)=>n+(r.count||0),0)
-    const set = r=>r.length+' / '+rows.length
-    const value = key => arithmetic ? ms(median(both.map(r=>r[key+'Ms']))) : med(key)
-    const unit = s=>s==='—'?'':'ms'
-    const timings = (label,key)=>stat(label, value(key),unit(value(key)),set(good(key))+' '+t('built','编译成功'))
-    $('stats').innerHTML = (arithmetic ? stat(t('Paired modules','双端通过'),both.length,'/ '+rows.length,count+' '+t('expressions','个表达式')) :
-      stat(t('XGo → Go','XGo → Go'),med('xgo'),'ms',set(good('xgo'))+' '+t('converted','转换成功'))) +
-      timings('ixgo → interp','ixgo') + timings('go2wasm → Wasm','wasm')
-    const warning = failed.length ? `<p class="note">${reasons}</p>
-      <p class="note">${t('Median time to error ', '到报错的中位数为 ')}<b>${failures}${unit(failures) ? ' ms' : ''}</b>${t('. Failed attempts are excluded from build times and speed comparisons.','。失败耗时单列，不计入成功构建耗时或速度对比。')}</p>` : ''
-    $('context').innerHTML = arithmetic ?
-      `<section class="panel metrics"><h3>${t('Isolated arithmetic only','只测独立算术表达式')}</h3>
-      <p class="note">${t('Up to 128 arithmetic expressions per game become parameterized functions. Medians include only pairs that compiled on both sides. These modules exclude SPX, events and rendering. A dash means no eligible sample.','每个项目最多提取 128 个算术表达式，封装为带参数的函数。中位数仅统计两端都通过的模块，不含 SPX、事件与渲染。横线表示没有可用样本。')}</p></section>` :
-      `<section class="panel ${failed.length?'warn':'metrics'}"><h3>${t('Full SPX builds','整游戏构建')} · ${failed.length} ${t('Wasm failures','个 Wasm 失败项')}</h3>
-      <p class="note">${t('ixgo uses registered native SPX packages. go2wasm compiles their source.','ixgo 使用预注册的原生 SPX 包，go2wasm 需编译这些依赖。')}${skipped ? ' '+skipped+t(' not run.', ' 项未运行。') : ''}</p>
-      ${warning}</section>`
-    sort.options[3].text = (arithmetic || !failed.length ? wasmtime : ok.length ? t('Wasm attempt','Wasm 耗时') : errorTime)+' ↓'
-    renderRows()
-  }
-  function renderRows() {
-    const digits = search.value.replace(/[^0-9]/g,'').slice(0,16)
-    if (search.value !== digits) search.value = digits
-    const list = current.filter(r=>r.id.includes(digits))
-    const key = sort.value
-    list.sort((a,b)=>key==='id'?Number(a.id)-Number(b.id):(b[key]??-1)-(a[key]??-1))
-    const header = [byID,arithmetic?t('Expressions','表达式'):t('XGo (ms)','XGo (ms)'),t('Go bytes','Go 字节'),'ixgo (ms)',wasmtime+' (ms)',t('Status','状态')]
-    header.push(arithmetic ? t('Wasm size','Wasm 体积') : errorTime+' (ms)')
-    const rows = list.map(r=>[esc(r.id),arithmetic?r.count??'—':r.xgoStatus==='ok'?ms(r.xgoMs):status(r.xgoStatus),
-      r.goBytes?.toLocaleString(lang)??'—',r.ixgoStatus==='ok'?ms(r.ixgoMs):status(r.ixgoStatus),r.wasmStatus==='ok'?ms(r.wasmMs):'—',status(r.wasmStatus),
-      arithmetic?bytes(r.wasmBytes):['ok','not_run'].includes(r.wasmStatus)?'—':ms(r.wasmMs)])
-    $('tabletitle').textContent = (arithmetic ? expr : main) + ' · ' + rows.length
-    $('results').innerHTML = rows.length ? table(header,rows) : `<p>${t('No matching ID.','没有匹配的游戏编号。')}</p>`
-    const params = new URLSearchParams({lang})
-    if (search.value) params.set('id',search.value)
-    if (arithmetic) params.set('mode','expressions')
-    if (key!=='id') params.set('sort',key)
-    history.replaceState(null,'','?'+params)
-    params.set('lang',t('zh','en'))
-    document.querySelector('.tools a').href = '?'+params
-  }
-  $('full').onclick = ()=>{arithmetic=false;render()}
-  $('expressions').onclick = ()=>{arithmetic=true;render()}
-  search.oninput = sort.onchange = renderRows
-  render()
+  const [{ renderGames }, report] = await Promise.all([import('./games.js'), data('games')])
+  renderGames(report, { $, root, lang, t, intro, revision, esc, median, duration, bytes, table, bench, docs })
 }
 try {
   await (games ? gamePage() : overview())

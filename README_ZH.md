@@ -1,6 +1,6 @@
 # go2wasm-bench
 
-[English](README.md) · [基准网站](https://go-wyvern.github.io/go2wasm-bench/?lang=zh) · [100 个游戏的编译对照](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh) · [go2wasm](https://github.com/go-wyvern/go2wasm)
+[English](README.md) · [基准网站](https://go-wyvern.github.io/go2wasm-bench/?lang=zh) · [54 个 Favorite 游戏的编译与帧率对照](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh) · [go2wasm](https://github.com/go-wyvern/go2wasm)
 
 本仓库负责 Go 1.26.0 官方测试、开源包 Wasm 实测和 SPX 编译对照。报告按编译器提交归档，记录平台和每个适用样本的结果。
 
@@ -20,7 +20,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - [官方测试](suite/upstream_test.go)保留原有的构建条件、超时和逐字节输出对比。单文件运行通过代表输出匹配，三个用例提前返回或仅走到错误路径。详见[样本范围和限制](https://go-wyvern.github.io/go2wasm/zh-CN/compatibility.html)。
 - [标准库包导入与初始化](suite/audit.go)对 176 个公开的 `js/wasm` 包分别编译空导入，调用 `Engine.Run` 执行空的 `main`。结果分为通过、未提供和失败。`stdlib.csv` 记录每个包的状态，仅通过项计入体积和耗时的中位数。标准库示例单独核对程序输出。
 - [七个开源包](packages/)均固定版本和校验值。先在原生 Go 校验，再保存 Wasm 并执行相同检查。体积包含封装代码和运行时，同时记录 gzip 9 级压缩大小。
-- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。页面统一列出 100 个项目，可按编号检索。整游戏和提取的算术模块分开计时。到报错的时间不计入成功耗时。CI 无需游戏素材，这些数据通过本地独立复测后更新。
+- 按[转换步骤](corpus/README.md)准备本地 XBP，再运行[游戏测试](games/README.md)。仅收录 54 个 Favorite 项目，统一使用 SPX 4.0.4 和 maxFPS 90。按编号检索宿主体积、编译耗时、无输入帧率和 Guest 体积分布。到报错的时间不计入成功耗时。CI 无需游戏素材，这些数据通过本地独立复测后更新。
 
 ## 按提交查看趋势
 
@@ -29,11 +29,15 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 - 体积按未压缩 Wasm 字节数统计，1 KiB 等于 1024 字节。
 - 计时从调用 `Engine.Call` 到返回。它包含 Wasm 的加载、引擎编译、实例化、初始化和执行，不含 Go 源码编译、启动 CLI、读取模块文件或核对输出。它反映一次完整调用的耗时。
 - 官方用例每项运行一次，CSV 的 `run_ns` 只记录执行并通过的用例。每个提交按通过项取中位数。仅编译和失败项留空。开源包使用同一个 Wasm 文件，预热一次后调用 `Check` 三次取中位数。JSON 的 `medianRunMs` 和 `runMs` 均以毫秒为单位。
-- 缺少数据时曲线留空。标记为「历史补测」的点链接到独立测量任务，只保留原始和补测都通过且 Wasm 字节数相同的用例。包名和版本也须一致。`timed` 给出匹配数。CI 机器负载和通过的用例集合都可能变化，解读差异时应一并核对。SPX 页面仅记录编译，未执行游戏。
+- 缺少数据时曲线留空。标记为「历史补测」的点链接到独立测量任务，只保留原始和补测都通过且 Wasm 字节数相同的用例。包名和版本也须一致。`timed` 给出匹配数。CI 机器负载和通过的用例集合都可能变化，解读差异时应一并核对。SPX 的口径见[游戏测试](games/README.md)。
 
 如需为既有 Linux 归档补测，在基准仓库手动运行 Benchmark 工作流，传入完整编译器 SHA。下载该次运行的 `benchmark-<SHA>` 产物，解压后运行 `python3 scripts/replay.py <产物目录> <运行编号>`。脚本只写入 `reports/<SHA>/timings.json`，保留首次归档的结果。再运行 `python3 scripts/site.py` 查看更新。
 
 若仅补测旧 Linux 提交的标准库导入与初始化，手动运行 Benchmark 时勾选 `audit_only`，下载 `suite-audit`，然后运行 `python3 scripts/replay.py --audit <解压目录> <工作流运行编号>`。补测文件和来源单独保存在 `reports/<SHA>/audit/` 下。页面优先展示原始 CI 数据。
+
+## 逐游戏历史
+
+在[提交对比页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&game=30746682#game-history)选择游戏和 A、B 两个编译器提交，可对比 ixgo 与 go2wasm 的编译耗时、P90 FPS、两版 `ispx.wasm` 和游戏 `game.wasm` 的体积。[历史数据](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json)只包含实际测过的提交。[本机测试脚本](games/README.md)从相邻有效绘制的时间间隔复核 P90。游戏源码、素材和二进制保留在测试机上。
 
 ## 持续集成
 

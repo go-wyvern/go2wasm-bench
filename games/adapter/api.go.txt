@@ -1,0 +1,409 @@
+// Go-facing API used by XGo-generated SPX scripts in the SPX Web runtime.
+package spx
+
+import (
+	"github.com/go-wyvern/go2wasm/event"
+	host "go2wasm.local/scene"
+	"math"
+	"runtime"
+)
+
+type Value = host.Value
+type List = host.List
+
+func NewList(xs ...any) List           { return host.NewList(xs...) }
+func NewValue(v any) Value             { return host.NewValue(v) }
+func CompareExact(a, b any) int        { return host.CompareExact(a, b) }
+func RandomRange(a, b any) float64     { return host.RandomRange(a, b) }
+func LimitPrecision(v float64) float64 { return host.LimitPrecision(v) }
+func FloorMod(a, b float64) float64    { return host.FloorMod(a, b) }
+func Iround(v float64) int             { return host.Iround(v) }
+func Div(a, b float64) float64         { return host.Div(a, b) }
+func CharAt(s string, n int) string    { return host.CharAt(s, n) }
+func Contains(s, t string) bool        { return host.Contains(s, t) }
+
+const (
+	Last                 = -2
+	All                  = -3
+	Random               = -4
+	Mouse                = -10
+	Edge                 = -11
+	Front                = 1
+	Back                 = 2
+	Backward             = 3
+	Forward              = 4
+	Next                 = 1
+	Normal               = 0
+	LeftRight            = 1
+	None                 = 2
+	OtherScriptsInSprite = 8
+	OtherScriptsInGame   = 9
+	ThisScript           = 10
+	GhostEffect          = 0
+	BrightnessEffect     = 1
+	ColorEffect          = 2
+	PixelateEffect       = 3
+	WhirlEffect          = 4
+	SoundPitchEffect     = 1
+	SoundPanEffect       = 2
+	PenHue               = 1
+	PenBrightness        = 2
+	PenTransparency      = 3
+	KeyAny               = 0
+	KeySpace             = 32
+	KeyLeft              = 37
+	KeyUp                = 38
+	KeyRight             = 39
+	KeyDown              = 40
+	Key1                 = 49
+	Key2                 = 50
+	Key3                 = 51
+	Key5                 = 53
+	Key9                 = 57
+	KeyA                 = 65
+	KeyC                 = 67
+	KeyD                 = 68
+	KeyE                 = 69
+	KeyH                 = 72
+	KeyI                 = 73
+	KeyK                 = 75
+	KeyM                 = 77
+	KeyN                 = 78
+	KeyP                 = 80
+	KeyQ                 = 81
+	KeyR                 = 82
+	KeyS                 = 83
+	KeyT                 = 84
+	KeyW                 = 87
+	KeyX                 = 88
+	KeyZ                 = 90
+)
+
+type Game struct{ SpriteImpl }
+type SpriteImpl struct {
+	a      *host.Actor
+	clone  func(int)
+	volume float64
+}
+
+var originals []*SpriteImpl
+var names []string
+var costumes [][]string
+
+func Project(n []string, c [][]string) { names = n; costumes = c }
+func (p *SpriteImpl) Bind(i int, f func(int)) {
+	p.a = host.Get(i)
+	p.clone = f
+	if p.a.Proto == i {
+		originals = append(originals, p)
+		p.volume = 100
+	}
+}
+func (p *SpriteImpl) G2Cloned() bool { return p.a.ID != p.a.Proto }
+func Begin() {
+	event.On(1, func() { host.Updated() })
+}
+func (p *SpriteImpl) GetTarget(name string) *SpriteImpl {
+	for i, n := range names {
+		if n == name && i < len(originals) {
+			return originals[i]
+		}
+	}
+	return nil
+}
+func (p *SpriteImpl) Clone__0() {
+	if p.clone == nil {
+		return
+	}
+	i := p.a.Clone()
+	if i >= 0 {
+		dirty = true
+		p.clone(i)
+	}
+}
+func (p *SpriteImpl) DeleteThisClone() {
+	if p.a.Proto != p.a.ID {
+		p.a.Dead = true
+		runtime.Goexit()
+	}
+}
+func (p *SpriteImpl) OnCloned__0(f func()) {
+	if p.a.Proto != p.a.ID {
+		event.Once(1, func() {
+			if !p.a.Dead {
+				begin(p.a, f)
+			}
+		})
+	}
+}
+func (p *SpriteImpl) OnStart(f func()) {
+	if p.a.ID == p.a.Proto {
+		event.Once(0, func() { begin(p.a, f) })
+	}
+}
+func (p *SpriteImpl) OnCond(cond func() bool, f func()) {
+	prev := false
+	event.On(1, func() {
+		if p.a.Dead {
+			return
+		}
+		v := cond()
+		fire := v && !prev
+		prev = v
+		if fire {
+			begin(p.a, f)
+		}
+	})
+}
+func (p *SpriteImpl) OnClick(f func()) {
+	p.OnCond(func() bool { return host.Down() && p.a.Hit(host.MouseX(), host.MouseY()) }, f)
+}
+func (p *SpriteImpl) OnKey__0(k int, f func()) { p.OnCond(func() bool { return host.Pressed(k) }, f) }
+func (p *SpriteImpl) KeyPressed(k int) bool    { return host.Pressed(k) }
+func (p *SpriteImpl) MousePressed() bool       { return host.Down() }
+func (p *SpriteImpl) MouseX() float64          { return host.MouseX() }
+func (p *SpriteImpl) MouseY() float64          { return host.MouseY() }
+
+var warp int
+
+// Event callbacks and broadcast receivers run cooperatively. Save the
+// current cancellation generation across both kinds of suspension.
+type task struct {
+	owner                 *host.Actor
+	actorEpoch, gameEpoch int
+}
+
+var active task
+var gameEpoch int
+var stopped bool
+
+func begin(owner *host.Actor, fn func()) {
+	if stopped || owner.Dead {
+		return
+	}
+	active = task{owner, owner.Epoch, gameEpoch}
+	warp = 0
+	fn()
+}
+func resume(t task, d int) {
+	active = t
+	warp = d
+	if stopped || t.gameEpoch != gameEpoch || t.owner != nil && (t.owner.Dead || t.actorEpoch != t.owner.Epoch) {
+		warp = 0
+		runtime.Goexit()
+	}
+}
+
+var timer float64
+
+func next() {
+	dirty = false
+	iterations = 0
+	t, d := active, warp
+	warp = 0
+	event.Wait(1)
+	resume(t, d)
+}
+
+// Like SPX's redraw-aware loop waiter, let nonvisual loops finish
+// without waiting a frame for each item. Bound work for polling loops.
+var dirty bool
+var iterations int
+
+func Sched() {
+	if warp != 0 {
+		return
+	}
+	iterations++
+	if dirty || iterations >= 8192 {
+		next()
+	}
+}
+func Warp(fn func())      { warp++; fn(); warp-- }
+func Procedure(fn func()) { fn() }
+func Forever(fn func()) {
+	for {
+		fn()
+		next()
+	}
+}
+func Repeat(n int, fn func()) {
+	for i := 0; i < n; i++ {
+		fn()
+		Sched()
+	}
+}
+func RepeatUntil(cond func() bool, fn func()) {
+	// A condition can depend on an input event or another script. Bound
+	// polling separately from finite repeats over tables and sprite lists.
+	for !cond() {
+		fn()
+		if warp == 0 && iterations >= 63 {
+			next()
+		} else {
+			Sched()
+		}
+	}
+}
+func WaitUntil(cond func() bool) {
+	for !cond() {
+		next()
+	}
+}
+func (p *SpriteImpl) Wait(seconds float64) {
+	target := host.Clock() + seconds
+	for {
+		next()
+		if host.Clock() >= target {
+			return
+		}
+	}
+}
+func (p *SpriteImpl) Timer() float64 { return host.Clock() - timer }
+func (p *SpriteImpl) ResetTimer()    { timer = host.Clock() }
+func (p *SpriteImpl) Stop(kind int) {
+	switch kind {
+	case OtherScriptsInSprite:
+		p.a.Epoch++
+		if active.owner == p.a {
+			active.actorEpoch = p.a.Epoch
+		}
+	case OtherScriptsInGame:
+		gameEpoch++
+		active.gameEpoch = gameEpoch
+	case All:
+		stopped = true
+	}
+	if kind == All || kind == ThisScript {
+		warp = 0
+		runtime.Goexit()
+	}
+}
+
+type handler struct {
+	owner *host.Actor
+	name  string
+	run   func()
+}
+
+var messages []handler
+
+func (p *SpriteImpl) OnMsg__1(name string, f func()) {
+	messages = append(messages, handler{p.a, name, f})
+}
+func (p *SpriteImpl) OnBackdrop__1(name string, f func()) { p.OnMsg__1("backdrop:"+name, f) }
+func (p *SpriteImpl) Broadcast__0(name string) {
+	for _, h := range messages {
+		if h.name == name && !h.owner.Dead {
+			// Yield a polling sender so the queued receivers can make progress.
+			dirty = true
+			go begin(h.owner, h.run)
+		}
+	}
+}
+func (p *SpriteImpl) BroadcastAndWait__0(name string) {
+	done := make(chan bool, len(messages))
+	count := 0
+	for _, h := range messages {
+		if h.name == name && !h.owner.Dead {
+			count++
+			go func() { defer func() { done <- true }(); begin(h.owner, h.run) }()
+		}
+	}
+	if count > 0 {
+		t, d := active, warp
+		warp = 0
+		for i := 0; i < count; i++ {
+			<-done
+		}
+		resume(t, d)
+	}
+}
+func (p *SpriteImpl) Xpos() float64         { return p.a.X }
+func (p *SpriteImpl) Ypos() float64         { return p.a.Y }
+func (p *SpriteImpl) SetXYpos(x, y float64) { dirty = dirty || p.a.Visible || p.a.Draw; p.a.Move(x, y) }
+func (p *SpriteImpl) SetXpos(x float64)     { p.SetXYpos(x, p.a.Y) }
+func (p *SpriteImpl) SetYpos(y float64)     { p.SetXYpos(p.a.X, y) }
+func (p *SpriteImpl) ChangeXpos(v float64)  { p.SetXpos(p.a.X + v) }
+func (p *SpriteImpl) ChangeYpos(v float64)  { p.SetYpos(p.a.Y + v) }
+func (p *SpriteImpl) Step__0(d float64) {
+	angle := p.a.Heading * math.Pi / 180
+	p.SetXYpos(p.a.X+d*math.Sin(angle), p.a.Y+d*math.Cos(angle))
+}
+func (p *SpriteImpl) StepTo__1(n string) {
+	if b := p.GetTarget(n); b != nil {
+		p.SetXYpos(b.a.X, b.a.Y)
+	}
+}
+func (p *SpriteImpl) StepTo__2(obj int)    { p.SetXYpos(host.MouseX(), host.MouseY()) }
+func (p *SpriteImpl) StepTo__c(obj int)    { p.SetXYpos(RandomRange(-240, 240), RandomRange(-180, 180)) }
+func (p *SpriteImpl) Heading() float64     { return p.a.Heading }
+func (p *SpriteImpl) SetHeading(h float64) { p.a.Heading = FloorMod(h+180, 360) - 180 }
+func (p *SpriteImpl) Turn__0(h float64)    { p.SetHeading(p.a.Heading + h) }
+func (p *SpriteImpl) TurnTo__2(h float64)  { p.SetHeading(h) }
+func (p *SpriteImpl) face(x, y float64)    { p.SetHeading(math.Atan2(x-p.a.X, y-p.a.Y) * 180 / math.Pi) }
+func (p *SpriteImpl) TurnTo__1(n string) {
+	if b := p.GetTarget(n); b != nil {
+		p.face(b.a.X, b.a.Y)
+	}
+}
+func (p *SpriteImpl) TurnTo__3(obj int) { p.face(host.MouseX(), host.MouseY()) }
+func (p *SpriteImpl) DistanceTo__1(n string) float64 {
+	b := p.GetTarget(n)
+	if b == nil {
+		return 0
+	}
+	return math.Hypot(b.a.X-p.a.X, b.a.Y-p.a.Y)
+}
+func (p *SpriteImpl) DistanceTo__2(obj int) float64 {
+	return math.Hypot(host.MouseX()-p.a.X, host.MouseY()-p.a.Y)
+}
+func (p *SpriteImpl) Glide__1(n string, seconds float64) {
+	if b := p.GetTarget(n); b != nil {
+		p.Glide__4(b.a.X, b.a.Y, seconds)
+	}
+}
+func (p *SpriteImpl) Glide__4(x, y, seconds float64) {
+	t := host.Clock()
+	a, b := p.a.X, p.a.Y
+	for host.Clock() < t+seconds {
+		r := (host.Clock() - t) / seconds
+		p.SetXYpos(a+(x-a)*r, b+(y-b)*r)
+		next()
+	}
+	p.SetXYpos(x, y)
+}
+func (p *SpriteImpl) Touching__1(n string) bool {
+	b := p.GetTarget(n)
+	if b == nil {
+		return false
+	}
+	for i := 1; i < host.Count(); i++ {
+		a := host.Get(i)
+		if a.Proto == b.a.Proto && p.a.Overlap(a) {
+			return true
+		}
+	}
+	return false
+}
+func (p *SpriteImpl) Touching__2(obj int) bool {
+	if obj == Mouse {
+		return p.a.Hit(host.MouseX(), host.MouseY())
+	}
+	return math.Abs(p.a.X)+p.a.Extent(0) >= 240 || math.Abs(p.a.Y)+p.a.Extent(1) >= 180
+}
+func (p *SpriteImpl) BounceOffEdge() {
+	a := p.a
+	w := 240 - a.Extent(0)
+	h := 180 - a.Extent(1)
+	if math.Abs(a.X) > w {
+		a.X = max(-w, min(w, a.X))
+		p.SetHeading(-a.Heading)
+	}
+	if math.Abs(a.Y) > h {
+		a.Y = max(-h, min(h, a.Y))
+		p.SetHeading(180 - a.Heading)
+	}
+}
+
+func (p *SpriteImpl) G2Base() *SpriteImpl { return p }

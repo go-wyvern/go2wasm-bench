@@ -51,6 +51,168 @@ def timed_copy(folder, *, change_inputs=False):
 
 
 class Reports(unittest.TestCase):
+    def test_game_report_follows_the_favorite_manifest(self):
+        check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_games"]
+        with tempfile.TemporaryDirectory() as work, patch.dict(check.__globals__, ROOT=Path(work)):
+            root = Path(work)
+            (root / "corpus").mkdir()
+            (root / "data").mkdir()
+            manifest = root / "corpus/manifest.csv"
+            manifest.write_text("id,suite\n1,favorite\n")
+            game = dict(id="1", suite="favorite", ixgoStatus="ok", wasmStatus="external_decl")
+            report = dict(go2wasm="a"*40, runs=3, games=[game])
+
+            def verify():
+                (root / "data/games.json").write_text(json.dumps(report))
+                check()
+
+            verify()  # Legacy data can omit hosts and runtime.
+            manifest.write_text("id,suite\n1,favorite\n2,favorite\n")
+            with self.assertRaises(ValueError):
+                verify()
+            report["games"].append(dict(game, id="2"))
+            verify()
+            game["suite"] = "other"
+            manifest.write_text("id,suite\n1,other\n2,favorite\n")
+            with self.assertRaises(ValueError):
+                verify()
+            game["suite"] = "favorite"
+            manifest.write_text("id,suite\n1,favorite\n2,favorite\n")
+            report["hosts"] = dict(ixgo=dict(status="ok", bytes=1000),
+                                   go2wasm=dict(status="unavailable", reason="build failed"))
+            verify()
+            for host in (dict(status="ok"), dict(status="fail"), dict(status="fail", reason=" "),
+                         dict(status="fail", bytes=1000, reason="build failed"),
+                         *(dict(status="ok", bytes=x) for x in (False, True, 0, -1, 1.5, float("nan")))):
+                report["hosts"]["ixgo"] = host
+                with self.subTest(host=host), self.assertRaises(ValueError):
+                    verify()
+
+    def test_frame_percentiles_are_verified_before_publication(self):
+        report = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))
+        # The two P90s come from opposite tails of the intervals.
+        row = dict(id="1", status="ok", maxFPS=90, frames=11, updates=11, guestUpdates=11,
+                   elapsedMs=200, fps=55, intervals=[10, 12, 14, 15, 16, 18, 20, 22, 24, 30],
+                   p90Fps=1000/12, frameTimeP90Ms=24, intervalCount=10)
+        sample = report["runtime"](row, "ok", True)
+        self.assertNotIn("intervals", sample)
+        self.assertEqual(sample["frameTimeP90Ms"], 24)
+        self.assertEqual(sample["p90Fps"], 1000/12)
+        for change in (dict(intervalCount=9), dict(p90Fps=1000/24), dict(frameTimeP90Ms=10),
+                       dict(guestUpdates=0), dict(intervals=[0]*10), dict(maxFPS=30)):
+            with self.assertRaises(ValueError):
+                report["runtime"]({**row, **change}, "ok", True)
+        self.assertEqual(report["runtime"](dict(row, status="timeout"), "ok", True),
+                         dict(status="timeout"))
+
+    def test_retry_only_recovers_a_blank_game_with_the_same_module(self):
+        retry = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))["recover_blank_frame"]
+        original = dict(chrome="X", games=[dict(id="1", status="blank_canvas", guestSHA256="a")])
+        rerun = dict(chrome="X", measuredAt="test", games=[dict(id="1", status="ok", guestSHA256="b")])
+        with self.assertRaises(ValueError):
+            retry(original, rerun)
+        rerun["games"][0]["guestSHA256"] = "a"
+        retry(original, rerun)
+        self.assertEqual(original["games"][0]["retry"]["firstStatus"], "blank_canvas")
+        with self.assertRaises(ValueError):
+            retry(original, rerun)
+
+    def test_game_publication_retains_previous_sha(self):
+        publish = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/report.py"))["publish"]
+        first = {"compilerCommitTime": 1700000000, "go2wasm": "a"*40}
+        second = {"compilerCommitTime": 1700000001, "go2wasm": "b"*40}
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            for item in (first, second, second):
+                publish(root, item, json.dumps(item))
+            self.assertEqual(json.loads((root / "games.json").read_text()), second)
+            self.assertEqual(json.loads((root / "games-history" / ("a"*40+".json")).read_text()), first)
+            with self.assertRaises(ValueError):
+                publish(root, first, json.dumps(first))
+
+    def test_project_copy_changes_only_the_fps_cap(self):
+        prepare = runpy.run_path(str(Path(__file__).resolve().parents[1] / "games/prepare.py"))["prepare"]
+        before, after = io.BytesIO(), io.BytesIO()
+        with zipfile.ZipFile(before, "w") as archive:
+            archive.writestr("assets/index.json", b'{"maxFPS": 30,"foo": 300}')
+            archive.writestr("main.spx", b"script")
+        original = before.getvalue()
+        prepare(before, after)
+        self.assertEqual(before.getvalue(), original)
+        with zipfile.ZipFile(after) as result:
+            self.assertEqual(result.read("assets/index.json"), b'{"maxFPS": 90,"foo": 300}')
+            self.assertEqual(result.read("main.spx"), b"script")
+
+    def test_game_history_uses_commit_order_and_prefers_the_current_report(self):
+        history = runpy.run_path(str(Path(__file__).with_name("site.py")))["game_history"]
+        with tempfile.TemporaryDirectory() as work, patch.dict(history.__globals__, ROOT=Path(work)):
+            root = Path(work)
+            (root / "corpus").mkdir()
+            (root / "corpus/manifest.csv").write_text("id,suite\n1,favorite\n2,favorite\n")
+            folder = root / "data/games-history"
+            folder.mkdir(parents=True)
+            game = dict(id="2", suite="favorite", ixgoStatus="ok", ixgoMs=3.5)
+            oldest = dict(go2wasm="b"*40, compilerCommitTime=1700000000, runs=1, games=[game])
+            middle = dict(oldest, go2wasm="a"*40, compilerCommitTime=1700000010)
+            latest = dict(oldest, go2wasm="c"*40, compilerCommitTime=1700000020,
+                          games=[dict(game, id="1"), game], hosts={"ixgo": {"status": "ok", "bytes": 42}})
+            (root / "data/games.json").write_text(json.dumps(latest))
+            self.assertEqual(history(), [latest])
+            for row in (oldest, middle, dict(latest, games=[game])):
+                (folder / (row["go2wasm"] + ".json")).write_text(json.dumps(row))
+            self.assertEqual(history(), [oldest, middle, latest])
+            (folder / (latest["go2wasm"] + ".json")).write_text(json.dumps(dict(latest, compilerCommitTime=1700000001)))
+            with self.assertRaisesRegex(ValueError, "inconsistent"):
+                history()
+            (folder / (latest["go2wasm"] + ".json")).unlink()
+            for change in (dict(go2wasm="d"*40), dict(games=[]), dict(games=[game, game]),
+                           dict(games=[dict(game, suite="other")]), dict(games=[dict(game, id="3")]),
+                           *(dict(compilerCommitTime=t) for t in (None, 0, True, 3.5, 1700000000000, 1700000030))):
+                (folder / (oldest["go2wasm"] + ".json")).write_text(json.dumps({**oldest, **change}))
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    history()
+
+    def test_game_fps_requires_consistent_measurements_and_complete_game_build(self):
+        check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_runtime"]
+        sample = dict(status="ok", frames=90, updates=91, guestUpdates=91, maxFPS=90, elapsedMs=1500.0, fps=60.0)
+        for backend, field in (("ixgo", "ixgoStatus"), ("go2wasm", "wasmStatus")):
+            game = dict(id="1", ixgoStatus="ok", wasmStatus="ok", runtime={backend: sample},
+                        expressions=dict(ixgoStatus="ok", wasmStatus="ok"))
+            check(game)
+            game[field] = "failed"
+            with self.assertRaises(ValueError):
+                check(game)
+            game["runtime"][backend] = dict(status="skipped")
+            check(game)
+            game[field] = "ok"
+            game["runtime"][backend] = dict(sample, fps=60.04, updates=89)
+            check(game)
+            timed = dict(sample, intervalCount=89, p90Fps=72, frameTimeP90Ms=19.5)
+            game["runtime"][backend] = timed
+            check(game)
+            for key in ("intervalCount", "p90Fps", "frameTimeP90Ms"):
+                for value in (None, -1, 0, False, float("nan"), float("inf")):
+                    game["runtime"][backend] = {**timed, key: value}
+                    with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                        check(game)
+            if backend == "go2wasm":
+                game["runtime"][backend] = dict(sample, guestUpdates=0)
+                with self.assertRaises(ValueError):
+                    check(game)
+            for bad in (dict(sample, maxFPS=30), dict(sample, updates=88), dict(sample, fps=60.06), dict(sample, frames=90.0),
+                        dict(sample, p90Fps=72), dict(timed, intervalCount=90), dict(timed, intervalCount=89.0),
+                        dict(status="failed", p90Fps=72),
+                        dict(status="failed", fps=None), dict(status="timeout", fps=60),
+                        dict(status="ok", fps=60), dict(fps=60)):
+                game["runtime"][backend] = bad
+                with self.subTest(backend=backend, sample=bad), self.assertRaises(ValueError):
+                    check(game)
+            for key in ("frames", "elapsedMs", "fps"):
+                for value in (0, -1, True, float("nan"), float("inf")):
+                    game["runtime"][backend] = {**sample, key: value}
+                    with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                        check(game)
+
     def test_stdlib_counts_all_packages_but_measures_only_passes(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "stdlib.csv"
@@ -101,6 +263,8 @@ class Reports(unittest.TestCase):
             mirror()
             with patch.dict(site.__globals__, ROOT=root, SITE=api.parent, API=api):
                 site()
+                games = json.loads((api / "games-history.json").read_text())
+                self.assertEqual(games["history"][-1], json.loads((api / "games.json").read_text()))
                 self.assertEqual((api / "stdlib.csv").read_text(), STDLIB)
                 history = json.loads((api / "history.json").read_text())
                 self.assertEqual(history[0]["stdlib"], report["stdlib"])

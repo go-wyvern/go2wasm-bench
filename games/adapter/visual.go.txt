@@ -1,0 +1,159 @@
+// Operations that alter the stage are sent to the SPX driver at yield points.
+package spx
+
+import (
+	host "go2wasm.local/scene"
+	"math"
+	"strconv"
+)
+
+func (p *SpriteImpl) Show()                  { dirty = true; p.a.Visible = true }
+func (p *SpriteImpl) Hide()                  { dirty = true; p.a.Visible = false }
+func (p *SpriteImpl) Size() float64          { return p.a.Scale }
+func (p *SpriteImpl) ChangeSize(v float64)   { p.SetSize(p.a.Scale + v) }
+func (p *SpriteImpl) SetSize(v float64)      { dirty = dirty || p.a.Visible; p.a.Scale = max(0.0, v) }
+func (p *SpriteImpl) SetRotationStyle(s int) { p.a.Rotation = s }
+func (p *SpriteImpl) SetLayer__0(where int)  { dirty = true; p.a.Action(1, float64(where), 0, "") }
+func (p *SpriteImpl) SetLayer__1(where, n int) {
+	dirty = true
+	p.a.Action(1, float64(where), float64(n), "")
+}
+func (p *SpriteImpl) CostumeIndex() int { return p.a.Costume }
+func (p *SpriteImpl) CostumeName() string {
+	c := costumes[p.a.Proto]
+	i := p.a.Costume
+	if i >= 0 && i < len(c) {
+		return c[i]
+	}
+	return ""
+}
+func (p *SpriteImpl) ResolveCostumeIndex(s string) int {
+	for i, n := range costumes[p.a.Proto] {
+		if s == n {
+			return i
+		}
+	}
+	if n, err := strconv.Atoi(s); err == nil {
+		return p.ResolveCostumeNumber(n)
+	}
+	return -1
+}
+func (p *SpriteImpl) ResolveCostumeNumber(i int) int {
+	n := len(costumes[p.a.Proto])
+	if n == 0 {
+		return -1
+	}
+	return ((i-1)%n + n) % n
+}
+func (p *SpriteImpl) SetCostume__0(s string) { p.SetCostume__2(p.ResolveCostumeIndex(s)) }
+func (p *SpriteImpl) SetCostume__2(i int) {
+	if i >= 0 && i < len(costumes[p.a.Proto]) {
+		dirty = true
+		p.a.Costume = i
+	}
+}
+func (p *SpriteImpl) SetCostume__3(op int) { p.SetCostume__2(p.ResolveCostumeNumber(p.a.Costume + 2)) }
+func (g *Game) BackdropName() string       { return g.CostumeName() }
+func (g *Game) BackdropIndex() int         { return g.CostumeIndex() }
+func (g *Game) SetBackdrop__0(n string)    { g.SetBackdrop__2(g.ResolveCostumeIndex(n)) }
+func (g *Game) SetBackdrop__1(n float64)   { g.SetBackdrop__2(int(n)) }
+func (g *Game) SetBackdrop__2(n int) {
+	g.SetCostume__2(n)
+	g.Broadcast__0("backdrop:" + g.CostumeName())
+}
+func (g *Game) SetBackdrop__3(op int) { g.SetBackdrop__2(g.ResolveCostumeNumber(g.CostumeIndex() + 2)) }
+func (p *SpriteImpl) SetGraphicEffect(k int, v float64) {
+	dirty = true
+	p.a.Action(2, float64(k), v, "")
+}
+func (p *SpriteImpl) ChangeGraphicEffect(k int, v float64) {
+	dirty = true
+	p.a.Action(3, float64(k), v, "")
+}
+func (p *SpriteImpl) ClearGraphicEffects()   { dirty = true; p.a.Action(4, 0, 0, "") }
+func (p *SpriteImpl) Play__0(n string)       { dirty = true; p.a.Action(5, 0, 0, n) }
+func (p *SpriteImpl) PlayAndWait(n string)   { p.request(15, n) }
+func (p *SpriteImpl) StopAllSounds()         { dirty = true; p.a.Action(6, 0, 0, "") }
+func (p *SpriteImpl) ChangeVolume(n float64) { p.SetVolume(p.volume + n) }
+func (p *SpriteImpl) SetVolume(n float64) {
+	p.volume = max(0.0, min(100.0, n))
+	dirty = true
+	p.a.Action(7, p.volume, 0, "")
+}
+func (p *SpriteImpl) Volume() float64                 { return p.volume }
+func (p *SpriteImpl) SetSoundEffect(k int, v float64) { dirty = true; p.a.Action(8, float64(k), v, "") }
+func (p *SpriteImpl) ChangeSoundEffect(k int, v float64) {
+	dirty = true
+	p.a.Action(9, float64(k), v, "")
+}
+func (p *SpriteImpl) ClearSoundEffects()      { dirty = true; p.a.Action(10, 0, 0, "") }
+func (p *SpriteImpl) HideVar(v string)        { dirty = true; p.a.Action(11, 0, 0, v) }
+func (p *SpriteImpl) ShowVar(v string)        { dirty = true; p.a.Action(12, 0, 0, v) }
+func (p *SpriteImpl) Say__0(v any)            { dirty = true; p.a.Action(13, 0, 0, NewValue(v).String()) }
+func (p *SpriteImpl) Say__1(v any, t float64) { p.Say__0(v); p.Wait(t); p.Say__0("") }
+func (p *SpriteImpl) Ask(q string)            { p.request(14, q) }
+func (p *SpriteImpl) request(op int, text string) {
+	id := p.a.Request(op, text)
+	for host.Pending(id) {
+		next()
+	}
+}
+func (p *SpriteImpl) Answer() string   { return host.Answer() }
+func (p *SpriteImpl) Username() string { return "Player" }
+
+type clockReading struct{}
+
+func (p *SpriteImpl) Now() clockReading    { return clockReading{} }
+func (t clockReading) Hour() int           { return host.Hour() }
+func (p *SpriteImpl) PenDown()             { dirty = true; p.a.Draw = true; p.a.Stroke(1, p.a.X, p.a.Y) }
+func (p *SpriteImpl) PenUp()               { p.a.Draw = false }
+func (p *SpriteImpl) EraseAll()            { dirty = true; p.a.Stroke(0, 0, 0) }
+func (p *SpriteImpl) Stamp()               { dirty = true; p.a.Stroke(2, p.a.X, p.a.Y) }
+func (p *SpriteImpl) SetPenSize(s float64) { p.a.Width = s }
+func HSB(h, s, v float64) int {
+	h = FloorMod(h, 100) * 0.06
+	s /= 100
+	v /= 100
+	f := func(k float64) int { t := FloorMod(k+h, 6); return int(255*v*(1-s*max(0.0, min(t, 4-t, 1.0))) + 0.5) }
+	return f(5)<<16 | f(3)<<8 | f(1)
+}
+func NewColor(c any) int {
+	v := NewValue(c)
+	s := v.String()
+	if len(s) > 0 && s[0] == '#' {
+		n, _ := strconv.ParseUint(s[1:], 16, 32)
+		return int(n)
+	}
+	return v.Int() & 0xffffff
+}
+func (p *SpriteImpl) SetPenColor__0(c int) { p.a.Ink = float64(c) }
+func (p *SpriteImpl) SetPenColor__1(k int, v float64) {
+	switch k {
+	case PenTransparency:
+		p.a.Alpha = 1 - v/100
+		return
+	case PenBrightness:
+		p.a.Light = v
+	case PenHue:
+		p.a.Hue = v
+	}
+	p.SetPenColor__0(HSB(p.a.Hue, p.a.Saturation, p.a.Light))
+}
+func (p *SpriteImpl) ChangePenColor(k int, v float64) {
+	switch k {
+	case PenTransparency:
+		v += (1 - p.a.Alpha) * 100
+	case PenBrightness:
+		v += p.a.Light
+	case PenHue:
+		v += p.a.Hue
+	}
+	p.SetPenColor__1(k, v)
+}
+func (p *SpriteImpl) SetPenHue(v float64)    { p.SetPenColor__1(PenHue, v/2) }
+func (p *SpriteImpl) ChangePenHue(v float64) { p.ChangePenColor(PenHue, v/2) }
+func (p *SpriteImpl) SetPenShade(v float64) {
+	p.SetPenColor__1(PenBrightness, 100-math.Abs(FloorMod(v, 200)-100))
+}
+func (p *SpriteImpl) TouchingColor__0(c int) bool    { return p.a.Pixel(c, -1) }
+func (p *SpriteImpl) TouchingColor__1(a, b int) bool { return p.a.Pixel(a, b) }

@@ -1,0 +1,35 @@
+// Added only to the temporary SPX build. Keep the SPX checkout and
+// module cache immutable. XGo class names belong to the guest metadata.
+package spx
+
+import "reflect"
+
+func (g *Game) RegisterGuestSprite(name string, shape Sprite) {
+	g.spriteTypes[name] = reflect.TypeOf(shape).Elem()
+}
+func (p *SpriteImpl) GuestClone() *SpriteImpl {
+	var result *SpriteImpl
+	doClone(p.sprite, nil, func(clone *SpriteImpl) { result = clone })
+	return result
+}
+func (p *SpriteImpl) GuestBounds() (float64, float64) {
+	if !p.hasCostume() {
+		return 0, 0
+	}
+	return p.currentCostume().sizeInSPX()
+}
+func (p *SpriteImpl) GuestRotation() RotationStyle { return p.transform().rotationStyle }
+
+// Submit existing SPX pen commands without moving the actor three times
+// per segment. The final actor position is synced independently.
+func (p *SpriteImpl) GuestStroke(x, y, u, v, size float64, color Color) {
+	pen := p.pen()
+	pen.setPenColor(color)
+	pen.setPenSize(size)
+	pen.syncPenPosition(x, y)
+	p.g.queuePenDown(*pen.penObj)
+	if u != x || v != y {
+		pen.syncPenPosition(u, v)
+	}
+	p.g.queuePenUp(*pen.penObj)
+}

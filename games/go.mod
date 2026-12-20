@@ -3,7 +3,7 @@ module github.com/go-wyvern/go2wasm-bench/games
 go 1.26.0
 
 require (
-	github.com/go-wyvern/go2wasm v0.0.0-20261220022939-361e12528180
+	github.com/go-wyvern/go2wasm v0.0.0-20261220040925-28990f5375b1
 	github.com/goplus/ixgo v1.2.6
 	github.com/goplus/spx/v4 v4.0.4
 	github.com/tetratelabs/wazero v1.10.1

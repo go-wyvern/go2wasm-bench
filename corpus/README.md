@@ -1,6 +1,6 @@
 # Local Scratch corpus
 
-[manifest.csv](manifest.csv) pins 100 distinct Scratch archives for the game compiler comparison. Each row records the benchmark ID, group, local Scratch folder ID and SHA-256 of the input archive. The comparison uses private local copies. Neither the game files nor their converted programs are included here.
+[manifest.csv](manifest.csv) pins the Scratch archives for the Favorite games comparison. Each row records the benchmark ID, suite, local Scratch folder ID and SHA-256 of the input archive. The comparison uses private local copies. Neither the game files nor their converted programs are included here.
 
 ## Reproduce the conversion
 
@@ -16,11 +16,10 @@ Place each original `.sb2` or `.sb3` under `$SCRATCH_POPULAR/<source_id>/`. File
 
 ## Selection
 
-- **Favorite games (54)** includes all members of [SPXBench suite 11](https://spxbench.qiniu.io/suites) on 2026-12-20. Recording readiness has no bearing on compilation. SPXBench ID `257` maps to Scratch folder `735247295` in the [project catalog](https://spxbench.qiniu.io/api/projects?q=257). For seven folders containing two archives, the catalog's source filename identified the selected copy.
-- **Extra (46)** extends coverage with other local projects. Each candidate has a numeric folder, a single Scratch archive, a game-related filename and input-related markers in `project.json`. The sample takes the first 46 candidates ordered by SHA-256 of the ASCII decimal folder ID, excluding the 54 source folders above. This is a convenience sample. It does not estimate the proportion of working projects on Scratch.
+The initial manifest includes all 54 members of [SPXBench suite 11, Favorite games](https://spxbench.qiniu.io/suites) on 2026-12-20. Recording readiness has no bearing on compilation. SPXBench ID `257` maps to Scratch folder `735247295` in the [project catalog](https://spxbench.qiniu.io/api/projects?q=257). For seven folders containing two archives, the catalog's source filename identified the selected copy.
 
-The frozen manifest is the input to future runs, independent of suite changes or additions to a local collection. Do not drop failed builds or select replacements based on compilation results.
+The manifest defines the sample for each run. To add a new Favorite game, append a row with suite `favorite` and regenerate the report in manifest order. Keep failed builds in the report.
 
 ## Conversion checks
 
-All 12 SB2 and 88 SB3 inputs converted to XBP with 100 distinct sets of script contents. Together they contain 1,439 `.spx` files (2,649,950 bytes). The converter reported unavailable bundled fonts in 30 projects, skipped unsupported `timeAndDate` monitors in two and detected PNG bytes in a costume labelled JPEG in one. Successful conversion alone gives no assurance about rendering or gameplay.
+The initial 7 SB2 and 47 SB3 inputs all converted to XBP with distinct sets of script contents. Together they contain 786 `.spx` entries (1,199,365 bytes before resolving duplicate paths). The converter reported unavailable bundled fonts in 14 projects, skipped unsupported `timeAndDate` monitors in two and detected PNG bytes in a costume labelled JPEG in one. Successful conversion alone gives no assurance about rendering or gameplay.

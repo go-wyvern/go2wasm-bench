@@ -2,14 +2,11 @@ package main
 
 import (
 	"archive/zip"
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -18,7 +15,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/go-wyvern/go2wasm"
+	"github.com/go-wyvern/go2wasm-bench/games/adapter"
 	"github.com/goplus/ixgo"
 	"github.com/goplus/ixgo/xgobuild"
 	"github.com/goplus/spx/v4/pkg/ispx"
@@ -76,7 +73,7 @@ func readScripts(file string, g *Game) (scripts, error) {
 	return src, nil
 }
 
-func measure(file string, deps map[string]map[string][]byte, runs int) Game {
+func measure(file string, host []byte, runs int, out string) Game {
 	g := Game{Pair: Pair{IXGoStatus: "not_run", WasmStatus: "not_run"}}
 	scripts, err := readScripts(file, &g)
 	if err != nil {
@@ -91,30 +88,17 @@ func measure(file string, deps map[string]map[string][]byte, runs int) Game {
 		g.XGoStatus = "init_error"
 		return g
 	}
-	var src []byte
-	g.XGoMS, g.XGoStatus, _ = sample(runs, func() (func(), error) {
-		src, err = xgobuild.BuildFSDir(ctx, scripts, ".")
-		return nil, err
-	})
-	if g.XGoStatus != "ok" {
+	// Both backends receive the exact same XGo output. Only backend builds
+	// are repeated; loading the archive and obtaining sprite metadata are untimed.
+	start := time.Now()
+	src, err := xgobuild.BuildFSDir(ctx, scripts, ".")
+	g.XGoMS = float64(time.Since(start).Nanoseconds()) / 1e6
+	g.XGoStatus, _ = classify(err)
+	if err != nil {
 		return g
 	}
-	engine := go2wasm.New()
-	engine.Packages = deps
-	g.Pair = compare(ctx, engine, src, runs)
-	if g.IXGoStatus == "ok" {
-		if extract, count := kernels(ctx.SourcePackage("main")); count > 0 {
-			pair := compare(ctx, engine, extract, runs)
-			pair.Count = count
-			g.Expressions = &pair
-		}
-	}
-	return g
-}
-
-func compare(ctx *ixgo.Context, engine *go2wasm.Engine, src []byte, runs int) Pair {
-	result := Pair{GoBytes: len(src)}
-	result.IXGoMS, result.IXGoStatus, result.IXGoReason = sample(runs, func() (func(), error) {
+	g.GoBytes = len(src)
+	g.IXGoMS, g.IXGoStatus, g.IXGoReason = sample(runs, func() (func(), error) {
 		pkg, err := ctx.LoadFile("main.go", src)
 		if err != nil {
 			return nil, err
@@ -125,24 +109,47 @@ func compare(ctx *ixgo.Context, engine *go2wasm.Engine, src []byte, runs int) Pa
 		}
 		return it.UnsafeRelease, nil
 	})
+	names, err := adapter.Sprites(src)
+	if err != nil {
+		g.WasmStatus = "invalid_sprites"
+		return g
+	}
+	costumes, err := adapter.CostumeNames(file, names)
+	if err != nil {
+		g.WasmStatus = "invalid_costumes"
+		return g
+	}
 	var module []byte
-	result.WasmMS, result.WasmStatus, result.WasmReason = sample(runs, func() (func(), error) {
+	g.WasmMS, g.WasmStatus, g.WasmReason = sample(runs, func() (func(), error) {
 		var err error
-		module, err = engine.Compile("main.go", src)
+		module, err = adapter.Compile(host, src, names, costumes)
 		return nil, err
 	})
-	if result.WasmStatus == "ok" {
-		// Validate the emitted bytes independently. Never instantiate the module.
-		check := context.Background()
-		rt := wazero.NewRuntimeWithConfig(check, wazero.NewRuntimeConfigInterpreter())
-		defer rt.Close(check)
-		if _, err := rt.CompileModule(check, module); err != nil {
-			result.WasmStatus = "invalid_wasm"
-		} else {
-			result.WasmBytes = len(module)
+	if g.WasmStatus != "ok" {
+		return g
+	}
+	if err := validate(module); err != nil {
+		g.WasmStatus = "invalid_wasm"
+		return g
+	}
+	if out != "" {
+		name := strings.TrimSuffix(filepath.Base(file), ".xbp") + ".wasm"
+		if err := os.WriteFile(filepath.Join(out, name), module, 0600); err != nil {
+			g.WasmStatus = "write_error"
+			return g
 		}
 	}
-	return result
+	g.WasmBytes = len(module)
+	return g
+}
+
+// Independently compile the emitted bytes without instantiating or running the game.
+func validate(module []byte) error {
+	ctx := context.Background()
+	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfigInterpreter())
+	defer rt.Close(ctx)
+	_, err := rt.CompileModule(ctx, module)
+	return err
 }
 
 // Discard one warm-up per stage. Preserve the cost of a reproducible failure
@@ -183,6 +190,8 @@ func classify(err error) (string, string) {
 	}
 	msg := err.Error()
 	switch {
+	case strings.Contains(msg, "too many callbacks in one module"):
+		return "callback_limit", ""
 	case strings.Contains(msg, "external declarations are unsupported"):
 		if strings.Contains(msg, "github.com/visualfc/gid") && strings.Contains(msg, "fastGet:") {
 			return "external_decl", "github.com/visualfc/gid.fastGet"
@@ -197,51 +206,4 @@ func classify(err error) (string, string) {
 	default:
 		return "compile_error", ""
 	}
-}
-
-// probeHost is separate from the timed path. In particular, this experiment
-// never changes a dependency selected by a game worker.
-func probeHost() error {
-	index, err := listDependencies()
-	if err != nil {
-		return err
-	}
-	packages, err := dependencies(bytes.NewReader(index))
-	if err != nil {
-		return err
-	}
-	root := packages[spx]
-	if len(root) == 0 {
-		return errors.New("SPX source missing")
-	}
-	delete(packages, spx)
-	compile := func(label string) {
-		e := go2wasm.New()
-		e.Packages = packages
-		e.HostPath = spx
-		wasm, err := e.CompileHost(root)
-		if err != nil {
-			fmt.Printf("%s: %v\n", label, err)
-			return
-		}
-		fmt.Printf("%s: emitted %d bytes\n", label, len(wasm))
-	}
-	compile("js/wasm")
-	const gid = "github.com/visualfc/gid"
-	dir, err := exec.Command("go", "list", "-mod=readonly", "-f", "{{.Dir}}", gid).Output()
-	if err != nil {
-		return err
-	}
-	// The fallback is shipped by gid for targets without assembly. Select
-	// those two files explicitly for this one diagnostic attempt.
-	packages[gid] = make(map[string][]byte)
-	for _, name := range []string{"gid.go", "gid_slow.go"} {
-		data, err := os.ReadFile(filepath.Join(strings.TrimSpace(string(dir)), name))
-		if err != nil {
-			return err
-		}
-		packages[gid][name] = data
-	}
-	compile("diagnostic only, portable gid")
-	return nil
 }
