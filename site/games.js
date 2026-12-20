@@ -106,7 +106,7 @@ export function renderGames(report, { $, root, lang, t, intro, revision, esc, me
       <div class="compare" id="hosts">
         <div><h3>${t('Host size','宿主体积')}</h3><p class="note">${t('Raw bytes','原始字节数')}</p></div>
         ${hosts.join('')}</div>
-      ${compare('builds',t('Build time · P50','编译耗时 · P50'),'ixgo → interp / go2wasm → Guest',
+      ${compare('builds',t('Build time · P50','编译耗时 · P50'),'Go → interp (ixgo) / Go → Wasm (go2wasm)',
         ['ixgoMs','wasmMs'],['ixgo','wasm'],median,time,'ms')}
       ${compare('fps',t('Average FPS','平均帧率'),t('Equal weight per game','每款游戏等权'),
         ['ixgoFps','wasmFps'],['ixRun','wasmRun'],mean,rate,'FPS')}
@@ -120,7 +120,7 @@ export function renderGames(report, { $, root, lang, t, intro, revision, esc, me
         '只统计成功的测量值。配对值只计算该指标在两个引擎上都测得结果的游戏。编译耗时不含 XGo → Go')} (P50 ${duration(median(samples('xgoMs')))})${t('.','。')}</p>
     </section>
     <section class="panel metrics" id="guest-sizes">
-      <div class="section-head"><div><h2>${t('Guest Wasm size distribution','Guest Wasm 体积分布')}</h2>
+      <div class="section-head"><div><h2>${t('game.wasm size distribution','game.wasm 体积分布')}</h2>
         <p>${sizes.length} / ${n} ${t('full game modules','个完整游戏模块')}${sizes.length ? ' · P50 '+bytes(median(sizes)) : ''}</p></div>
         <button type="button" id="all-sizes" hidden>${t('Clear size filter','清除体积筛选')} ×</button>
       </div>
@@ -135,7 +135,7 @@ export function renderGames(report, { $, root, lang, t, intro, revision, esc, me
     </section>
     <section class="panel" id="game-history" tabindex="-1">
       <div class="section-head"><h2>${title}</h2>
-        <div class="links"><a href="api/games-history.json">JSON ↓</a><a href="#games">${t('All results','游戏明细')} ↓</a></div></div>
+        <div class="links"><a id="history-demo" href="${docs}showcase.html">${t('Open demo','打开 Demo')} ↗</a><a href="api/games-history.json">JSON ↓</a><a href="#games">${t('All results','游戏明细')} ↓</a></div></div>
       <div class="history-options">
         <label>${byID}<select id="history-game">${[...games].sort((a,b)=>Number(a.id)-Number(b.id)).map(g=>
           `<option value="${esc(g.id)}">${esc(g.id)}</option>`).join('')}</select></label>
@@ -233,12 +233,12 @@ export function renderGames(report, { $, root, lang, t, intro, revision, esc, me
   $('all-sizes').onclick=()=>{bin=-1; render()}
   search.oninput = sort.onchange = fpsFilter.onchange = render
   render()
-  if (n) gameHistory(report, { $, lang, t, esc, revision, issue, selection, chosen, share })
+  if (n) gameHistory(report, { $, lang, t, esc, revision, issue, selection, chosen, share, docs })
 }
 
 // Reports arrive in commit order. A missing measurement occupies its own
 // position on the x axis, including when a game was absent from an old run.
-async function gameHistory(current, { $, lang, t, esc, revision, issue, selection, chosen, share }) {
+async function gameHistory(current, { $, lang, t, esc, revision, issue, selection, chosen, share, docs }) {
   const from = $('history-from'), to = $('history-to'), plots = $('game-plots')
   let archive, offline = false
   try {
@@ -263,11 +263,12 @@ async function gameHistory(current, { $, lang, t, esc, revision, issue, selectio
   if (last && from.value===to.value) from.selectedIndex = to.selectedIndex===0 ? 1 : to.selectedIndex-1
   const metrics = [
     ['build',t('Build time · P50','编译耗时 · P50'),'ms',['ixgoMs','wasmMs']],
+    ['average',t('Average FPS','平均 FPS'),'FPS',['ixgoFps','wasmFps']],
     ['p90','P90 FPS','FPS',['ixgoP90','wasmP90']],
     ['host','ispx.wasm','B',['ixgoHost','wasmHost']],
     ['guest','game.wasm','B',['wasmBytes']]
   ]
-  const series = {ixgoMs:'ixgo',wasmMs:'wasm',ixgoP90:'ixRun',wasmP90:'wasmRun',
+  const series = {ixgoFps:'ixRun',wasmFps:'wasmRun',ixgoMs:'ixgo',wasmMs:'wasm',ixgoP90:'ixRun',wasmP90:'wasmRun',
     ixgoHost:'ixgoFile',wasmHost:'wasmFile',wasmBytes:'wasm'}
   function read(report) {
     const row = report.games.find(g=>String(g.id)===selection.value && (!g.suite || g.suite==='favorite'))
@@ -290,6 +291,7 @@ async function gameHistory(current, { $, lang, t, esc, revision, issue, selectio
     const change = b-a
     if (change===0) return t('Same','不变')
     const sign = change>0 ? '+' : '−'
+    if (unit==='B') return sign+format(Math.abs(change),unit)
     const pct = Math.abs(change/a)*100
     const diff = sign+(pct<.01 ? '&lt;0.01' : pct.toFixed(2))+'%'
     return `<span title="${sign}${format(Math.abs(change),unit)}">${diff}</span>`
@@ -358,11 +360,19 @@ async function gameHistory(current, { $, lang, t, esc, revision, issue, selectio
     }
   }
   function refresh(shareChanges=false) {
+    $('history-demo').href = docs+'showcase.html?game='+encodeURIComponent(selection.value)
     points = archive.map(read)
     const a = from.selectedIndex, b = to.selectedIndex
     $('history-context').innerHTML = (offline ? t('Archive unavailable. Showing the current report. ','历史归档暂不可用，展示当前报告。') : '')+
       (last ? `A ${revision(ids[a])} → B ${revision(ids[b])} · ${archive.length} ${t('commits','次提交')}` :
         `${revision(ids[b])} · ${t('One recorded commit. Changes require a second commit.','仅有一次提交，暂不计算变化。')}`)
+    if (archive[a].targetOrder !== archive[b].targetOrder) {
+      $('history-context').append(t(' · The SPX adapter changed between runs',' · 两次测试的 SPX 适配器不同'))
+    }
+    if (selection.value==='30746682' && [a,b].some(i=>archive[i].hosts && !archive[i].targetOrder)) {
+      $('history-context').append(t(' · In early runs, the particle loop stopped while the engine continued drawing. Those FPS values only describe rendering.',
+        ' · 早期适配器会提前结束粒子循环，对应的 FPS 仅表示画面绘制速度。'))
+    }
     const left = archive[a].runtimeConfig?.measuredAt?.ixgo
     const right = archive[b].runtimeConfig?.measuredAt?.ixgo
     if (last && left && left === right && archive[a].hosts?.ixgo?.sha256 === archive[b].hosts?.ixgo?.sha256) {
