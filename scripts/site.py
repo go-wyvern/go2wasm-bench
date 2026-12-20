@@ -259,6 +259,30 @@ def main():
     # Local snapshots remain available, even if the same SHA ran on Actions.
     current = next((g for g in reversed(games) if g.get("runtimeConfig", {}).get("runner") == "github-actions"),
                    games[-1])
+    # A manual control experiment stays separate from automatic per-commit
+    # samples. Associate it with the exact compiler, input and Wasm builds.
+    controls = ROOT / "data/sand-water.json"
+    if controls.exists():
+        profile = json.loads(controls.read_text())
+        source = next(r for r in games if r["go2wasm"] == profile["go2wasm"]
+                      and r.get("runtimeConfig", {}).get("runner") == "github-actions")
+        row = next(g for g in source["games"] if g["id"] == profile["id"])
+        expected = {(n, mode, engine) for n in range(1, 4)
+                    for mode in ("replay", "pointer") for engine in BACKENDS}
+        rounds = profile["samples"]
+        if (profile.get("buffer") != [480, 360] or len(rounds) != len(expected)
+                or {(v["round"], v["mode"], v["player"]) for v in rounds} != expected
+                or any(not positive_number(v["updateMeanMs"]) or not positive_number(v["elapsedMs"])
+                       or not positive_int(v["frames"]) or not positive_number(v["fps"])
+                       or not math.isclose(v["fps"], 1000 * v["frames"] / v["elapsedMs"])
+                       for v in rounds)):
+            raise ValueError("incomplete SPX controls")
+        if (profile["guestSHA256"] != row["wasmSHA256"]
+                or profile["hostSHA256"] != source["hosts"]["go2wasm"]["sha256"]
+                or profile["inputSHA256"] != row["replay"]["sha256"]
+                or profile["engineSHA256"] != source["runtimeConfig"]["engine"]["sha256"]):
+            raise ValueError("SPX controls do not match the archived player")
+        write("sand-water.json", profile)
     write("games.json", current)
     write("games-history.json", {"history": games})
     write("packages.json", latest["packages"]["items"])

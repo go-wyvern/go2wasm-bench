@@ -49,6 +49,7 @@ jobs:
           export CHROME_PATH="$(command -v google-chrome)"
           lscpu | grep -E 'Model name|^CPU\(s\):'
           bash games/browser/profile.sh "$work"
+          python3 -B games/browser/profile.py "$work/results" "$GITHUB_RUN_ID" > "$work/results/sand-water.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

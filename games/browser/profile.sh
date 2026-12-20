@@ -7,7 +7,7 @@ printf '### 30746682 · Chrome\n\n|Round|Mode|Player|FPS|Update ms/frame|Remaini
 for round in 1 2 3; do
     players=(ixgo go2wasm)
     if ((round % 2 == 0)); then players=(go2wasm ixgo); fi
-    for mode in replay pointer half-size; do
+    for mode in replay pointer; do
         for player in "${players[@]}"; do
             args=()
             web="$work/web"

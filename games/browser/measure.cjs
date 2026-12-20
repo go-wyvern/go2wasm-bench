@@ -11,11 +11,11 @@ const { createHash } = require('node:crypto')
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
   'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' },
-  'half-size': { type: 'boolean' }, pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
+  pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
 } })
 const [runtime, corpus, output, one] = positionals
 const replayDir = values['replay-dir']
-if ((values.pointer || values['half-size']) && one !== '30746682') throw Error('Diagnostic options require 30746682')
+if (values.pointer && one !== '30746682') throw Error('Diagnostic options require 30746682')
 if ([replayDir, values.idle, values.auto, values.pointer].filter(Boolean).length > 1 ||
     (replayDir && !fs.statSync(replayDir).isDirectory())) {
   throw Error('Use --auto, --replay-dir TESTDATA or --idle')
@@ -25,7 +25,7 @@ if (captureDir && !replayDir && !values.auto) throw Error('--capture-dir require
 const useReplay = !values.idle && !values.pointer
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
-  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--capture-dir NEW_DIR] [--half-size]')
+  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--capture-dir NEW_DIR]')
 }
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
@@ -77,7 +77,7 @@ function prepare(id) {
   return { archive: zipSync(data, { level: 0 }), guestBytes: guest.length, guestSHA256: sha256(guest) }
 }
 
-const viewport = values['half-size'] ? { width: 240, height: 180 } : { width: 480, height: 360 }
+const viewport = { width: 480, height: 360 }
 const timing = values.pointer ? { protocol: 'wall-clock-pointer-v1' } : useReplay ? { protocol: 'spx-input-replay-v1' } : {}
 if (values.idle) Object.assign(timing, { warmupMs: 1000, windowMs: 3000 })
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.zip': 'application/zip', '.png': 'image/png' }
@@ -172,6 +172,7 @@ async function measure({ warmupMs, windowMs, replacement, replay, capture, point
     const debug = gl.getExtension('WEBGL_debug_renderer_info')
     const renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
     const buffer = [gl.drawingBufferWidth, gl.drawingBufferHeight]
+    if (buffer[0] !== 480 || buffer[1] !== 360) return { status: 'unexpected_buffer' }
     const updatesMs = []
     let pendingMs = 0
     let lastGuest = window.ispx_guest_updates
@@ -318,9 +319,9 @@ async function visible(page, mixed) {
   const image = await page.screenshot({ type: 'png' })
   return page.evaluate(async ({base64, mixed}) => {
     const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(base64), ch => ch.charCodeAt(0))], { type: 'image/png' }))
-    const canvas = new OffscreenCanvas(480, 360)
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
     const ctx = canvas.getContext('2d')
-    ctx.drawImage(bitmap, 0, 0, 480, 360)
+    ctx.drawImage(bitmap, 0, 0)
     // Exclude the material buttons, logo and border from the sand/water check.
     if (mixed) {
       const rgba = ctx.getImageData(52, 52, 376, 218).data
@@ -332,7 +333,7 @@ async function visible(page, mixed) {
       }
       return sand > 100 && water > 100
     }
-    const pixels = new Uint32Array(ctx.getImageData(0, 0, 480, 360).data.buffer)
+    const pixels = new Uint32Array(ctx.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer)
     return pixels.some(value => value !== pixels[0])
   }, {base64:image.toString('base64'), mixed})
 }
@@ -407,7 +408,7 @@ async function run() {
   try {
     const report = {
       spx: 'v4.0.4', ...(captureDir ? {diagnostic:'screenshots'} : {}),
-      ...(values.pointer || values['half-size'] ? {diagnostic:values.pointer?'pointer':'half-size'} : {}),
+      ...(values.pointer ? {diagnostic:'pointer'} : {}),
       ...(original ? { ixgo: 'v1.2.6', go: 'go1.26.5', target: 'js/wasm' }
         : { player: 'replacement', hostBytes: host.length, hostSHA256: sha256(host) }),
       ispxBytes: ispx.size, ispxSHA256: ispx.sha, engineBytes: engine.size, engineSHA256: engine.sha,

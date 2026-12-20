@@ -242,3 +242,27 @@ footer{padding:15px 0 40px}
   #game-plots section:nth-child(3n+1){border-left:0;padding-left:0}
   #game-plots section:nth-child(3n){padding-right:0}
 }
+
+.frame-cost,.control-study{margin:18px 0;padding:18px 20px;border:1px solid var(--line);border-radius:12px}
+.frame-cost{background:var(--paper)}
+.frame-heading{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap}
+.frame-row{display:grid;grid-template-columns:92px minmax(0,1fr) 100px;gap:18px;align-items:center;margin:16px 0;font-size:14px}
+.frame-track{display:flex;position:relative;border-radius:4px;height:12px;background:#e4eaf7}
+.frame-track i{background:var(--blue);border-radius:4px 0 0 4px}
+.frame-track b{background:#9ab1ff;border-radius:0 4px 4px 0}
+.frame-track em{position:absolute;top:-4px;height:20px;border-left:2px solid var(--ink)}
+.frame-info span,.frame-total span{display:block;color:var(--mid);font-size:13px;margin-top:6px}
+.frame-total{text-align:right;font-variant-numeric:tabular-nums}
+.control-study p,.control-study .scroll{margin-top:10px}
+.control-study table{table-layout:fixed;white-space:normal}
+.control-study :is(td,th):nth-child(n+2){text-align:right}
+.control-study td:nth-child(3) strong{color:var(--mint)}
+.control-study td span{display:block;color:var(--mid);font-size:13px;margin-top:2px}
+@media(max-width:660px){
+  .frame-cost,.control-study{padding:14px}
+  .control-study :is(th,td){padding:10px 4px;font-size:13px;overflow-wrap:anywhere}
+  .control-study td span{font-size:11px}
+  .frame-row{grid-template-columns:1fr 1fr;gap:9px;margin:16px 0}
+  .frame-info{grid-column:1/-1;grid-row:2}
+  .frame-total span{margin-top:0}
+}

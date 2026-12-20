@@ -43,19 +43,34 @@ No files are written to either input directory. The report records the player, h
 
 ## SPX Replay
 
-Use `--auto` on both players to reproduce the Runner workload. The [input changes](inputs.json) encode ten Favorite recordings from SPXBench `e2e/testdata/<id>/input-replay.json`. The decoder reconstructs 30 Hz SPX inputs. The [digest test](fps.test.mjs) checks them against the original bytes. Project 30746682 uses the scripted workload below. Each of the other 43 games gets a fresh 1 s warm-up and a 3 s no-input sample. These results live under `idle`, separate from `runtime`. A failed replay never triggers a no-input fallback.
+Use `--auto` on both players to reproduce the 54 Runner workloads. The [input changes](inputs.json) encode 21 SPXBench recordings, five edited recordings and 27 scripted playthroughs. [The sand and water generator](replay.cjs) supplies the last game. Each entry describes the action. A tick advances 1/30 second of simulation. The [digest test](fps.test.mjs) covers the delivered inputs and timing metadata. A missing input fails collection. Playback errors and incomplete draws leave a gap. Historical no-input samples remain separate.
+
+The harness sends each sequence from tick zero. `firstTick` and `lastTick` select the inclusive measurement window around gameplay. A recorded end can be cut before a results screen. For #1094936140 the native SPX prompt handles keyboard events outside the replay, so Playwright confirms it with Enter at `confirmTick` before timing starts. Scripted input can reproduce an action without reproducing a random game state. For example, #720243438 can start with a different number of balls across engines.
 
 Supply a directory containing `<Favorite ID>/input-replay.json` files recorded with SPX. Use the same directory for both runs. The command stores an input digest and tick range in the report. Recordings stay local. Without a directory, only the bundled sand and water routine runs. A missing recording, an empty recording or a recording with only capture-key presses yields `no_replay` and no FPS. An invalid replay file stops collection.
 
 For a quick test, use `node games/browser/measure.cjs "$work/web" "$work/xbp90" "$work/sand.json" 30746682`. [The input generator](replay.cjs) gives the intro 165 ticks, selects SAND and WATR twice each and drags across the same area. Timing starts on the first water stroke at tick 268. The final image must contain both colors inside the simulation, excluding the toolbar. This is a scripted workload. A local recording takes precedence over the scripted input, including for 30746682. Timing starts at the first button press or key other than the P capture marker. For a pointer-only recording, timing starts at the first move.
 
 1. Each project gets a fresh 480 × 360 browser context in headless Chrome. The runner checks `maxFPS = 90`, loads the project with `initGame` and calls `startGame({input:{mode:'replay', data, captureKey:null}})`. An input tick advances the simulation by `fixedTimestep`. Real elapsed time comes from `performance.now()`.
-2. After each completed SPX update the meter reads the current tick. It accepts at most one draw or blit to the default WebGL framebuffer per update. The first draw in the measurement window anchors the clock. Each later draw counts one completed frame interval. The last timing point is the penultimate tick, since SPX can pause on the final tick. Both boundary ticks must be present.
+2. After each completed SPX update the meter reads the current tick. It accepts at most one draw or blit to the default WebGL framebuffer per update. The first draw in the measurement window anchors the clock. Each later draw counts one completed frame interval. The last timing point is the penultimate tick, since SPX can pause on the final tick. The entire draw interval count must match the tick span. The replacement meter also requires the guest to advance.
 3. Average FPS is 1,000 times the number of intervals divided by the elapsed milliseconds. P90 FPS uses the nearest rank of `1000 / intervalMs`. P90 frame time ranks the original intervals separately. The report builder verifies both values and the sum of the intervals.
 4. The runner requires `waitInputSessionCompleted` to report completion, exhaustion and the correct frame count and final tick. Waiting for this notification and capturing the final screen happen outside the timed window. A timeout, blank canvas, missing boundary draw, crash or inactive Guest invalidates the sample. Matching input does not guarantee matching game state or visual output.
 5. The report rejects pairs with different replay digests, timing windows, browser settings or engine builds. The history view compares only recordings matching the current game and workload. Missing samples leave gaps.
 
 Use `--idle` instead of `--replay-dir` on both commands to reproduce the older startup baseline. This warms up for one second after the first frame and samples three seconds with no input. The site keeps these measurements under **No input**. A blank-canvas retry requires the same settings and unchanged game module, and cannot overwrite a valid measurement.
+
+## Sand and water controls
+
+The [manual workflow](../../.github/workflows/spx-profile.yml) builds the pinned version in `games/go.mod`, then alternates ixgo and go2wasm in three rounds on a single Linux runner. All runs check for both sand and water. [Raw round summaries](https://go-wyvern.github.io/go2wasm-bench/api/sand-water.json) identify the player, module, input and compiler revisions. The profile is an independent experiment excluded from the per-commit comparison.
+
+| Mode | Canvas | Input and clock |
+| --- | --- | --- |
+| `--pointer` | 480 × 360 | Normal game start. Dispatch mouse events to the canvas on wall time along the same path. A slower engine may sample fewer events. |
+| Default | 480 × 360 | SPX fixed replay. Each engine update consumes a simulation tick. |
+
+In interactive play the go2wasm adapter runs frame-based script loops at the original 30 Hz cadence. At 60 draws per second there can be two draws per loop step. Fixed playback advances those loops on each update. `updateMeanMs` is wall time inside the synchronous `OnEngineUpdate` callback divided by the number of measured frames. It includes host calls. Subtracting that value from mean frame time leaves other engine work, rendering, browser scheduling and refresh waits. It cannot isolate GPU time. P90 frame time and the mean answer different questions about smoothness.
+
+To refresh the control panel, run the manual workflow and download the `spx-controls` artifact. The workflow validates every round and writes `sand-water.json`. Copy it to `data/sand-water.json` only after the corresponding compiler revision has a Runner archive. Pages cross-checks the engine, player, guest and input digests.
 
 ## Check gameplay
 

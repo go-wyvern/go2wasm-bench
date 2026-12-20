@@ -419,6 +419,14 @@ class Reports(unittest.TestCase):
         sample = dict(id="1", status="ok", maxFPS=90, updates=4, frames=4, intervalCount=4,
                       elapsedMs=80, intervals=[10, 20, 20, 30], fps=50, p90Fps=100,
                       frameTimeP90Ms=30, firstDraw=6, lastTick=10, input=source)
+        timed = dict(sample, updatesMs=[2, 3, 8, 7], renderer="SwiftShader", buffer=[480, 360])
+        metrics = convert(timed, "ok", False)
+        self.assertEqual(metrics["updateMeanMs"], 5)
+        self.assertEqual(metrics["updateP90Ms"], 8)
+        self.assertEqual(metrics["overBudget"], 3)
+        for costs in ([1], [20, 20, 20, 21], [1, 1, -1, 1], [1, 1, float("nan"), 1]):
+            with self.assertRaises(ValueError):
+                convert(dict(timed, updatesMs=costs), "ok", False)
         ix = convert(sample, "ok", False)
         guest = convert(dict(sample, guestUpdates=4), "ok", True)
         game = dict(row, runtime=dict(ixgo=ix, go2wasm=guest), replay=source)
