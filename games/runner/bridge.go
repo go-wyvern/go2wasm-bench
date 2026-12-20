@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/goplus/spx/v4"
+	"github.com/goplus/spx/v4/internal/core/clock"
 	"github.com/goplus/spx/v4/internal/engine"
 )
 
@@ -159,18 +160,21 @@ func (g *stage) start() {
 		preloadAudio(&engine.Managers().AudioMgr, files)
 	}
 	h.Call("SetHour", time.Now().Hour())
+	// SPX accumulates logical time with compensation. Re-summing deltas
+	// in the guest can move an exact wait deadline into the next update.
+	h.Call("SetLevelTime", clock.TimeSinceLevelLoad())
 	g.input()
 	g.guest.Call("main")
 	loopBudgetMS := g.GuestLoopBudgetMS()
-	clock := js.Global().Get("performance")
+	performance := js.Global().Get("performance")
 	dispatch := func(id int, dt float64) {
-		carry := h.Call("BeginFrame", clock.Call("now").Float()+loopBudgetMS).Int()
+		carry := h.Call("BeginFrame", performance.Call("now").Float()+loopBudgetMS).Int()
 		g.guest.Call("__go2wasm_dispatch", id, dt)
 		if carry != 0 {
 			g.guest.Call("__go2wasm_dispatch", carry, 0)
 		}
 		for {
-			round := h.Call("NextRound", clock.Call("now")).Int()
+			round := h.Call("NextRound", performance.Call("now")).Int()
 			if round == 0 {
 				break
 			}
@@ -181,7 +185,7 @@ func (g *stage) start() {
 	dispatch(0, 0)
 	for {
 		dt := g.WaitNextFrame()
-		h.Call("Advance", dt)
+		h.Call("SetLevelTime", clock.TimeSinceLevelLoad())
 		g.input()
 		dispatch(1, dt)
 		js.Global().Set("ispx_guest_updates", h.Call("Updates"))

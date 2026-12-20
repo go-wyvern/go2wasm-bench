@@ -370,10 +370,10 @@ func MouseX() float64 { return mouseX }
 func MouseY() float64 { return mouseY }
 func Down() bool      { return down }
 
-func Advance(dt float64) { clock += dt }
-func Clock() float64     { return clock }
-func Updated()           { updates++ }
-func Updates() int       { return updates }
+func SetLevelTime(seconds float64) { clock = seconds }
+func Clock() float64               { return clock }
+func Updated()                     { updates++ }
+func Updates() int                 { return updates }
 
 var sequence int
 

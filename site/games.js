@@ -689,10 +689,10 @@ function logicPanel(row,sha,hz,t,table) {
       return rate+'<small>'+run.activityCount+' / '+(run.logicElapsedMs/1000).toFixed(2)+' s</small>'
     })])
   }
-  const explanation = row.id==='257' ? t('Each SPX update with visible digits moving down by 5 counts once, even if several move.',
-    '同一次更新中有可见数字下移 5 个单位就计一次，多个数字同时移动也只计一次。') :
-    row.id==='30746682' ? t('The last stroke of the left border marks one complete particle redraw.',
-    '以左边框的最后一笔标记粒子画面完成一次重绘。') : ''
+  const explanation = row.id==='257' ? t('Each update with a visible 5-pixel drop counts once. Random lanes and collisions can change how long each number stays visible.',
+    '每次更新有可见数字下移 5 像素就计一次。随机落点和碰撞会影响数字的可见时长。') :
+    row.id==='30746682' ? t('The last stroke of the left border marks one board redraw. Physics steps are not counted.',
+    '以左边框的最后一笔标记粒子画面完成一次重绘。这个计数只反映画面重绘，不能直接推算物理步数。') : ''
   return `<div class="logic-panel">
     ${table([sha+' · '+hz+' Hz','ixgo','go2wasm'],rows)}
     <p class="note">${t('UPS counts SPX updates. At 1× the replay clock runs in real time. One script loop can span several updates.',

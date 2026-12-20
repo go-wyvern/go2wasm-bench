@@ -625,7 +625,7 @@ func main(){
  })
  game.OnStart(func(){spx.WaitUntil(func()bool{return count >= 4}); observed=count})
  game.OnStart(func(){for {elapsed+=game.WaitNextFrame(); pulses++}})
- game.OnStart(func(){game.Wait(0.49);waited++})
+ game.OnStart(func(){game.Wait(0.5);waited++})
  game.OnKey__0(spx.KeySpace,func(){
   keys++
   // An XGo for loop can finish a drawing batch even after a redraw.
@@ -694,6 +694,9 @@ func main(){
 				t.Fatalf("%d Hz %s=%v err=%v want %d", hz, name, v, err, want)
 			}
 		}
+		// A late-starting script receives the same level clock as the engine.
+		const levelStart = 10.25
+		call("SetLevelTime", math.Float64bits(levelStart))
 		dispatch(0, 0)
 		check("Count", 5)
 		check("Observed", 4)
@@ -707,13 +710,15 @@ func main(){
 				call("Key", 32, 0)
 			}
 			dt := 1 / float64(hz)
-			call("Advance", math.Float64bits(dt))
+			call("SetLevelTime", math.Float64bits(levelStart+float64(i+1)/float64(hz)))
 			dispatch(1, dt)
 			if i == 0 {
 				check("Batch", 64)
 				check("Yielded", 1)
 			}
-			if i+1 == hz/2 {
+			if i+1 < hz/2 {
+				check("Waited", 0)
+			} else if i+1 == hz/2 {
 				check("Waited", 1)
 			}
 		}
