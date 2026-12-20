@@ -62,7 +62,7 @@ jobs:
           set -eu
           bundles="$RUNNER_TEMP/favorite"
           mkdir -p "$bundles" public/play
-          compiler=6aae9e358ce78da0c63c3a83c53f4d89e6aeafe8
+          compiler=ebf0430f4f0e8a3b14a5a734a7d6fda50726af73
           gh release download spx-favorite-ad57f77 -p 'favorite-*.zip' -p 'scripts.zip' --dir "$bundles"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/favorite.sha256")
           while read -r digest archive; do
