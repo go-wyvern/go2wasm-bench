@@ -7,8 +7,8 @@ github.com/dop251/goja v0.0.0-20261001165353-dc0ad5d0dc92 h1:XPzzSTHdUJJgYk9osqn
 github.com/dop251/goja v0.0.0-20261001165353-dc0ad5d0dc92/go.mod h1:GrCNKUrVplXZj0juFue0Cj2Xt/eL2Nuu2+y3UTanEo8=
 github.com/go-sourcemap/sourcemap v2.1.3+incompatible h1:W1iEw64niKVGogNgBN3ePyLFfuisuzeidWPMPWmECqU=
 github.com/go-sourcemap/sourcemap v2.1.3+incompatible/go.mod h1:F8jJfvm2KbVjc5NqelyYJmf/v5J0dwNLS2mL4sNA1Jg=
-github.com/go-wyvern/go2wasm v0.0.0-20261220081751-ebf0430f4f0e h1:BzIdt2uBIZoXmroenF4KAxTfYPYbsMLt8/JsmhV62qA=
-github.com/go-wyvern/go2wasm v0.0.0-20261220081751-ebf0430f4f0e/go.mod h1:cIQ7nyL8pvvCA1voFTGZ4v1BBMzjidwjmlXnsxhjWGk=
+github.com/go-wyvern/go2wasm v0.0.0-20261220084723-af748b2dfcb2 h1:DCYRr9hpr01vH43TUPTOR7fY1It2mif6CI85Pqqen3U=
+github.com/go-wyvern/go2wasm v0.0.0-20261220084723-af748b2dfcb2/go.mod h1:cIQ7nyL8pvvCA1voFTGZ4v1BBMzjidwjmlXnsxhjWGk=
 github.com/goccy/go-yaml v1.19.2 h1:PmFC1S6h8ljIz6gMRBopkjP1TVT7xuwrButHID66PoM=
 github.com/goccy/go-yaml v1.19.2/go.mod h1:XBurs7gK8ATbW4ZPGKgcbrY1Br56PdM69F7LkFRi1kA=
 github.com/google/go-cmp v0.6.0 h1:ofyhxvXcZhMsU5ulbFiLKl/XBFqE1GSq7atu8tAmTRI=
