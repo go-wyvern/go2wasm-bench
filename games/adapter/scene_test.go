@@ -96,8 +96,8 @@ func TestAdaptGeneratedLists(t *testing.T) {
 			t.Fatalf("adapt did not preserve %q in %s", x, got)
 		}
 	}
-	if !strings.Contains(helpers.String(), "Part128") {
-		t.Fatal("large list was not split")
+	if !bytes.Contains(got, []byte("spx.NewLiteralList(")) || helpers.Len() != 0 {
+		t.Fatal("large list was expanded into executable statements")
 	}
 	if _, err := parser.ParseFile(token.NewFileSet(), "main.go", string(got)+"\n"+helpers.String(), 0); err != nil {
 		t.Fatal(err)
@@ -106,7 +106,7 @@ func TestAdaptGeneratedLists(t *testing.T) {
 
 func TestAdaptListAccess(t *testing.T) {
 	const src = `package main
-type Game struct{ items, pool, ambiguous spx.List }
+type Game struct{ items, pool, ambiguous spx.List; n float64 }
 type Other struct{ ambiguous int }
 func (this *Game) f(i float64) {
  _ = this.pool.Contains(this.items.At(int(i)-1))
@@ -115,10 +115,12 @@ func (this *Game) f(i float64) {
  _ = scratchcompat.Equal(this.items.At(next()), "2")
  _ = this.pool.Contains(this.ambiguous.At(0))
  _ = scratchcompat.Equal(this.items.At(0), dynamic())
+ _ = scratchcompat.Equal(this.items.At(0), this.n)
 }`
 	got, err := adaptWithFields([]byte(src), new(bytes.Buffer), func(map[[2]string]bool) {})
 	want := strings.Replace(src, "this.pool.Contains(this.items.At(int(i)-1))", "this.pool.ContainsAt(&this.items,int(i)-1)", 1)
 	want = strings.Replace(want, `scratchcompat.Equal(this.items.At(spx.Last), "-12")`, "scratchcompat.EqualAtInt(&this.items,spx.Last,-12)", 1)
+	want = strings.Replace(want, `scratchcompat.Equal(this.items.At(0), this.n)`, "scratchcompat.EqualAtFloat(&this.items,0,this.n)", 1)
 	if err != nil || string(got) != want {
 		t.Fatalf("list access: %s, %v", got, err)
 	}
@@ -178,6 +180,20 @@ func TestSceneEvents(t *testing.T) {
 	}
 	e := guestEngine()
 	e.Packages[spxPath]["probe.go"] = []byte(`package spx
+import host "go2wasm.local/scene"
+func CheckOverlap(p *SpriteImpl){
+	a,b:=*p.a,*p.a
+	b.X=70
+	if !a.MayOverlap(&b){panic("custom shape culled")}
+	host.SetPixelSensing(1)
+	if a.MayOverlap(&b){panic("distant sprites")}
+	b.Costume=1
+	b.Heading=0
+	b.Scale=2
+	if !a.MayOverlap(&b){panic("rotated off-center costume culled")}
+	b.Costume=200
+	if !a.MayOverlap(&b){panic("missing bounds culled")}
+}
 func Listeners() int { return len(messages)+len(conditions) }
 func CheckPen(p *SpriteImpl) {
 	p.SetPenColor__0(HSB(50,100,100))
@@ -198,9 +214,15 @@ func CheckPen(p *SpriteImpl) {
 	p.SetPenColor__1(PenBrightness,100)
 	if p.a.Ink!=0xffffff { panic("gray became colored") }
 }`)
+	table, err := adapt([]byte(`package main
+func table()spx.List{return spx.NewList(`+strings.Repeat("123,", 300)+`-2,1.25,-3.0,109017817990,"猫\x00\xff","")}`), new(bytes.Buffer))
+	if err != nil {
+		t.Fatal(err)
+	}
 	src := []byte(`package main
 import "github.com/goplus/spx/v4"
 import "github.com/goplus/spx/v4/pkg/scratchcompat"
+` + strings.TrimPrefix(string(table), "package main") + `
 var ball spx.SpriteImpl
 var stage spx.Game
 var clicks, rounds, completed, resumed, cloned int
@@ -223,9 +245,15 @@ func Clone(slot int) {
 	clone.OnMsg__1("delete", func(){ clone.DeleteThisClone() })
 }
 func main() {
+	a,b:=table(),table()
+	a.Delete(spx.All)
+	if b.Len()!=306 || b.At(299).Raw().(int)!=123 || b.At(300).Raw().(int)!=-2 ||
+		b.At(301).Raw().(float64)!=1.25 || b.At(302).Raw().(float64)!=-3 ||
+		b.At(303).Raw().(float64)!=109017817990 || b.At(304).String()!="猫\x00\xff" || b.At(305).String()!="" {panic("literal table")}
 	values:=spx.NewList(1,1.0000000000000002,"1","01","",nil,-1)
 	pool:=spx.NewList("",1)
 	for _,i:=range []int{-9,spx.Last,0,1,2,3,4,5,6,10} {
+		if scratchcompat.EqualAtFloat(&values,i,1)!=scratchcompat.Equal(values.At(i),float64(1)) {panic("float equality")}
 		if pool.ContainsAt(&values,i)!=pool.Contains(values.At(i)) {panic("list inclusion")}
 		if scratchcompat.EqualAtInt(&values,i,1)!=scratchcompat.Equal(values.At(i),"1") {panic("exact comparison")}
 	}
@@ -238,6 +266,7 @@ func main() {
 	ball.Bind(1, Clone)
 	stage.Bind(0,nil)
 	spx.CheckPen(&ball)
+	spx.CheckOverlap(&ball)
 	ball.OnStart(func(){ ball.Wait(0); resumed++ })
 	stage.OnStart(func(){ stage.Wait(0); resumed+=100 })
 	stage.OnStart(func(){ stage.Stop(spx.OtherScriptsInGame); stage.Wait(0); resumed+=10 })

@@ -137,9 +137,11 @@ Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:1874
 
 ## Execution path and limitations
 
-The [adapter](adapter) compiles a shared Wasm scene and Scratch value library. Each guest retains the XGo-generated game and event handlers. It uses typed registration, list initializers split to fit browser limits, and a portable subset of SPX calls. The [runner](runner) uses SPX v4.0.4 and its normal `ispx_build`, `ispx_start` and `ispx_stop` browser entry points. The build adds sprite, monitor and pen hooks to a temporary source copy. Neither the upstream checkout nor the Go module cache is edited.
+The [adapter](adapter) compiles a shared Wasm scene and Scratch value library. Each guest retains the XGo-generated game and event handlers. It uses typed registration, packed data for large literal lists, and a portable subset of SPX calls. The [runner](runner) uses SPX v4.0.4 and its normal `ispx_build`, `ispx_start` and `ispx_stop` browser entry points. The build adds sprite, monitor and pen hooks to a temporary source copy. Neither the upstream checkout nor the Go module cache is edited.
 
 The replacement embeds `host.wasm` and instantiates the guest through the browser WebAssembly API. It verifies that the linked modules share a memory and function table. The Go SPX driver remains separate and exchanges snapshots, input, queued operations and display events with them. The stock loader forwards JSON files, so the server carries the guest as base64 in `go2wasm.json` inside a local `game.zip`. The original loader and game files are preserved on disk.
+
+The host rejects distant pixel collisions using a radius around each costume pivot. Rotated or scaled costumes that might touch still use SPX pixel tests. Shape triggers bypass this shortcut. The compiler packs long constant lists into Wasm data and specializes numeric comparisons only when the generated field types are unambiguous.
 
 The adapter uses the host’s Go implementations for common XGo math selectors, string formatting and number parsing. Other math and formatting imports still go through the SDK. List access optimizations preserve index evaluation, Scratch coercion and out-of-range behavior. The browser dispatches hit tests against the current sprite pose and binds supported monitors to typed guest fields. Nonblocking broadcasts let the sender reach a yield point before listeners run. A repeated message restarts the receiver. Polling loops can continue on the next frame when they use three quarters of the 90 FPS frame budget.
 

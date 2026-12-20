@@ -750,3 +750,63 @@ func HexColor(s string) int {
 }
 
 func Sprintf(format string, args ...any) string { return fmt.Sprintf(format, args...) }
+
+// The compiler emits little-endian list records into immutable guest data.
+// Copy the decoded values into fresh list storage for each initialization.
+func tableWord(s string) uint32 {
+	return uint32(s[0]) | uint32(s[1])<<8 | uint32(s[2])<<16 | uint32(s[3])<<24
+}
+func NewLiteralList(data string) List {
+	count := int(tableWord(data))
+	data = data[4:]
+	if count < 0 || count/255 > len(data)/6 {
+		panic("invalid list count")
+	}
+	items := make([]any, count)
+	at := 0
+	for len(data) != 0 {
+		run, kind := int(data[0]), data[1]
+		bits := tableWord(data[2:])
+		data = data[6:]
+		var v any
+		switch kind {
+		case 'i':
+			v = int(int32(bits))
+		case 'f':
+			v = math.Float64frombits(uint64(bits) | uint64(tableWord(data))<<32)
+			data = data[4:]
+		case 's':
+			v = data[:bits]
+			data = data[bits:]
+		default:
+			panic("invalid list entry")
+		}
+		for i := 0; i < run; i++ {
+			items[at] = v
+			at++
+		}
+	}
+	if at != count {
+		panic("incomplete list")
+	}
+	return List{data: items}
+}
+
+// Both operands are numbers on the common path. NaN still compares as text.
+func (p *List) EqualAtFloat(index int, n float64) bool {
+	if index < 0 || index >= len(p.data) {
+		index = getListPos(index, len(p.data))
+		if index == listInvalid {
+			return false
+		}
+	}
+	switch x := p.data[index].(type) {
+	case int:
+		return float64(x) == n
+	case float64:
+		if !math.IsNaN(x) {
+			return x == n
+		}
+	}
+	return CompareExact(p.At(index), n) == 0
+}

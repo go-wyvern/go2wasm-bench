@@ -27,3 +27,5 @@ func Compare(a, b any) int { return spx.CompareExact(a, b) }
 func Equal(a, b any) bool { return Compare(a, b) == 0 }
 
 func EqualAtInt(list *spx.List, index, n int) bool { return list.EqualAtInt(index, n) }
+
+func EqualAtFloat(list *spx.List, index int, n float64) bool { return list.EqualAtFloat(index, n) }

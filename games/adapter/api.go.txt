@@ -11,6 +11,7 @@ import (
 type Value = host.Value
 type List = host.List
 
+func NewLiteralList(data string) List  { return host.NewLiteralList(data) }
 func NewList(xs ...any) List           { return host.NewList(xs...) }
 func NewValue(v any) Value             { return host.NewValue(v) }
 func CompareExact(a, b any) int        { return host.CompareExact(a, b) }
@@ -584,7 +585,7 @@ func (p *SpriteImpl) Touching__1(n string) bool {
 	}
 	for i := 1; i < host.Count(); i++ {
 		a := host.Get(i)
-		if a.Proto == b.a.Proto && p.a.Overlap(a) {
+		if a.Proto == b.a.Proto && p.a.MayOverlap(a) && p.a.Overlap(a) {
 			return true
 		}
 	}

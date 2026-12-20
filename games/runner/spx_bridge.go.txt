@@ -106,3 +106,5 @@ func (g *Game) GuestAsync(run func()) {
 }
 
 func (g *Game) GuestWorldSize() (int, int) { return g.worldSize() }
+
+func (g *Game) GuestPixelSensing() bool { return !g.touchByShape }

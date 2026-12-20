@@ -132,6 +132,7 @@ func (g *stage) start() {
 	g.sprites = []*spx.SpriteImpl{nil}
 	w, hgt := g.GuestWorldSize()
 	h.Call("SetWorldSize", w, hgt)
+	h.Call("SetPixelSensing", flag(g.GuestPixelSensing()))
 	h.Call("Configure", 0, 0, 0, 90, 1, 1, 2, g.BackdropIndex())
 	for i, n := range g.names {
 		p := g.GetTarget(n)

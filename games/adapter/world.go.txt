@@ -18,8 +18,8 @@ type Actor struct {
 var actors []*Actor
 
 type costumeBounds struct {
-	w, h, x, y, faceRight float64
-	inside                bool
+	w, h, x, y, faceRight, radius float64
+	inside                        bool
 }
 
 // Clones share geometry with their prototype.
@@ -28,6 +28,7 @@ var clock, mouseX, mouseY float64
 var down, pressed bool
 var keys [256]bool
 var strokes [][9]float64
+
 // The Web runner supplies the monotonic clock and resets the deadline
 // before each dispatch. Offline scene tests use the iteration limit.
 var loopDeadline float64
@@ -51,7 +52,8 @@ func Bounds(id, idx int, w, h, x, y, faceRight float64) {
 	for len(bounds[id]) <= idx {
 		bounds[id] = append(bounds[id], costumeBounds{})
 	}
-	bounds[id][idx] = costumeBounds{w, h, x, y, faceRight, math.Abs(x) <= w/2 && math.Abs(y) <= h/2}
+	dx, dy := math.Abs(x)+w/2, math.Abs(y)+h/2
+	bounds[id][idx] = costumeBounds{w, h, x, y, faceRight, math.Sqrt(dx*dx + dy*dy), math.Abs(x) <= w/2 && math.Abs(y) <= h/2}
 }
 
 func (a *Actor) costumeBounds() *costumeBounds {
@@ -209,6 +211,30 @@ func (a *Actor) Hit(x, y float64) bool {
 // The browser bridge resolves clicks against the frontmost SPX sprite.
 // Keep point sensing independent for scripts that track the mouse.
 func (a *Actor) ClickHit(x, y float64) bool { return a.Visible && a.Hit(x, y) }
+
+var pixelSensing bool
+
+func SetPixelSensing(enabled int) { pixelSensing = enabled != 0 }
+
+// Avoid synchronizing sprite poses with the renderer when their costumes
+// cannot meet. The farthest corner relative to the pivot bounds any rotation
+// or flip. Custom trigger shapes need the full SPX test even at a distance.
+func (a *Actor) MayOverlap(b *Actor) bool {
+	if a == b || a.Dead || b.Dead {
+		return false
+	}
+	if !pixelSensing {
+		return true
+	}
+	p, q := a.costumeBounds(), b.costumeBounds()
+	if p == nil || q == nil || p.w <= 0 || p.h <= 0 || q.w <= 0 || q.h <= 0 {
+		return true
+	}
+	// Allow a pixel per costume for sub-pixel rounding.
+	r := p.radius*math.Abs(a.Scale) + q.radius*math.Abs(b.Scale) + 2
+	return !(math.Abs(a.X-b.X) > r || math.Abs(a.Y-b.Y) > r)
+}
+
 func (a *Actor) Overlap(b *Actor) bool {
 	return a != b && !a.Dead && a.Visible && b.Visible && !b.Dead && math.Abs(a.X-b.X) <= a.Extent(0)+b.Extent(0) && math.Abs(a.Y-b.Y) <= a.Extent(1)+b.Extent(1)
 }

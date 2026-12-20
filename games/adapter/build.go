@@ -12,6 +12,7 @@ import (
 	"go/constant"
 	"go/parser"
 	"go/token"
+	"math"
 	"strconv"
 	"strings"
 
@@ -255,6 +256,63 @@ func emptyProcedures(file *ast.File, text func(ast.Node) string) map[*ast.CallEx
 	return empty
 }
 
+// Materialize large literal tables from a Wasm data segment. Each item
+// carries its Scratch type and a bounded run length. Use the same int-to-
+// float widening as the source path and retain ordinary Go expressions for
+// literals we cannot represent in this format.
+func literalTable(args []ast.Expr) (string, bool) {
+	data := binary.LittleEndian.AppendUint32(nil, uint32(len(args)))
+	var last int
+	for i, arg := range args {
+		negative := false
+		if u, ok := arg.(*ast.UnaryExpr); ok && u.Op == token.SUB {
+			negative, arg = true, u.X
+		}
+		v, ok := arg.(*ast.BasicLit)
+		if !ok {
+			return "", false
+		}
+		start := len(data)
+		data = append(data, 1)
+		switch v.Kind {
+		case token.STRING:
+			value, err := strconv.Unquote(v.Value)
+			if negative || err != nil {
+				return "", false
+			}
+			data = binary.LittleEndian.AppendUint32(append(data, 's'), uint32(len(value)))
+			data = append(data, value...)
+		case token.INT, token.FLOAT:
+			num := constant.MakeFromLiteral(v.Value, v.Kind, 0)
+			if num.Kind() == constant.Unknown {
+				return "", false
+			}
+			if negative {
+				num = constant.UnaryOp(token.SUB, num, 0)
+			}
+			if v.Kind == token.INT && constant.BitLen(num) <= 31 {
+				n, _ := constant.Int64Val(num)
+				data = binary.LittleEndian.AppendUint32(append(data, 'i'), uint32(n))
+			} else {
+				n, _ := constant.Float64Val(num)
+				if math.IsInf(n, 0) {
+					return "", false
+				}
+				data = binary.LittleEndian.AppendUint64(append(data, 'f'), math.Float64bits(n))
+			}
+		default:
+			return "", false
+		}
+		if i > 0 && data[last] < 255 && bytes.Equal(data[last+1:start], data[start+1:]) {
+			data[last]++
+			data = data[:start]
+		} else {
+			last = start
+		}
+	}
+	return string(data), true
+}
+
 // Go positions can include XGo //line directives.
 func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 	return adaptWithFields(src, helpers, nil)
@@ -274,7 +332,7 @@ func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]
 	}
 	// Only specialize XGo fields which are unambiguously SPX lists, including
 	// fields promoted from Game. A user-defined At method can do other work.
-	lists := map[string]bool{}
+	kinds := map[string]string{}
 	if bind != nil {
 		fields := map[[2]string]bool{}
 		for _, d := range file.Decls {
@@ -294,8 +352,11 @@ func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]
 				}
 				for _, field := range st.Fields.List {
 					for _, id := range field.Names {
-						wasList, known := lists[id.Name]
-						lists[id.Name] = (!known || wasList) && text(field.Type) == "spx.List"
+						kind := text(field.Type)
+						if old, known := kinds[id.Name]; known && old != kind {
+							kind = ""
+						}
+						kinds[id.Name] = kind
 					}
 					switch text(field.Type) {
 					case "int", "float64", "string", "spx.Value", "spx.List":
@@ -311,9 +372,9 @@ func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]
 		bind(fields)
 	}
 	empty := emptyProcedures(file, text)
-	listField := func(n ast.Expr) bool {
+	fieldOf := func(n ast.Expr, kind string) bool {
 		field, ok := n.(*ast.SelectorExpr)
-		return ok && text(field.X) == "this" && lists[field.Sel.Name]
+		return ok && text(field.X) == "this" && kinds[field.Sel.Name] == kind
 	}
 	var edits []edit
 	change := func(n ast.Node, x string) {
@@ -360,12 +421,16 @@ func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]
 		// Avoid round-tripping a boxed Value through the guest just to compare
 		// it in the host. Evaluate the original index exactly once.
 		if at, ok := c.Args[0].(*ast.CallExpr); ok && len(at.Args) == 1 && (sel.Sel.Name == "Equal" || sel.Sel.Name == "Contains") {
-			if get, ok := at.Fun.(*ast.SelectorExpr); ok && get.Sel.Name == "At" && listField(get.X) && simpleListIndex(at.Args[0]) {
-				if sel.Sel.Name == "Contains" && len(c.Args) == 1 && listField(sel.X) {
+			if get, ok := at.Fun.(*ast.SelectorExpr); ok && get.Sel.Name == "At" && fieldOf(get.X, "spx.List") && simpleListIndex(at.Args[0]) {
+				if sel.Sel.Name == "Contains" && len(c.Args) == 1 && fieldOf(sel.X, "spx.List") {
 					change(c, text(sel.X)+".ContainsAt(&"+text(get.X)+","+text(at.Args[0])+")")
 					return false
 				}
 				if text(sel) == "scratchcompat.Equal" && len(c.Args) == 2 {
+					if fieldOf(c.Args[1], "float64") {
+						change(c, "scratchcompat.EqualAtFloat(&"+text(get.X)+","+text(at.Args[0])+","+text(c.Args[1])+")")
+						return false
+					}
 					if lit, ok := c.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
 						s, _ := strconv.Unquote(lit.Value)
 						if i, err := strconv.ParseInt(s, 10, 32); err == nil && strconv.FormatInt(i, 10) == s {
@@ -391,6 +456,12 @@ func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]
 		case "spx.NewList":
 			// Large XBP lists otherwise become a huge single Wasm function
 			// with thousands of live boxed arguments. Keep literal runs compact.
+			if len(c.Args) >= 32 {
+				if data, ok := literalTable(c.Args); ok {
+					change(c, "spx.NewLiteralList("+strconv.Quote(data)+")")
+					return false
+				}
+			}
 			var args []string
 			for _, arg := range c.Args {
 				expr := arg
