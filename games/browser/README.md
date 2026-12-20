@@ -42,6 +42,24 @@ The runner checks the other 21 release files against a combined SHA-256 fingerpr
 
 No files are written to either input directory. The report records the player, host and guest byte sizes and SHA-256 values separately. Missing guests produce `guest_missing` without a frame rate. A missing host or unexpected release stops the run. A successful frame sample alone cannot prove which execution backend an alternative player used. Independently verify that player’s build and invocation before attributing results to it.
 
+### Check a live build in local Chrome
+
+Prepare the [hosted player](../README.md#build-the-hosted-player-locally) and an unmodified SPX release in `$work/web`. The following checks use a visible Chrome window. Leave it in the foreground during replay. Remove `SPX_HEADED` to use the default headless setup.
+
+```sh
+export SPX_HEADED=1
+SPX_LIVE_DIR="$work/live" node games/browser/player.cjs "$work/play"
+cp -R "$work/web" "$work/full"
+cp "$work/play/ispx.wasm" "$work/play/javascript.js" "$work/play/native.js" "$work/full/"
+cp "$work/play/loader.js" "$work/play/compiler.worker.js" "$work/full/"
+node games/browser/measure.cjs "$work/full" "$work/xbp90" "$work/live.json" 30746682 \
+  --native --guest-dir "$work/live" --auto --hz 60
+node games/browser/measure.cjs "$work/full" "$work/xbp90" "$work/source.json" 30746682 \
+  --native --source --auto --hz 60
+```
+
+The first command starts 30746682, switches to 257, returns to 30746682 and reloads. It checks live compilation, precompiled playback and the capture lab. When `SPX_LIVE_DIR` is set, it saves each Web Worker's actual output after checking every byte against the reference guest. The live page must never request that precompiled guest. The first replay uses the saved Worker output. The second serves the original source archive and rejects bundled modules. It checks that the release loader starts a compiler Worker with the same full module and passes the compiled guest to `ispx_build`. Both measure draws and logic updates only during the replay window. The public benchmark continues to use the lite host with paired precompiled guests.
+
 ## SPX Replay
 
 Use `--auto --hz 60` on both players to reproduce the 54 primary Runner workloads. Use `--auto --hz 30` for the original replay cadence. The CLI defaults to 30 Hz when no rate is specified. The [input changes](inputs.json) encode 21 SPXBench recordings, five edited recordings and 27 scripted playthroughs. [The sand and water generator](replay.cjs) supplies the last game. Each entry describes the action. The 30 Hz track uses the original input ticks. The 60 Hz track holds each state for two ticks, sends each edge once, doubles the measurement boundaries and keeps the final freeze tick separate. Both tracks cover the same amount of simulated time. SPX advances the simulation by the input timestep regardless of how fast Chrome runs. The [digest test](fps.test.mjs) covers the delivered inputs and timing metadata. A missing input fails collection. Playback errors and incomplete draws leave a gap. Historical no-input samples remain separate.

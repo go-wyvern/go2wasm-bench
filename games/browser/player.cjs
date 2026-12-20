@@ -10,6 +10,9 @@ const {once} = require('node:events')
 
 if (!process.argv[2]) throw Error('Usage: node games/browser/player.cjs public/play')
 const root = path.resolve(process.argv[2])
+// SPX_LIVE_DIR saves verified Worker output for measure.cjs --guest-dir.
+const liveDir = process.env.SPX_LIVE_DIR
+const headless = process.env.SPX_HEADED !== '1'
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json',
@@ -28,8 +31,44 @@ const server = http.createServer((req,res) => {
   res.on('close', () => stream.destroy())
 })
 
+// Observe the compiler's transferred bytes before the player consumes them.
+// No extra request for games/<id>.wasm is made in live mode.
+function observeCompiler() {
+  if (window !== window.top) return
+  const pending = []
+  window.Worker = class extends Worker {
+    constructor(url, options) {
+      super(url, options)
+      if (new URL(url, document.baseURI).pathname.endsWith('/compiler.worker.js')) {
+        this.addEventListener('message', ({data}) => {
+          if (data.guest) pending.push(data.guest.slice())
+        })
+      }
+    }
+  }
+  window.takeLiveGuest = () => {
+    if (pending.length !== 1) throw Error('Expected one fresh compiler result, got '+pending.length)
+    const bytes = pending.shift()
+    let raw = ''
+    for (let i = 0; i < bytes.length; i += 32768) {
+      raw += String.fromCharCode(...bytes.subarray(i, i + 32768))
+    }
+    return btoa(raw)
+  }
+}
+
+async function saveGuest(page, game) {
+  const bytes = Buffer.from(await page.evaluate(() => window.takeLiveGuest()), 'base64')
+  const name = game+'.wasm'
+  assert(bytes.equals(fs.readFileSync(path.join(root,'games',name))), 'Live guest differs from '+name)
+  fs.mkdirSync(liveDir, {recursive:true})
+  fs.writeFileSync(path.join(liveDir,name),bytes)
+  console.log('Verified Chrome Worker output',game,bytes.length,'bytes')
+}
+
 async function check(browser, live) {
   const page = await browser.newPage({viewport:{width:1400,height:1000}})
+  if (live && liveDir) await page.addInitScript(observeCompiler)
   const mode = live ? 'live' : 'precompiled'
   const host = live ? 'ispx.wasm' : 'ispx-lite.wasm'
   const runtime = ['engine.wasm','engine.zip',host]
@@ -42,9 +81,11 @@ async function check(browser, live) {
   page.on('worker', w => workers.push(new URL(w.url()).pathname))
   const count = file => requests.filter(u => u.pathname === '/play/'+file).length
   const base = 'http://127.0.0.1:'+server.address().port+'/play/'
-  await page.goto(base+'?game=257&lang=en'+(live?'&mode=source':''), {waitUntil:'domcontentloaded'})
+  const first = '30746682'
+  const next = '257'
+  await page.goto(base+'?game='+first+'&lang=en'+(live?'&mode=source':''), {waitUntil:'domcontentloaded'})
   let session
-  for (const [step,game] of [['cold','257'],['switch','30746682'],['back','257'],['reload','257']]) {
+  for (const [step,game] of [['cold',first],['switch',next],['back',first],['reload',first]]) {
     if (step === 'reload') {
       // Cache writes finish asynchronously after the response has been read.
       await page.waitForFunction(async urls => (await Promise.all(urls.map(url=>caches.match(url)))).every(Boolean),
@@ -109,6 +150,7 @@ async function check(browser, live) {
     assert(count('games/'+game+'.zip')>0)
     assert(count('games/'+game+(live?'.json':'.wasm'))>0)
     assert.equal(count('games/'+game+(live?'.wasm':'.json')),0)
+    if (live && liveDir) await saveGuest(page, game)
   }
   await page.close()
 }
@@ -131,7 +173,7 @@ async function checkLab(browser) {
 async function main() {
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
-  const browser = await chromium.launch({executablePath:chrome,headless:true,chromiumSandbox:true,
+  const browser = await chromium.launch({executablePath:chrome,headless,chromiumSandbox:true,
     args:process.platform==='linux'?['--use-angle=swiftshader']:[]})
   try {
     for (const live of [true,false]) await check(browser,live)

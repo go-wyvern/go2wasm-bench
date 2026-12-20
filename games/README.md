@@ -62,7 +62,7 @@ The two download bars count decoded bytes against the sizes in `catalog.json`. T
 | Go → Wasm | Generate bindings, check game code, build game SSA, lower reachable functions, link and encode the Wasm guest. The 200 ms indicator applies to this row. |
 | Incl. packages | Shared package preparation plus Go → Wasm. Use this value to assess a build with no prepared dependencies. |
 
-The full host also accepts source files directly through `ispx_build`. When the project includes `game.wasm`, both builds use it first. The [deployment check](webcompiler/verify.cjs) exercises both paths, verifies guest bytes against the reference build and checks reuse after a failed build.
+The full host also accepts source files directly through `ispx_build`. A synchronous call shares its heap with playback, so a large compiler graph can increase collection time. For a raw SPX project the [browser adapter](native/player.js) passes scripts and indexes to a short-lived Worker, then calls `ispx_build` with the result. This uses the same compiled host module as the player. The hosted editor keeps its dedicated Worker between builds. See the [local Chrome and replay checks](browser/README.md#check-a-live-build-in-local-chrome). When the project includes `game.wasm`, both builds use it first. The [deployment check](webcompiler/verify.cjs) exercises both paths, verifies guest bytes against the reference build and checks reuse after a failed build.
 
 ### Build the hosted player locally
 

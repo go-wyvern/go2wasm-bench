@@ -5,6 +5,7 @@ GameRunner.prototype.loadLogicWasm = async function (logicReady) {
     import('./javascript.js'),
     this.config.wasmModule || WebAssembly.compileStreaming(logicReady || fetch(this.wasmURL('ispx.wasm')))
   ])
+  this.logicModule = module
   this.newHost = () => instantiateHost(module, { javascript: true })
   this.logicWasmInstance = await this.newHost()
 }
@@ -25,6 +26,25 @@ GameRunner.prototype.runLogicWasm = function () {
   }
 }
 
+// A stock SPX release filters out .wasm files. Forward the guest explicitly
+// and use the same isolated compiler as the hosted player for raw projects.
+async function buildSource(module, files) {
+  const {compiler} = await import('./loader.js')
+  const scripts = Object.create(null)
+  const indexes = Object.create(null)
+  const decoder = new TextDecoder()
+  for (const [name, file] of Object.entries(files)) {
+    if (!name.includes('/') && name.endsWith('.spx')) scripts[name] = decoder.decode(file.content)
+    if (name.endsWith('/index.json')) indexes[name] = new Uint8Array(file.content)
+  }
+  const worker = compiler(Promise.resolve(module), () => {})
+  try {
+    return await worker.build(JSON.stringify(scripts), indexes, new AbortController().signal, () => {})
+  } finally {
+    worker.close()
+  }
+}
+
 const buildProject = GameRunner.prototype.buildGame
 GameRunner.prototype.buildGame = async function (files) {
   if (this.pendingStops > 0) return
@@ -36,5 +56,16 @@ GameRunner.prototype.buildGame = async function (files) {
     this.runLogicWasm()
   }
   this.hostUsed = true
-  return buildProject.call(this, files)
+  if (!files['game.wasm'] && (files['go2wasm.json'] || !files['main.spx'])) {
+    return buildProject.call(this, files)
+  }
+  const guest = files['game.wasm']?.content ?? await buildSource(this.logicModule, files)
+  if (this.pendingStops > 0) return
+  const project = Object.create(null)
+  for (const [name, file] of Object.entries(files)) {
+    if (name.endsWith('.json')) project[name] = new Uint8Array(file.content)
+  }
+  project['game.wasm'] = new Uint8Array(guest)
+  const result = window.ispx_build(project)
+  if (result instanceof Error) throw result
 }

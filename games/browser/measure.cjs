@@ -11,7 +11,7 @@ const { createHash } = require('node:crypto')
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
   'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' },
-  native: { type: 'boolean' }, hz: { type: 'string' }, pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
+  source: { type: 'boolean' }, native: { type: 'boolean' }, hz: { type: 'string' }, pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
 } })
 const [runtime, corpus, output, one] = positionals
 const replayDir = values['replay-dir']
@@ -27,8 +27,9 @@ const hz = Number(values.hz || 30)
 if (![30,60].includes(hz) || (values.hz && !useReplay)) throw Error('--hz requires a 30 or 60 Hz replay')
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
-  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR [--native]] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--hz 30|60] [--capture-dir NEW_DIR]')
+  throw new Error('Usage: node measure.cjs WEB_DIR XBP_DIR REPORT.json [favorite-id] [--guest-dir DIR [--native] | --native --source] [--auto | --replay-dir TESTDATA | --idle | --pointer] [--hz 30|60] [--capture-dir NEW_DIR]')
 }
+const headless = process.env.SPX_HEADED !== '1'
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 const manifest = process.env.SPX_MANIFEST || path.resolve(__dirname, '../../corpus/manifest.csv')
@@ -62,13 +63,17 @@ if (digest !== 'fbe46441b4ed1e0362aa33b97b3e9dc7ad9bf36f18c6fef7eeda7d2847be9d74
 const engine = release['engine.wasm']
 const ispx = inspect(path.join(runtime, 'ispx.wasm'))
 const original = ispx.sha === 'f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f'
-if (!guestDir && !original) throw new Error('Expected SPX 4.0.4 ispx.wasm for the ixgo measurement')
-if (guestDir && original) throw new Error('--guest-dir requires the replacement ispx.wasm')
+if (values.source && (guestDir || !values.native)) throw Error('--source requires --native without --guest-dir')
+if (!guestDir && !values.source && !original) throw new Error('Expected SPX 4.0.4 ispx.wasm for the ixgo measurement')
+if ((guestDir || values.source) && original) throw new Error('Expected a replacement ispx.wasm')
 if (values.native) {
-  if (!guestDir) throw Error('--native requires --guest-dir')
+  if (!guestDir && !values.source) throw Error('--native requires --guest-dir or --source')
   for (const file of ['javascript.js', 'native.js']) release[file] = inspect(path.join(runtime, file))
 }
-const host = guestDir && (values.native ? ispx : inspect(path.join(guestDir, 'host.wasm')))
+if (values.source) {
+  for (const file of ['loader.js', 'compiler.worker.js']) release[file] = inspect(path.join(runtime, file))
+}
+const host = values.native ? ispx : guestDir && inspect(path.join(guestDir, 'host.wasm'))
 
 // Preserve the stock .spx/.json filter in GameRunner.buildGame. Serve a new archive
 // from memory only. Only the guest travels in the JSON file.
@@ -388,7 +393,10 @@ async function sample(browser, origin, replay) {
       page.on('console', msg=>console.error(msg.text().slice(0,500)))
       page.on('pageerror', e=>console.error(e))
     }
-    let error
+    let error, compilerWorkers = 0
+    page.on('worker', worker => {
+      if (new URL(worker.url()).pathname === '/compiler.worker.js') compilerWorkers++
+    })
     page.on('pageerror', () => { error = 'runtime_error' })
     page.on('crash', () => { error = 'page_crash' })
     async function launch() {
@@ -398,7 +406,11 @@ async function sample(browser, origin, replay) {
       if (replay && ['30746682', '257'].includes(selected)) {
         await page.addScriptTag({ path: path.join(__dirname, 'probes.cjs') })
       }
-      const result = await page.evaluate(measure, { gameId: selected, ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replayTimeout, replacement: !!guestDir, replay, capture: !!captureDir })
+      const result = await page.evaluate(measure, { gameId: selected, ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replayTimeout, replacement: !original, replay, capture: !!captureDir })
+      if (values.source && result.status === 'ok') {
+        if (compilerWorkers !== 1) return {status:'missing_compiler_worker'}
+        result.compilerWorkers = compilerWorkers
+      }
       if (result.shots) {
         result.ticks = []
         for (const [tick,url] of result.shots) {
@@ -446,7 +458,7 @@ async function run() {
   await once(serve, 'listening')
   const origin = 'http://127.0.0.1:' + serve.address().port
   const browser = await chromium.launch({
-    executablePath: chrome, headless: true, chromiumSandbox: true,
+    executablePath: chrome, headless, chromiumSandbox: true,
     args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
       ...(process.platform === 'linux' ? ['--use-angle=swiftshader'] : [])]
   })
@@ -454,16 +466,28 @@ async function run() {
     const report = {
       spx: 'v4.0.4', ...(captureDir ? {diagnostic:'screenshots'} : {}),
       ...(values.pointer ? {diagnostic:'pointer'} : {}),
+      ...(values.source ? {build:'source'} : {}),
       ...(original ? { ixgo: 'v1.2.6', go: 'go1.26.5', target: 'js/wasm' }
         : { player: values.native ? 'native' : 'replacement', hostBytes: host.size, hostSHA256: host.sha }),
       ispxBytes: ispx.size, ispxSHA256: ispx.sha, engineBytes: engine.size, engineSHA256: engine.sha,
-      chrome: browser.version(), platform: process.platform, headless: true,
+      chrome: browser.version(), platform: process.platform, headless,
       viewport, ...timing, measuredAt: new Date().toISOString(), games: []
     }
     for (const id of chosen) {
       selected = id
       let row = { id }
-      if (guestDir) {
+      if (values.source) {
+        // Serve exactly the bytes checked here. A bundled module would
+        // take priority over source and invalidate the diagnostic.
+        const archive = fs.readFileSync(path.join(corpus,id+'.xbp'))
+        const {unzipSync} = require(path.resolve(runtime,'fflate.js'))
+        const files = unzipSync(archive, {filter: ({name}) => !name.includes('/')})
+        if (!files['main.spx'] || files['go2wasm.json'] || files['game.wasm'] || files['host.wasm']) {
+          throw Error('Expected source-only XBP for '+id)
+        }
+        prepared = {archive}
+        row.archiveSHA256 = sha256(archive)
+      } else if (guestDir) {
         const exists = fs.existsSync(path.join(guestDir, id + '.wasm'))
         if (!exists) row.status = 'guest_missing'
         else {
