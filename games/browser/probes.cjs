@@ -51,6 +51,42 @@ window.installProbe = function (id) {
         }
       }
     })
+  } else if (id === '329220332') {
+    if (typeof api.gdspx_sprite_set_type_name !== 'function' ||
+        typeof api.gdspx_sprite_batch_update_transforms !== 'function') return null
+    // Characters.spx settles at x = -150 during the chase. A hit pushes
+    // the player left by 10 per tick, then hides it on the results screen.
+    let player, thumbnail, y, obscured = false
+    observe('gdspx_sprite_set_type_name', (lo, hi, type) => {
+      if (lo === player) { player = undefined; y = undefined }
+      if (lo === thumbnail) { thumbnail = undefined; obscured = false }
+      if (hi === 0 && type === 'Characters') player = lo
+      if (hi === 0 && type === 'Thumbnail') thumbnail = lo
+    })
+    observe('gdspx_sprite_batch_update_transforms', buffer => {
+      const a = floats(buffer)
+      const end = 2 + a[0] * 9
+      if (end + a[1] !== a.length) throw Error('Invalid transform batch')
+      for (let i = 2; i < end; i += 9) {
+        // Thumbnail.spx can cover a moving player with the title image.
+        if (a[i] === thumbnail) obscured = !!a[i+8]
+        if (a[i] === player) y = a[i+8] && Math.abs(a[i+1] + 150) < 6 ? a[i+2] : undefined
+      }
+      for (let i = end; i < a.length; i++) {
+        if (a[i] === thumbnail) obscured = false
+        if (a[i] === player) y = undefined
+      }
+    })
+    // Count completed lane changes, ignoring intermediate animation steps.
+    // The adapted input alternates between y = -100 and y = -22.5.
+    return () => {
+      if (!valid || obscured || !Number.isFinite(y)) {
+        count = 0
+        return null
+      }
+      if (count % 2 === 0 ? y > -35 : y < -85) count++
+      return count
+    }
   } else if (id === '257') {
     if (typeof api.gdspx_sprite_set_type_name !== 'function' ||
         typeof api.gdspx_sprite_batch_update_transforms !== 'function') return null

@@ -157,6 +157,7 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
   canvas.addEventListener('webglcontextlost', () => fail('context_lost'))
   try {
     const probe = window.installProbe?.(gameId)
+    const chase = gameId === '329220332' && replay?.info.kind === 'adapted'
     await initEngine()
     await pause(350)
     phase = 'archive_error'
@@ -229,6 +230,7 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
           const activity = probe?.()
           tick = gameRunner.getInputSessionStatus().currentTick
           if (tick >= replay.info.firstTick && tick <= replay.info.frames - 2) {
+            if (chase && activity == null) fail('inactive_chase')
             if (lastLogicTick == null) {
               if (tick !== replay.info.firstTick) fail('missing_first_update')
               probeStart = activity
@@ -314,6 +316,7 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
       const logicElapsedMs = logicIntervals.reduce((sum, dt) => sum + dt, 0)
       const logicHz = logicIntervals.length * 1000 / logicElapsedMs
       Object.assign(progress, { logicIntervals, logicElapsedMs, logicHz, simulationSpeed: logicHz * replay.info.fixedTimestep })
+      if (chase && (probeStart !== 0 || probeEnd !== 4)) return { status: 'inactive_chase' }
       if (gameId === '257' || gameId === '30746682') {
         if (probeStart == null || probeEnd == null) return { status: 'invalid_probe' }
         progress.activityCount = probeEnd - probeStart
@@ -427,7 +430,7 @@ async function sample(browser, origin, replay) {
       await page.goto(origin + '/runner.html')
       if (values.native) await page.addScriptTag({ url: origin + '/native.js' })
       await page.addScriptTag({ url: origin + '/fflate.js' })
-      if (replay && ['30746682', '257'].includes(selected)) {
+      if (replay && ['30746682', '257', '329220332'].includes(selected)) {
         await page.addScriptTag({ path: path.join(__dirname, 'probes.cjs') })
       }
       const result = await page.evaluate(measure, { gameId: selected, ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replayTimeout, replacement: !original, replay, capture: !!captureDir })

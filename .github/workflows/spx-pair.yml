@@ -1,0 +1,74 @@
+name: SPX single-game comparison
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Favorite ID
+        required: true
+        type: string
+      baseline:
+        description: Baseline go2wasm main commit (full SHA)
+        required: true
+        type: string
+      candidate:
+        description: Candidate go2wasm main commit (full SHA)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PROJECT: ${{ inputs.project }}
+      BASELINE: ${{ inputs.baseline }}
+      CANDIDATE: ${{ inputs.candidate }}
+      GOWORK: 'off'
+      GOTOOLCHAIN: go1.26.0
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/go2wasm
+          ref: main
+          fetch-depth: 0
+          path: compiler
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.0'
+          cache-dependency-path: |
+            compiler/go.sum
+            games/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Restore verified fixtures and SPX 4.0.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work="$RUNNER_TEMP/pair"
+          bash games/ci-inputs.sh "$work"
+          cd "$work"
+          curl -fsSL --retry 4 https://github.com/goplus/spx/releases/download/v4.0.4/spx_web.zip -o spx_web.zip
+          echo "335d3112ec3257294f194e06489f9a3c10bfae336d44129ca9ac2e3d58285a17  spx_web.zip" | sha256sum -c -
+          unzip -q spx_web.zip -d web
+      - name: Compare both revisions and ixgo on this runner
+        run: |
+          work="$RUNNER_TEMP/pair"
+          npm install --prefix "$work/tools" --no-save --ignore-scripts playwright-core@1.66.1
+          export NODE_PATH="$work/tools/node_modules"
+          export CHROME_PATH="$(command -v google-chrome)"
+          bash games/browser/pair.sh "$work" "$PWD/compiler"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: spx-pair
+          path: ${{ runner.temp }}/pair/results
+          retention-days: 14
+          if-no-files-found: warn

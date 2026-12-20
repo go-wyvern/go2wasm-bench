@@ -193,6 +193,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const missing = t('Incomplete measurement','数据不完整')
   const issue = r => {
     const s = r?.status
+    if (s==='inactive_chase') return t('Chase obscured or incomplete','追逐被遮挡或未完成')
     if (s==='no_replay') return t('No recording','缺少回放')
     if (['incomplete_updates','missing_first_update','nonsequential_update'].includes(s)) return t('Missing logic updates','逻辑更新采样不完整')
     if (s==='incomplete_draws') return t('Incomplete replay window','回放采样区间不完整')
@@ -549,7 +550,14 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     ixgoUps:'ixRun',wasmUps:'wasmRun',ixgoSpeed:'ixRun',wasmSpeed:'wasmRun',
     ixgoHost:'ixgoFile',wasmHost:'wasmFile',wasmBytes:'wasm',
     allocsPerFrame:'wasmRun',allocBytesPerFrame:'wasmRun',gcCycles:'wasmRun',gcMsPerFrame:'wasmRun'}
-  const index = ()=>archive.map(report=>new Map(gameRows(report,mode.value==='ready',workload,current).map(g=>[g.id,g])))
+  // B determines which historical input is being compared. Returning to
+  // a previous recording restores its series without splicing two workloads.
+  let reference
+  function index() {
+    const selected = archive[to.selectedIndex]
+    reference = hz && selected.games.some(g=>g.replay) ? selected : current
+    return archive.map(report=>new Map(gameRows(report,mode.value==='ready',workload,reference).map(g=>[g.id,g])))
+  }
   let rows = index()
   const roster = [...rows[last].keys()]
   function read(report,i) {
@@ -735,7 +743,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
         '统计 go2wasm 共享堆，每款游戏等权取平均，未记录的提交留空。') :
       t('Build time uses each engine’s median. Rates use the mean of paired games. Counts show coverage per commit.',
         '编译耗时取各引擎的中位数，帧率和逻辑速度取双端有效游戏的平均值。下方标注每次提交的有效样本数。')
-    $('suite-context').textContent = note + ' ' + t('Select a point to set B.','点击曲线可选择 B。')
+    $('suite-context').textContent = note + ' ' + t('Select a point to set B. Only matching replay inputs are compared.', '点击曲线可选择 B，只对比回放输入一致的样本。')
     paint($('suite-plots'),'suite',suiteMetrics,suitePoints,inputs[input])
     renderComparison($('delta-content'), {
       a:rows[from.selectedIndex], b:rows[to.selectedIndex], roster, from:from.value, to:to.value,
@@ -762,12 +770,13 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
   function refresh(hash) {
     $('history-play').href = 'play/?game='+encodeURIComponent(selection.value)+'&lang='+lang+'#comparison'
     $('history-demo').href = docs+'showcase.html?game='+encodeURIComponent(selection.value)
+    if (hz && reference!==archive[to.selectedIndex]) rows = index()
     points = archive.map(read)
     const a = from.selectedIndex, b = to.selectedIndex
     $('history-context').innerHTML = (offline ? t('Archive unavailable. Showing the current report. ','历史归档暂不可用，展示当前报告。') : '')+
       (last ? `A ${revision(ids[a])} → B ${revision(ids[b])} · ${archive.length} ${t('commits','次提交')}` :
         `${revision(ids[b])} · ${t('One recorded commit. Changes require a second commit.','仅有一次提交，暂不计算变化。')}`)
-    const input = current.games.find(g=>String(g.id)===selection.value)?.replay
+    const input = reference.games.find(g=>String(g.id)===selection.value)?.replay
     const idle = workload==='idle' || (workload==='auto' && !input)
     if (runLink(archive[b])) {
       const links = last ? 'A '+runLink(archive[a])+' · B '+runLink(archive[b]) : runLink(archive[b])
@@ -807,6 +816,11 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       if (hz===60 && [a,b].some(i=>archive[i].runtimeConfig?.workload!=='gameplay-v2')) {
         $('history-context').append(t(' · Earlier runs used 30 Hz. Switch to 30 Hz to see their FPS.',
           ' · 早期录制只有 30 Hz，切换到 30 Hz 可查看历史帧率。'))
+      }
+      if (selection.value==='329220332' && input) {
+        $('history-context').append(input.kind==='adapted' ?
+          t(' · Four lane changes during the chase. Incomplete runs are excluded.', ' · 追逐中换道四次，未完成的回放不计入。') :
+          t(' · This older input can reach the menu during measurement. It does not measure a continuous chase.', ' · 这版旧输入在采样期间可能回到菜单，不能代表持续追逐。'))
       }
       if (selection.value==='720243438') {
         $('history-context').append(t(' · This game randomly chooses the number of balls. Identical controls can result in different workloads.',

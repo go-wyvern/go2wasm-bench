@@ -426,6 +426,7 @@ func main() {
 	spx.Project([]string{"","Ball"}, [][]string{nil, {"ball","offset","bee","full","8","ball","last","more"}})
 	ball.Bind(1, Clone)
 	stage.Bind(0,nil)
+	spx.Begin()
 	if ball.ResolveCostumeIndex("8")!=4 || ball.ResolveCostumeIndex("ball")!=0 ||
 		ball.ResolveCostumeIndex("3")!=2 || ball.ResolveCostumeIndex("missing")!=-1 {
 		panic("costume name precedence")
@@ -512,7 +513,6 @@ func main() {
 			completed++
 		}
 	})
-	spx.Begin()
 }`)
 	wasm, err := e.CompileGuest(map[string][]byte{"main.go": src}, host)
 	if err != nil {
@@ -605,6 +605,13 @@ var steps, keys, waited, pulses, count, observed, warped, batch, yielded int
 func Batch() int { return batch }
 func Yielded() int { return yielded }
 var elapsed float64
+var fired, checks, early int
+var firstTick float64
+var tracked, sampled float64
+func TimerFired() int { return fired }
+func TimerChecks() int { return checks }
+func Early() int { return early }
+func FirstTick() float64 { return firstTick }
 func Steps() int { return steps }
 func Keys() int { return keys }
 func Waited() int { return waited }
@@ -616,6 +623,7 @@ func Warped() int { return warped }
 func main(){
  spx.Project([]string{""},[][]string{nil})
  game.Bind(0,nil)
+ spx.Begin()
  game.OnStart(func(){
   // A nonvisual calculation can finish before another engine tick.
   spx.Repeat(3, func(){count++})
@@ -626,6 +634,25 @@ func main(){
  game.OnStart(func(){spx.WaitUntil(func()bool{return count >= 4}); observed=count})
  game.OnStart(func(){for {elapsed+=game.WaitNextFrame(); pulses++}})
  game.OnStart(func(){game.Wait(0.5);waited++})
+ game.OnStart(func(){
+  game.ResetTimer()
+  for i:=0;;i++ {
+   // After the first edge, track the timer with a reset every tick.
+   if i==1 { firstTick=game.Timer() }
+   if i>=5 { game.ResetTimer() }
+   tracked=game.Timer()
+   game.WaitNextFrame()
+  }
+ })
+ game.OnCond(func() bool {
+  // Check both the frozen clock and the pre-resume script state.
+  if game.Timer()!=tracked { early++ }
+  sampled=game.Timer()
+  return sampled>0.01
+ },func(){
+  fired++
+  if game.Timer()>sampled {checks++}
+ })
  game.OnKey__0(spx.KeySpace,func(){
   keys++
   // An XGo for loop can finish a drawing batch even after a redraw.
@@ -633,7 +660,6 @@ func main(){
   spx.SchedNow()
   yielded++
  })
- spx.Begin()
 }`)}, host)
 	if err != nil {
 		t.Fatal(err)
@@ -725,6 +751,12 @@ func main(){
 		check("Steps", hz+1)
 		check("Pulses", hz)
 		check("Keys", 1)
+		check("Early", 0)
+		check("TimerFired", 1)
+		check("TimerChecks", 1)
+		if v, err := guest.Call(ctx, "FirstTick"); err != nil || len(v) != 1 || math.Float64frombits(v[0]) != float64(1000/hz)/1000 {
+			t.Fatalf("%d Hz timer did not truncate to milliseconds: %v, %v", hz, v, err)
+		}
 		if v, err := guest.Call(ctx, "Elapsed"); err != nil || len(v) != 1 || math.Abs(math.Float64frombits(v[0])-1) > 1e-9 {
 			t.Fatalf("elapsed payloads %v, %v", v, err)
 		}

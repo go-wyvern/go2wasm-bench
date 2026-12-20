@@ -107,7 +107,12 @@ func (p *SpriteImpl) Bind(i int, f func(int)) {
 	}
 }
 func (p *SpriteImpl) G2Cloned() bool { return p.a.ID != p.a.Proto }
+
+// Install this listener before any script can wait for the first update.
+// SPX polls conditions with new input but the previous level clock. The
+// runner has already advanced the clock by the time this event arrives.
 func Begin() {
+	sampleTime = host.Clock()
 	event.On(1, func() {
 		host.Updated()
 		// Match all input edges before any script can change the scene.
@@ -117,7 +122,9 @@ func Begin() {
 			if c.running || c.owner.Dead {
 				continue
 			}
+			sampling = true
 			value := c.test()
+			sampling = false
 			fire := value && !c.prev
 			c.prev = value
 			if fire {
@@ -129,6 +136,7 @@ func Begin() {
 				go c.invoke(started)
 			}
 		}
+		sampleTime = host.Clock()
 		// A plain goroutine can otherwise be deferred to the next input.
 		// Wait for each callback to start, not for suspended scripts to finish.
 		for i := 0; i < count; i++ {
@@ -283,7 +291,8 @@ func resume(t task, d int) {
 	}
 }
 
-var timer float64
+var timer, sampleTime float64
+var sampling bool
 
 func suspend(id uint32) float64 {
 	if len(active.starts) != 0 {
@@ -410,8 +419,19 @@ func (p *SpriteImpl) Wait(seconds float64) {
 		}
 	}
 }
-func (p *SpriteImpl) Timer() float64 { return host.Clock() - timer }
-func (p *SpriteImpl) ResetTimer()    { timer = host.Clock() }
+
+func timerClock() float64 {
+	if sampling {
+		return sampleTime
+	}
+	return host.Clock()
+}
+
+// Match SPX clock.timerMillis, including truncation at millisecond boundaries.
+func (p *SpriteImpl) Timer() float64 {
+	return float64(int64(max(timerClock()-timer, 0)*1000)) / 1000
+}
+func (p *SpriteImpl) ResetTimer() { timer = timerClock() }
 func (p *SpriteImpl) Stop(kind int) {
 	switch kind {
 	case ThisScript:

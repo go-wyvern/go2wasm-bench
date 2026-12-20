@@ -62,7 +62,7 @@ The first command starts 30746682, switches to 257, returns to 30746682 and relo
 
 ## SPX Replay
 
-Use `--auto --hz 60` on both players to reproduce the 54 primary Runner workloads. Use `--auto --hz 30` for the original replay cadence. The CLI defaults to 30 Hz when no rate is specified. The [input changes](inputs.json) encode 21 SPXBench recordings, five edited recordings and 27 scripted playthroughs. [The sand and water generator](replay.cjs) supplies the last game. Each entry describes the action. The 30 Hz track uses the original input ticks. The 60 Hz track holds each state for two ticks, sends each edge once, doubles the measurement boundaries and keeps the final freeze tick separate. Both tracks cover the same amount of simulated time. SPX advances the simulation by the input timestep regardless of how fast Chrome runs. The [digest test](fps.test.mjs) covers the delivered inputs and timing metadata. A missing input fails collection. Playback errors and incomplete draws leave a gap. Historical no-input samples remain separate.
+Use `--auto --hz 60` on both players to reproduce the 54 primary Runner workloads. Use `--auto --hz 30` for the original replay cadence. The CLI defaults to 30 Hz when no rate is specified. The [input changes](inputs.json) encode 20 SPXBench recordings, six edited recordings and 27 scripted playthroughs. [The sand and water generator](replay.cjs) supplies the last game. Each entry describes the action. The 30 Hz track uses the original input ticks. The 60 Hz track holds each state for two ticks, sends each edge once, doubles the measurement boundaries and keeps the final freeze tick separate. Both tracks cover the same amount of simulated time. SPX advances the simulation by the input timestep regardless of how fast Chrome runs. The [digest test](fps.test.mjs) covers the delivered inputs and timing metadata. A missing input fails collection. Playback errors and incomplete draws leave a gap. Historical no-input samples remain separate.
 
 The harness sends each sequence from tick zero. `firstTick` and `lastTick` select the inclusive measurement window around gameplay. A recorded end can be cut before a results screen. For #1094936140 the native SPX prompt handles keyboard events outside the replay, so Playwright confirms it with Enter at `confirmTick` before timing starts. Scripted input can reproduce an action without reproducing a random game state. For example, #720243438 can start with a different number of balls across engines.
 
@@ -77,6 +77,12 @@ For a quick test, use `node games/browser/measure.cjs "$work/web" "$work/xbp90" 
 5. The report rejects pairs with different replay digests, timing windows, browser settings or engine builds. The history view compares only recordings matching the current game and workload. Missing samples leave gaps.
 
 Use `--idle` instead of `--replay-dir` on both commands to reproduce the older startup baseline. This warms up for one second after the first frame and samples three seconds with no input. The site keeps these measurements under **No input**. A blank-canvas retry requires the same settings and unchanged game module, and cannot overwrite a valid measurement.
+
+### Checking a specific regression
+
+The manual [single-game comparison](../../.github/workflows/spx-pair.yml) builds two go2wasm main revisions with the same SPX adapter on one Linux runner. Enter a Favorite ID and two full compiler SHAs that support the native host. It rotates the two builds and stock ixgo through three 60 Hz trials. The run summary and artifact keep this experiment separate from the 54-game series.
+
+For #329220332 the original 60 Hz recording steered after the first hit. Its sampling window included the menu. The adjusted recording keeps the original selection and moves the first dodge earlier. It samples three seconds of the chase, ticks 438–528 at 30 Hz and 876–1056 at 60 Hz. The probe checks the visible character and four lane changes without reading pixels. A hit, a title overlay or a missed change invalidates the trial. Select an older B commit to inspect the original workload. FPS comparisons require matching inputs.
 
 ### Reading the results
 

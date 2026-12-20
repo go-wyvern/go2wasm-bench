@@ -179,7 +179,7 @@ func compile(build func(map[string][]byte) ([]byte, error), project *Project, sc
 	for i, n := range names {
 		fmt.Fprintf(&b, ",s%d *%s", i, n)
 	}
-	b.WriteString("){g.Game.Bind(0,nil)\n")
+	b.WriteString("){g.Game.Bind(0,nil);spx.Begin()\n")
 	for _, i := range scene.Order {
 		fmt.Fprintf(&b, "s%d.G2Register(%d)\n", i, i+1)
 	}
@@ -202,7 +202,7 @@ func compile(build func(map[string][]byte) ([]byte, error), project *Project, sc
 			watches = append(watches, key)
 		}
 	})
-	b.WriteString("spx.Begin()}\n")
+	b.WriteString("}\n")
 	b.Write(helpers.Bytes())
 	if err != nil {
 		return nil, err

@@ -33,6 +33,31 @@ test('observe actual SPX activity independently of update and rendering counts',
   move(5, 0)
   move(0)
   assert.equal(movement(), 1)
+  const chase = window.installProbe('329220332')
+  const steer = (y, x = -150, visible = 1) => {
+    api.gdspx_sprite_batch_update_transforms(batch([1, 0, 4, x, y, 0, 0, 0, 0, 0, visible]))
+    return chase()
+  }
+  assert.equal(steer(-100), null)
+  api.gdspx_sprite_set_type_name(4, 0, 'Characters')
+  assert.equal(steer(0, 0), null) // Character selection
+  assert.equal(steer(-100), 0)
+  assert.equal(steer(-60), 0)
+  assert.equal(steer(-22.5), 1)
+  assert.equal(chase(), 1)
+  assert.equal(steer(-100), 2)
+  assert.equal(steer(-22.5), 3)
+  assert.equal(steer(-100), 4)
+  assert.equal(steer(-100, -160), null) // Knockback
+  assert.equal(steer(-100, -150, 0), null)
+  assert.equal(steer(-100), 0)
+  api.gdspx_sprite_set_type_name(9, 0, 'Thumbnail')
+  api.gdspx_sprite_batch_update_transforms(batch([1, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1]))
+  assert.equal(chase(), null)
+  api.gdspx_sprite_batch_update_transforms(batch([0, 1, 9]))
+  assert.equal(chase(), 0)
+  api.gdspx_sprite_batch_update_transforms(batch([0, 1, 4]))
+  assert.equal(chase(), null)
   const board = window.installProbe('30746682')
   const stroke = (op, x, y) => api.gdspx_pen_batch_update_commands(batch([1, op, 0, 0, x, y, 0, 0, 0]))
   stroke(1, -200, 140)
@@ -157,11 +182,21 @@ test('every Favorite has an active measurement window and a pinned input', () =>
     assert.equal(info.sha256, createHash('sha256').update(data).digest('hex'))
     digest.update(id).update(data).update(JSON.stringify(info))
   }
-  assert.equal(digest.digest('hex'), '801a40782ad7a469d3112c5ebaa71a98c5608d420f0500b562c8461c597fa9e7')
+  assert.equal(digest.digest('hex'), '55d6d8e29bf866a85965d253a309e702f0d133f62359ff6eb8a7b4a2e9923f1b')
   assert.equal(inputFor(undefined, '510460438', true).info.firstTick,93)
   assert.equal(inputFor(undefined, '1094936140', true).info.confirmTick,25)
   assert.equal(inputFor(undefined, '30746682', true).info.kind, 'sand-water')
   assert.equal(inputFor(undefined, '257', true).info.kind, 'scripted')
+})
+
+test('Dragon Dash starts dodging before the first 60 Hz fireball reaches the player', () => {
+  const {data, info} = inputFor(undefined, '329220332', true, 60)
+  const {frames} = JSON.parse(data)
+  assert.equal(info.kind, 'adapted')
+  assert.equal(info.frames - 2 - info.firstTick, 180)
+  const moves = frames.slice(info.firstTick).flatMap(f =>
+    (f.keyEvents || []).filter(e => e.pressed).map(e => [f.frame, e.key]))
+  assert.deepEqual(moves, [[900,4194320], [930,4194322], [980,4194320], [1032,4194322]])
 })
 
 test('60 Hz replay preserves every Favorite input edge, duration and single EOF', () => {
@@ -194,7 +229,7 @@ test('60 Hz replay preserves every Favorite input edge, duration and single EOF'
     assert.equal(info.sha256, createHash('sha256').update(data).digest('hex'))
     digest.update(id).update(data).update(JSON.stringify(info))
   }
-  assert.equal(digest.digest('hex'), 'ed1f0fe6ffbd0b0a12d3a7a66adb868a09eff760aa24960d8ae3a57e135c4e4e')
+  assert.equal(digest.digest('hex'), 'e4464a02bee7f62fcc4631089d0f708a4f161c270ddaeaf118b5a27c58ae4791')
   assert.throws(() => inputFor(undefined, '257', true, 90), /30 or 60 Hz/)
 })
 
