@@ -1,0 +1,57 @@
+name: SPX sand and water controls
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.0'
+          cache-dependency-path: |
+            games/go.sum
+            games/runner/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Restore sources and the stock SPX runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work="$RUNNER_TEMP/probe"
+          bash games/ci-inputs.sh "$work" 06
+          awk -F, 'NR==1 || $1==30746682' corpus/manifest.csv > "$work/manifest.csv"
+          cd "$work"
+          curl -fsSL --retry 4 https://github.com/goplus/spx/releases/download/v4.0.4/spx_web.zip -o spx_web.zip
+          echo "335d3112ec3257294f194e06489f9a3c10bfae336d44129ca9ac2e3d58285a17  spx_web.zip" | sha256sum -c -
+          unzip -q spx_web.zip -d web
+      - name: Build the pinned player and guest
+        working-directory: games
+        run: |
+          work="$RUNNER_TEMP/probe"
+          mkdir "$work/results"
+          go run -tags go2wasm_wide . -manifest "$work/manifest.csv" -xbp "$work/xbp" -out "$work/build" > "$work/results/build.json"
+          sh runner/build.sh "$work/build"
+          cp -R "$work/web" "$work/guest"
+          cp "$work/build/ispx.wasm" "$work/guest/"
+      - name: Alternate both players on the same machine
+        run: |
+          work="$RUNNER_TEMP/probe"
+          npm install --prefix "$work/tools" --no-save --ignore-scripts playwright-core@1.66.1
+          export NODE_PATH="$work/tools/node_modules"
+          export CHROME_PATH="$(command -v google-chrome)"
+          lscpu | grep -E 'Model name|^CPU\(s\):'
+          bash games/browser/profile.sh "$work"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: spx-controls
+          path: ${{ runner.temp }}/probe/results
+          retention-days: 14
