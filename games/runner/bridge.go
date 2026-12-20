@@ -279,13 +279,25 @@ func (g *stage) drawPens(start, end, stampSerial int) {
 				p = g.sprites[slot]
 			}
 			if p != nil {
-				p.SetCostume__2(int(field(6)))
-				p.SetRotationStyle(rotation[int(field(5))])
-				p.SetHeading(field(3))
-				p.SetSize(field(4))
+				if c := int(field(6)); c != p.CostumeIndex() {
+					p.SetCostume__2(c)
+				}
+				if r := rotation[int(field(5))]; r != p.GuestRotation() {
+					p.SetRotationStyle(r)
+				}
+				if h := field(3); h != p.Heading() {
+					p.SetHeading(h)
+				}
+				if size := field(4); size != p.Size() {
+					p.SetSize(size)
+				}
 				p.SetXYpos(field(1), field(2))
 				p.Stamp()
-				applyPose(p, g.state[slot*80:])
+				// Restore the live pose once, after this sprite's last
+				// consecutive stamp and before any later effect.
+				if i+1 == end || number(g.penBytes, (i+1)*9) != 2 || number(g.penBytes, (i+1)*9+8) != field(8) {
+					applyPose(p, g.state[slot*80:])
+				}
 			}
 		} else if p != nil {
 			color := spx.NewColor(int(field(6)))

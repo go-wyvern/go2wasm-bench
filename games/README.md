@@ -30,9 +30,9 @@ Each Worker uses `performance.now()`. **Including dependencies** adds setup and 
 | Backend | Setup included by default | [After setup](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682&build=ready#game-history) |
 | --- | --- | --- |
 | [ixgo](ixcompiler) · Go → interp | `ispx.NewContext` and `ispx.Init` register the SPX packages. | `ctx.LoadFile` reads the Go source and `ctx.NewInterp` creates the interpreter. |
-| [go2wasm](webcompiler) · Go → Wasm | `PrepareGuest` reads the scene ABI and builds the shared SPX packages and transitive imports. | Generate bindings, check the game, build its SSA, lower reachable functions, link and encode the guest. |
+| [go2wasm](webcompiler) · Go → Wasm | `PrepareGuest` reads the scene ABI and builds the shared SPX packages and transitive imports. | Parse the Go file once, generate bindings, check the game, build its SSA, lower reachable functions, link and encode the guest. |
 
-Both scopes exclude compiler downloads, Worker startup, XGo → Go, scene metadata extraction, transfers, validation and gameplay. For SDKs without `PrepareGuest`, the collector measures a single combined guest build and reports only **Including dependencies** for the pair.
+Both scopes exclude compiler downloads, Worker startup, XGo → Go, scene metadata extraction, transfers, validation and gameplay. The AST used to find sprite names is reused by the compiler. Go → Wasm includes its parse time and excludes the separate asset-index lookup. For SDKs without `PrepareGuest`, the collector measures a single combined guest build and reports only **Including dependencies** for the pair.
 
 In the [report](https://go-wyvern.github.io/go2wasm-bench/api/games.json), `browserCompile.games` holds each game's `samples` and medians in milliseconds. `ixgoTotalMs` and `wasmTotalMs` include setup. `ixgoMs` and `wasmMs` start after setup. `xgoMs` records the shared front end. Missing browser measurements leave gaps for that scope.
 

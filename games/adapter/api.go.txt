@@ -90,10 +90,12 @@ type SpriteImpl struct {
 var originals []*SpriteImpl
 var names []string
 var costumes [][]string
+var costumeIndices []map[string]int
 
 func Project(n []string, c [][]string) {
 	names = n
 	costumes = c
+	costumeIndices = make([]map[string]int, len(c))
 	originals = make([]*SpriteImpl, len(n))
 }
 func (p *SpriteImpl) Bind(i int, f func(int)) {

@@ -40,7 +40,7 @@ func build() error {
 	if live {
 		global.Call("progress", "ready", now())
 	}
-	var compile func([]byte, []string, *adapter.Scene) ([]byte, error)
+	var compile func(*adapter.Project, *adapter.Scene) ([]byte, error)
 	var err error
 	if live || stage.String() == "go2wasm" {
 		start := now()
@@ -48,8 +48,8 @@ func build() error {
 		setup := now() - start
 		if !live && err == adapter.ErrUnpreparedSDK {
 			// Previous SDKs can only measure an unsplit build.
-			compile = func(src []byte, names []string, scene *adapter.Scene) ([]byte, error) {
-				return adapter.Compile(host, src, names, scene)
+			compile = func(project *adapter.Project, scene *adapter.Scene) ([]byte, error) {
+				return project.Compile(host, scene)
 			}
 		} else if err != nil {
 			return err
@@ -85,11 +85,14 @@ func build() error {
 	}
 	indexes := global.Get("indexes")
 	start := now()
-	names, err := adapter.Sprites(src)
+	project, err := adapter.ParseProject(src)
+	// The compiler reuses this AST. Charge its parse time to Go → Wasm
+	// even though we also need the sprite names for scene lookup.
+	parseMs := now() - start
 	if err != nil {
 		return err
 	}
-	scene, err := adapter.ReadSceneIndexes(names, func(name string, limit int64) ([]byte, error) {
+	scene, err := adapter.ReadSceneIndexes(project.Names, func(name string, limit int64) ([]byte, error) {
 		value := indexes.Get(name)
 		if value.IsUndefined() || value.Length() > int(limit) {
 			return nil, fmt.Errorf("missing or oversized scene entry %q", name)
@@ -102,11 +105,11 @@ func build() error {
 		return err
 	}
 	if live {
-		global.Call("progress", "scene", now()-start)
+		global.Call("progress", "scene", now()-start-parseMs)
 	}
 	start = now()
-	module, err := compile(src, names, scene)
-	elapsed := now() - start
+	module, err := compile(project, scene)
+	elapsed := parseMs + (now() - start)
 	if err != nil {
 		return fmt.Errorf("Go: %w", err)
 	}

@@ -27,9 +27,29 @@ func (p *SpriteImpl) CostumeName() string {
 	return ""
 }
 func (p *SpriteImpl) ResolveCostumeIndex(s string) int {
-	for i, n := range costumes[p.a.Proto] {
-		if s == n {
+	// Build a shared index only when a script actually looks up a name.
+	// Preserve the first match, including numeric names.
+	proto := p.a.Proto
+	names := costumes[proto]
+	if len(names) >= 8 {
+		idx := costumeIndices[proto]
+		if idx == nil {
+			idx = make(map[string]int, len(names))
+			for i, name := range names {
+				if _, found := idx[name]; !found {
+					idx[name] = i
+				}
+			}
+			costumeIndices[proto] = idx
+		}
+		if i, ok := idx[s]; ok {
 			return i
+		}
+	} else {
+		for i, name := range names {
+			if name == s {
+				return i
+			}
 		}
 	}
 	if n, ok := host.CostumeNumber(s); ok {

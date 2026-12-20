@@ -46,10 +46,38 @@ func Host() ([]byte, error) {
 
 // Sprites reads XGo sprite registration order from the generated entry.
 func Sprites(src []byte) ([]string, error) {
-	f, err := parser.ParseFile(token.NewFileSet(), "main.go", src, parser.SkipObjectResolution)
+	p, err := ParseProject(src)
 	if err != nil {
 		return nil, err
 	}
+	return p.Names, nil
+}
+
+// Project reuses the syntax tree from sprite discovery during script adaptation.
+type Project struct {
+	src   []byte
+	file  *ast.File
+	Names []string
+}
+
+func parseSource(src []byte) (*ast.File, error) {
+	return parser.ParseFile(token.NewFileSet(), "main.go", src, parser.SkipObjectResolution)
+}
+
+// ParseProject reads sprite registration once. The caller must keep src immutable.
+func ParseProject(src []byte) (*Project, error) {
+	f, err := parseSource(src)
+	if err != nil {
+		return nil, err
+	}
+	names, err := spriteNames(f)
+	if err != nil {
+		return nil, err
+	}
+	return &Project{src, f, names}, nil
+}
+
+func spriteNames(f *ast.File) ([]string, error) {
 	// Preserve XGo's object order, which differs from the project's z-order.
 	for _, d := range f.Decls {
 		fn, ok := d.(*ast.FuncDecl)
@@ -111,10 +139,15 @@ func Sprites(src []byte) ([]string, error) {
 
 // Compile links one game to its shared host and records the SPX sprite names.
 func Compile(host, src []byte, names []string, scene *Scene) ([]byte, error) {
+	return (&Project{src: src, Names: names}).Compile(host, scene)
+}
+
+// Compile uses the ordinary SDK when preparation is unavailable.
+func (p *Project) Compile(host []byte, scene *Scene) ([]byte, error) {
 	e := guestEngine()
 	return compile(func(files map[string][]byte) ([]byte, error) {
 		return e.CompileGuest(files, host)
-	}, src, names, scene)
+	}, p, scene)
 }
 
 func guestEngine() *go2wasm.Engine {
@@ -123,7 +156,8 @@ func guestEngine() *go2wasm.Engine {
 	return e
 }
 
-func compile(build func(map[string][]byte) ([]byte, error), src []byte, names []string, scene *Scene) ([]byte, error) {
+func compile(build func(map[string][]byte) ([]byte, error), project *Project, scene *Scene) ([]byte, error) {
+	names := project.Names
 	if scene == nil || len(names)+1 != len(scene.Costumes) || len(names) != len(scene.Order) {
 		return nil, fmt.Errorf("inconsistent sprite metadata")
 	}
@@ -151,7 +185,7 @@ func compile(build func(map[string][]byte) ([]byte, error), src []byte, names []
 	b.WriteString("g.MainEntry()\n")
 	var watches [][2]string
 	var helpers bytes.Buffer
-	src, err := adaptWithFields(src, &helpers, func(fields map[[2]string]bool) {
+	src, err := project.adapt(&helpers, func(fields map[[2]string]bool) {
 		owners := map[string]string{"": "g"}
 		for i, n := range names {
 			owners[n] = fmt.Sprintf("s%d", i)
@@ -318,13 +352,22 @@ func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 	return adaptWithFields(src, helpers, nil)
 }
 func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([]byte, error) {
-	set := token.NewFileSet()
-	file, err := parser.ParseFile(set, "main.go", src, parser.SkipObjectResolution)
-	if err != nil {
-		return nil, err
+	return (&Project{src: src}).adapt(helpers, bind)
+}
+
+func (p *Project) adapt(helpers *bytes.Buffer, bind func(map[[2]string]bool)) ([]byte, error) {
+	src, file := p.src, p.file
+	if file == nil {
+		var err error
+		file, err = parseSource(src)
+		if err != nil {
+			return nil, err
+		}
 	}
+	// The token's file-relative offset is independent of XGo //line directives.
+	physical := func(pos token.Pos) int { return int(pos - file.FileStart) }
 	text := func(n ast.Node) string {
-		return string(src[set.PositionFor(n.Pos(), false).Offset:set.PositionFor(n.End(), false).Offset])
+		return string(src[physical(n.Pos()):physical(n.End())])
 	}
 	type edit struct {
 		start, end int
@@ -378,7 +421,7 @@ func adaptWithFields(src []byte, helpers *bytes.Buffer, bind func(map[[2]string]
 	}
 	var edits []edit
 	change := func(n ast.Node, x string) {
-		edits = append(edits, edit{set.PositionFor(n.Pos(), false).Offset, set.PositionFor(n.End(), false).Offset, x})
+		edits = append(edits, edit{physical(n.Pos()), physical(n.End()), x})
 	}
 	// Prefer the scene's existing Go implementations for XGo's small set of
 	// math and formatting calls. Keep other imports on the full SDK path.

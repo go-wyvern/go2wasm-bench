@@ -3,6 +3,9 @@ package scratchcompat
 import "github.com/goplus/spx/v4"
 
 func ResolveCostumeIndex(p *spx.SpriteImpl, v any) int {
+	if s, ok := v.(string); ok {
+		return p.ResolveCostumeIndex(s)
+	}
 	x := spx.NewValue(v)
 	if s, ok := x.Raw().(string); ok {
 		return p.ResolveCostumeIndex(s)

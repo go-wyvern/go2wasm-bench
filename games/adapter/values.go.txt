@@ -80,6 +80,11 @@ func (p *Value) Set(v any) {
 // unwrapValue unwraps one layer of Value. It uses the concrete value type so
 // pointers and other types with a Raw method retain their original behavior.
 func unwrapValue(v any) any {
+	// Avoid materializing a zero Value on every failed aggregate assertion.
+	switch v.(type) {
+	case int, float64, string, bool, nil:
+		return v
+	}
 	if v, ok := v.(Value); ok {
 		return v.Raw()
 	}
@@ -94,6 +99,8 @@ func toString(v any) string {
 		return ""
 	case string:
 		return v
+	case int:
+		return strconv.Itoa(v)
 	case float64:
 		return formatNumber(v)
 	default:
@@ -103,6 +110,9 @@ func toString(v any) string {
 
 // formatNumber uses the decimal and exponent forms of JavaScript String(number).
 func formatNumber(number float64) string {
+	if number >= math.MinInt32 && number <= math.MaxInt32 && float64(int(number)) == number {
+		return strconv.Itoa(int(number))
+	}
 	magnitude := math.Abs(number)
 	switch {
 	case number == 0:
@@ -131,6 +141,9 @@ func toInt(v any) (int, bool) {
 		}
 		return 0, true
 	case string:
+		if len(x) == 1 && x[0] >= '0' && x[0] <= '9' {
+			return int(x[0] - '0'), true
+		}
 		return parseIntString(x)
 	}
 	return numberAsInt(v)
@@ -148,6 +161,9 @@ func toFloat64(v any) (float64, bool) {
 		}
 		return 0, true
 	case string:
+		if len(x) == 1 && x[0] >= '0' && x[0] <= '9' {
+			return float64(x[0] - '0'), true
+		}
 		return parseFloat64(normalizeSigns(x))
 	}
 	return numberAsFloat(v)

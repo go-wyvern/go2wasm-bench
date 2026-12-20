@@ -83,6 +83,30 @@ func TestReadSceneRejectsBadInput(t *testing.T) {
 	}
 }
 
+func TestParsedProject(t *testing.T) {
+	src := []byte(`package main
+//line Ball.spx:111
+func (this *Game) Main(){s := &Ball{}; spx.XGot_Game_Main(this,s)}`)
+	p, err := ParseProject(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(p.Names, []string{"Ball"}) {
+		t.Fatal(p.Names)
+	}
+	got, err := p.adapt(new(bytes.Buffer), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := adapt(src, new(bytes.Buffer))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) || !bytes.Contains(got, []byte("g2Main(this,s)")) {
+		t.Fatalf("cached syntax changed source edits: %s", got)
+	}
+}
+
 func TestAdaptGeneratedLists(t *testing.T) {
 	const literal = `"spx.XGot_Game_Main(this, s)"`
 	src := []byte("package main\n//line Ball.spx:111\nfunc f(){_= " + literal + "; spx.XGot_Game_Main(this,s);this.SetLayer__1(3,9999999999);_=spx.NewList(109017817990);_=spx.NewList(" + strings.Repeat("1,2,", 600) + "3)}")
@@ -181,6 +205,19 @@ func TestSceneEvents(t *testing.T) {
 	e := guestEngine()
 	e.Packages[spxPath]["probe.go"] = []byte(`package spx
 import host "go2wasm.local/scene"
+func CheckStamps(p *SpriteImpl) {
+	p.Stamp()
+	p.Stamp()
+	if host.Actions()!=1 || host.Action(0,2)!=2 || host.Pens()!=2 { panic("missing stamp") }
+	p.a.Action(2,0,0,"")
+	p.Stamp()
+	p.a.Serial++
+	p.Stamp()
+	p.a.Serial--
+	if host.Actions()!=4 || host.Action(2,2)!=3 || host.Action(3,2)!=4 { panic("stamp order") }
+	host.ClearActions()
+	host.ClearPens()
+}
 func CheckOverlap(p *SpriteImpl){
 	a,b:=*p.a,*p.a
 	b.X=70
@@ -262,11 +299,20 @@ func main() {
 	if !scratchcompat.EqualAtInt(&single,spx.Random,-1) {panic("random index")}
 	values.Init(spx.NewValue(1))
 	if pool.ContainsAt(&values,0)!=pool.Contains(values.At(0)) {panic("nested value")}
-	spx.Project([]string{"","Ball"}, [][]string{nil, {"ball","offset","bee","full"}})
+	spx.Project([]string{"","Ball"}, [][]string{nil, {"ball","offset","bee","full","8","ball","last","more"}})
 	ball.Bind(1, Clone)
 	stage.Bind(0,nil)
+	if ball.ResolveCostumeIndex("8")!=4 || ball.ResolveCostumeIndex("ball")!=0 ||
+		ball.ResolveCostumeIndex("3")!=2 || ball.ResolveCostumeIndex("missing")!=-1 {
+		panic("costume name precedence")
+	}
+	if spx.NewValue(1.0).String()!="1" || spx.NewValue(-7).String()!="-7" ||
+		spx.NewValue("4").Int()!=4 || spx.NewValue("9").Float()!=9 || spx.NewValue("x").Int()!=0 {
+		panic("number conversion")
+	}
 	spx.CheckPen(&ball)
 	spx.CheckOverlap(&ball)
+	spx.CheckStamps(&ball)
 	ball.OnStart(func(){ ball.Wait(0); resumed++ })
 	stage.OnStart(func(){ stage.Wait(0); resumed+=100 })
 	stage.OnStart(func(){ stage.Stop(spx.OtherScriptsInGame); stage.Wait(0); resumed+=10 })

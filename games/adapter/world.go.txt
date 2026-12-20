@@ -247,6 +247,15 @@ func (a *Actor) Stroke(kind int, x, y float64) {
 		// reused before the renderer sees this frame. Retain its pose
 		// and insert a barrier between earlier and later effects.
 		strokes = append(strokes, [9]float64{2, a.X, a.Y, a.Heading, a.Scale, float64(a.Rotation), float64(a.Costume), float64(a.Proto), float64(a.ID)})
+		// Adjacent stamps from the same sprite share a barrier. Keep
+		// each pose, and never merge across a clone reuse or an effect.
+		if n := len(ops); n > 0 && len(strokes) > 1 {
+			prev := &ops[n-1]
+			if prev.op == 16 && prev.y == float64(a.Serial) && int(prev.x) == len(strokes)-1 && strokes[len(strokes)-2][8] == float64(a.ID) {
+				prev.x++
+				return
+			}
+		}
 		actors[0].Action(16, float64(len(strokes)), float64(a.Serial), "")
 		return
 	}
