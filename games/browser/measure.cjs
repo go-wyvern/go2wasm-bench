@@ -334,7 +334,7 @@ async function run() {
           }
         }
       }
-      const replay = useReplay && inputFor(replayDir,id)
+      const replay = useReplay ? inputFor(replayDir, id) : null
       if (replay) row.input = replay.info
       if (useReplay && !replay) row.status = 'no_replay'
       if (!row.status) Object.assign(row, await sample(browser, origin, replay))
