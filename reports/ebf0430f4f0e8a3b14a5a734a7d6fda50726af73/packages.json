@@ -1,0 +1,72 @@
+[
+  {
+    "name": "difflib",
+    "package": "github.com/pmezard/go-difflib/difflib",
+    "module": "github.com/pmezard/go-difflib",
+    "version": "v1.0.0",
+    "bytes": 324167,
+    "gzip": 128529,
+    "result": "pass",
+    "runMs": 586.878438
+  },
+  {
+    "name": "inflection",
+    "package": "github.com/jinzhu/inflection",
+    "module": "github.com/jinzhu/inflection",
+    "version": "v1.0.0",
+    "bytes": 676845,
+    "gzip": 250580,
+    "result": "pass",
+    "runMs": 997.748012
+  },
+  {
+    "name": "lru",
+    "package": "github.com/hashicorp/golang-lru/v2/simplelru",
+    "module": "github.com/hashicorp/golang-lru/v2",
+    "version": "v2.0.7",
+    "bytes": 46468,
+    "gzip": 18550,
+    "result": "pass",
+    "runMs": 26.28134
+  },
+  {
+    "name": "snappy",
+    "package": "github.com/golang/snappy",
+    "module": "github.com/golang/snappy",
+    "version": "v0.0.4",
+    "bytes": 144132,
+    "gzip": 59458,
+    "result": "pass",
+    "runMs": 132.695901
+  },
+  {
+    "name": "uniseg",
+    "package": "github.com/rivo/uniseg",
+    "module": "github.com/rivo/uniseg",
+    "version": "v0.2.0",
+    "bytes": 63466,
+    "gzip": 26444,
+    "result": "pass",
+    "runMs": 28.597905
+  },
+  {
+    "name": "wordwrap",
+    "package": "github.com/mitchellh/go-wordwrap",
+    "module": "github.com/mitchellh/go-wordwrap",
+    "version": "v1.0.1",
+    "bytes": 265208,
+    "gzip": 99847,
+    "result": "pass",
+    "runMs": 511.780768
+  },
+  {
+    "name": "xxhash",
+    "package": "github.com/cespare/xxhash/v2",
+    "module": "github.com/cespare/xxhash/v2",
+    "version": "v2.3.0",
+    "bytes": 120402,
+    "gzip": 51997,
+    "result": "pass",
+    "runMs": 105.286255
+  }
+]
