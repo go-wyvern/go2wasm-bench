@@ -1,0 +1,4442 @@
+{
+  "go": "go1.26.0",
+  "spx": "v4.0.4",
+  "ixgo": "v1.2.6",
+  "go2wasm": "b35a4d1ba6d32fde498ba5dd7952124da10db49e",
+  "platform": "linux/amd64",
+  "compilerCommitTime": 1797759294,
+  "runs": 3,
+  "targetOrder": "front-to-back",
+  "hosts": {
+    "ixgo": {
+      "status": "ok",
+      "bytes": 49536784,
+      "sha256": "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
+    },
+    "go2wasm": {
+      "status": "ok",
+      "bytes": 21562705,
+      "sha256": "5a0ab44a2f447a6e6876cf43c681a0c895005ee7e7a6ba498c35d50415790438",
+      "hostBytes": 1033906,
+      "hostSHA256": "2833b616ceeb7814601d618d6f380bc8ca5a150c3226cf68ee6b113681e04586"
+    }
+  },
+  "runtimeConfig": {
+    "chrome": "158.0.8127.88",
+    "platform": "linux",
+    "headless": true,
+    "viewport": {
+      "width": 480,
+      "height": 360
+    },
+    "protocol": "spx-input-replay-v1",
+    "maxFPS": 90,
+    "targetFPS": 60,
+    "engine": {
+      "bytes": 32872915,
+      "sha256": "f9cf8153109c97af35ee456232419edf8ffe87d822398bf633a89028744e26cf"
+    },
+    "measuredAt": {
+      "ixgo": "2026-12-20T09:38:06.893Z",
+      "go2wasm": "2026-12-20T09:39:01.678Z"
+    },
+    "runner": "github-actions",
+    "runId": 50608287190,
+    "attempt": 1,
+    "artifactId": 17358912988
+  },
+  "games": [
+    {
+      "id": "510460438",
+      "suite": "favorite",
+      "sourceBytes": 5318,
+      "xgoStatus": "ok",
+      "goBytes": 13565,
+      "goSHA256": "beeff83ec5a8d6dfd899f2cc6d86b624e5c6156908027c8a52399d6fe63ee086",
+      "wasmStatus": "ok",
+      "wasmBytes": 130657,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "a7ea15ee57440ebecf7439da7597ea7b29dbffa403b4d384352f6ee9c6a4c48e",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3008.1449999999895,
+          "fps": 47.87003286078314,
+          "p90Fps": 54.229934924071244,
+          "frameTimeP90Ms": 24.095000000001164,
+          "intervalCount": 143,
+          "frames": 144,
+          "updates": 144
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3025.875,
+          "fps": 51.555335233610116,
+          "p90Fps": 54.62988254577337,
+          "frameTimeP90Ms": 20.619999999995343,
+          "intervalCount": 155,
+          "frames": 156,
+          "updates": 156,
+          "guestUpdates": 156
+        }
+      }
+    },
+    {
+      "id": "18756724",
+      "suite": "favorite",
+      "sourceBytes": 16461,
+      "xgoStatus": "ok",
+      "goBytes": 48780,
+      "goSHA256": "a705fec0ff6294be147b7b7e5ef2292a6bfb7ad454987fa2f3453f4f8176c4f7",
+      "wasmStatus": "ok",
+      "wasmBytes": 240532,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "3475db2cdd728d72067e79b665ccc11f6490c351879b46eeaca30cee00ce72e5",
+      "replay": {
+        "kind": "recording",
+        "sha256": "2c7b7d6d6d29c86a6e061ec7d5235e0f45bbcb19f82b848d7a84c0019348eb5b",
+        "firstTick": 213,
+        "frames": 674,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7650.0800000000745,
+          "fps": 59.999372555580536,
+          "p90Fps": 60.69802731419807,
+          "frameTimeP90Ms": 16.964999999967404,
+          "intervalCount": 459,
+          "frames": 459,
+          "updates": 459,
+          "firstDraw": 213,
+          "lastTick": 672
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7652.229999999981,
+          "fps": 59.98251490088525,
+          "p90Fps": 61.1433812290516,
+          "frameTimeP90Ms": 17.130000000004657,
+          "intervalCount": 459,
+          "frames": 459,
+          "updates": 459,
+          "guestUpdates": 459,
+          "firstDraw": 213,
+          "lastTick": 672
+        }
+      }
+    },
+    {
+      "id": "419979618",
+      "suite": "favorite",
+      "sourceBytes": 6334,
+      "xgoStatus": "ok",
+      "goBytes": 19868,
+      "goSHA256": "6aca5bf6b9940482ba79d20205216b48e66090f54ef204eeb969fcc47ec08295",
+      "wasmStatus": "ok",
+      "wasmBytes": 141242,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "5c0ab26bdf6247c7e45792845b378346c40b5be639225704fb3cb030d6916a8d",
+      "replay": {
+        "kind": "recording",
+        "sha256": "448bf87025465e88a57f5c2613bbf4fcc8824136716f0c4993bcbc45acaac136",
+        "firstTick": 39,
+        "frames": 206,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3405.3250000000116,
+          "fps": 48.45352499394314,
+          "p90Fps": 52.56241787123816,
+          "frameTimeP90Ms": 21.94499999997788,
+          "intervalCount": 165,
+          "frames": 165,
+          "updates": 165,
+          "firstDraw": 39,
+          "lastTick": 204
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3316.095000000001,
+          "fps": 49.75731998027799,
+          "p90Fps": 53.149083178308594,
+          "frameTimeP90Ms": 21.529999999998836,
+          "intervalCount": 165,
+          "frames": 165,
+          "updates": 165,
+          "guestUpdates": 165,
+          "firstDraw": 39,
+          "lastTick": 204
+        }
+      }
+    },
+    {
+      "id": "205995624",
+      "suite": "favorite",
+      "sourceBytes": 2769,
+      "xgoStatus": "ok",
+      "goBytes": 8558,
+      "goSHA256": "323013ba96244637396d04d42aac93eb8b529f06c3a908dd97720945b956660b",
+      "wasmStatus": "ok",
+      "wasmBytes": 89163,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "ef4cbcb78418f3f335b358cf76b0698fba7549db860c5e955562e92b54158428",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3002.1149999999907,
+          "fps": 59.95772980049084,
+          "p90Fps": 62.814070351593436,
+          "frameTimeP90Ms": 17.614999999990687,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0899999999674,
+          "fps": 59.998200053999035,
+          "p90Fps": 61.481709191902766,
+          "frameTimeP90Ms": 17.744999999995343,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "196338878",
+      "suite": "favorite",
+      "sourceBytes": 5522,
+      "xgoStatus": "ok",
+      "goBytes": 14675,
+      "goSHA256": "a9c4712ed2e02c6a722d0f5219f38328ea5b7e217636de7f0613186ef59e1129",
+      "wasmStatus": "ok",
+      "wasmBytes": 121520,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "610382eeb56118a94e611014a7cbc2fa91d20d2e43da92a4f6abb5f61409c15f",
+      "replay": {
+        "kind": "recording",
+        "sha256": "a4e3ed795db54ed12970416d45b61fddf68264392d43a94a6d66032d84fc81bc",
+        "firstTick": 33,
+        "frames": 253,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3633.2149999999674,
+          "fps": 60.00195419208661,
+          "p90Fps": 62.83380458672066,
+          "frameTimeP90Ms": 17.464999999967404,
+          "intervalCount": 218,
+          "frames": 218,
+          "updates": 218,
+          "firstDraw": 33,
+          "lastTick": 251
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3633.234999999986,
+          "fps": 60.00162389716075,
+          "p90Fps": 62.20839813347775,
+          "frameTimeP90Ms": 17.415000000037253,
+          "intervalCount": 218,
+          "frames": 218,
+          "updates": 218,
+          "guestUpdates": 218,
+          "firstDraw": 33,
+          "lastTick": 251
+        }
+      }
+    },
+    {
+      "id": "512092081",
+      "suite": "favorite",
+      "sourceBytes": 8992,
+      "xgoStatus": "ok",
+      "goBytes": 26039,
+      "goSHA256": "ff23f585a0990fb7047c8c4ac584f3b6b2dc936c4af5033202a08b767bfe74a9",
+      "wasmStatus": "ok",
+      "wasmBytes": 163068,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "56fbd73e4926e2dc2efc6778f72a204115362855634cf33a9af159f262008a57",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3001.4100000000035,
+          "fps": 59.971813247773476,
+          "p90Fps": 61.44393241169632,
+          "frameTimeP90Ms": 17.42499999998836,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.2700000000186,
+          "fps": 59.99460048595589,
+          "p90Fps": 63.43165239448867,
+          "frameTimeP90Ms": 17.489999999990687,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "527174167",
+      "suite": "favorite",
+      "sourceBytes": 27182,
+      "xgoStatus": "ok",
+      "goBytes": 61797,
+      "goSHA256": "49ea78449bd6fd63d4b80425dfa5c0bcdf825c1c4dccac79206e7fd8e1385fc6",
+      "wasmStatus": "ok",
+      "wasmBytes": 315275,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "a803d563d6be5df94d37ae803333c0479af04972a55d9e7011b40a995072f741",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3060.859999999986,
+          "fps": 30.710323242487547,
+          "p90Fps": 34.27004797814374,
+          "frameTimeP90Ms": 36.98999999999069,
+          "intervalCount": 93,
+          "frames": 94,
+          "updates": 94
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3051.9799999999814,
+          "fps": 28.833740719139882,
+          "p90Fps": 30.79765937791378,
+          "frameTimeP90Ms": 37.45499999995809,
+          "intervalCount": 87,
+          "frames": 88,
+          "updates": 88,
+          "guestUpdates": 88
+        }
+      }
+    },
+    {
+      "id": "26831455",
+      "suite": "favorite",
+      "sourceBytes": 12531,
+      "xgoStatus": "ok",
+      "goBytes": 34815,
+      "goSHA256": "f6cfdf13366454e286fd9cd68e770be324d4854ea1ddb868d98df563ad5a3414",
+      "wasmStatus": "ok",
+      "wasmBytes": 223992,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "3047738276d642e9c1482a545bc35ad41087ed238360c15a00a92ed890ce1b42",
+      "replay": {
+        "kind": "recording",
+        "sha256": "997146ff18636d9b762999ed1e263d3d9f8aef66e6f30b42277b0e23dc39db07",
+        "firstTick": 105,
+        "frames": 448,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 5816.474999999977,
+          "fps": 58.626573655006055,
+          "p90Fps": 65.21030322806843,
+          "frameTimeP90Ms": 18.49500000011176,
+          "intervalCount": 341,
+          "frames": 341,
+          "updates": 341,
+          "firstDraw": 105,
+          "lastTick": 446
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 5680.589999999967,
+          "fps": 60.02897586342298,
+          "p90Fps": 66.77796327170489,
+          "frameTimeP90Ms": 18.51999999990221,
+          "intervalCount": 341,
+          "frames": 341,
+          "updates": 341,
+          "guestUpdates": 341,
+          "firstDraw": 105,
+          "lastTick": 446
+        }
+      }
+    },
+    {
+      "id": "715491086",
+      "suite": "favorite",
+      "sourceBytes": 14135,
+      "xgoStatus": "ok",
+      "goBytes": 31386,
+      "goSHA256": "8e0b12eefd8a6ea512b29a25379fddc4d5a43dd72045f37310676df359aa398e",
+      "wasmStatus": "ok",
+      "wasmBytes": 181453,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "3905bb5cb19986e432175c1036bb2980ab8f3fa830d34bfb4a97b6f307d015a7",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3035.100000000093,
+          "fps": 43.820631939638204,
+          "p90Fps": 52.15123859178991,
+          "frameTimeP90Ms": 22.125,
+          "intervalCount": 132,
+          "frames": 133,
+          "updates": 133
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3002.7399999999907,
+          "fps": 44.29287917035788,
+          "p90Fps": 53.43307507356354,
+          "frameTimeP90Ms": 22.024999999906868,
+          "intervalCount": 132,
+          "frames": 133,
+          "updates": 133,
+          "guestUpdates": 133
+        }
+      }
+    },
+    {
+      "id": "660416660",
+      "suite": "favorite",
+      "sourceBytes": 6591,
+      "xgoStatus": "ok",
+      "goBytes": 19141,
+      "goSHA256": "162adc6eb9d0f1e6ec03c29a3e2c6e54e624717ca0a926f7a735b7b3fcb99ec6",
+      "wasmStatus": "ok",
+      "wasmBytes": 160547,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "73cad720f0fb5863aeec4b5db40eff36592bc601a9b74e869d6ecbeb8373c48c",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3005.2350000001024,
+          "fps": 49.912901986032665,
+          "p90Fps": 64.20545746407639,
+          "frameTimeP90Ms": 23.665000000037253,
+          "intervalCount": 149,
+          "frames": 150,
+          "updates": 150
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3039.6100000001024,
+          "fps": 53.62530061422173,
+          "p90Fps": 62.2858922452077,
+          "frameTimeP90Ms": 20.98499999998603,
+          "intervalCount": 162,
+          "frames": 163,
+          "updates": 163,
+          "guestUpdates": 163
+        }
+      }
+    },
+    {
+      "id": "70814570",
+      "suite": "favorite",
+      "sourceBytes": 17467,
+      "xgoStatus": "ok",
+      "goBytes": 45767,
+      "goSHA256": "b604cf69777932a81784e64d9fe364d6ea600dd0fb91febfa147119e7920aabe",
+      "wasmStatus": "ok",
+      "wasmBytes": 275819,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "7c2067321465d4c691b9cad0199be8898538984fd1a44834c2f4e8044fb05bcd",
+      "replay": {
+        "kind": "recording",
+        "sha256": "387dd1c9fddf173f286116f09b9e992ec56cf9e4f372f3eac3e04aa9a233971f",
+        "firstTick": 121,
+        "frames": 781,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 12232.185000000056,
+          "fps": 53.79251540096859,
+          "p90Fps": 62.48047485159069,
+          "frameTimeP90Ms": 20.59000000008382,
+          "intervalCount": 658,
+          "frames": 658,
+          "updates": 658,
+          "firstDraw": 121,
+          "lastTick": 779
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 12125.01000000001,
+          "fps": 54.267996480002864,
+          "p90Fps": 60.69802731419807,
+          "frameTimeP90Ms": 20.565000000060536,
+          "intervalCount": 658,
+          "frames": 658,
+          "updates": 658,
+          "guestUpdates": 658,
+          "firstDraw": 121,
+          "lastTick": 779
+        }
+      }
+    },
+    {
+      "id": "464239537",
+      "suite": "favorite",
+      "sourceBytes": 5581,
+      "xgoStatus": "ok",
+      "goBytes": 17055,
+      "goSHA256": "44789fb83b3e55fb64e09f27d03d38ab151b236b3a3d3a4a02cbdd2d53310e87",
+      "wasmStatus": "ok",
+      "wasmBytes": 141606,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "e646a4a3f24514b158617b843ba5ac6812156cedecc47add6abfacefe75d9828",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.095000000001,
+          "fps": 59.99810006016474,
+          "p90Fps": 64.91398896462678,
+          "frameTimeP90Ms": 17.95999999999185,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.084999999992,
+          "fps": 59.99830004816547,
+          "p90Fps": 65.40222367557011,
+          "frameTimeP90Ms": 18.125,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "750895434",
+      "suite": "favorite",
+      "sourceBytes": 7045,
+      "xgoStatus": "ok",
+      "goBytes": 20584,
+      "goSHA256": "8165bf855e289986a891640e604b330c336d79d46fd382d589393882e51e1c66",
+      "wasmStatus": "ok",
+      "wasmBytes": 161631,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "dfc5852d0c457980e9da09a7d2850258be4738ea1ecb99a4a2fc433182781a9c",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3005.985000000015,
+          "fps": 59.88053832603925,
+          "p90Fps": 65.61679790030257,
+          "frameTimeP90Ms": 18.019999999989523,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.095000000001,
+          "fps": 58.66480894771663,
+          "p90Fps": 63.29113924043638,
+          "frameTimeP90Ms": 18.505000000004657,
+          "intervalCount": 175,
+          "frames": 176,
+          "updates": 176,
+          "guestUpdates": 176
+        }
+      }
+    },
+    {
+      "id": "355959735",
+      "suite": "favorite",
+      "sourceBytes": 2905,
+      "xgoStatus": "ok",
+      "goBytes": 8622,
+      "goSHA256": "697a49a15de4de52fd6242f2e6bae4f67923be315afaf215a0ecafc7a2d6f4be",
+      "wasmStatus": "ok",
+      "wasmBytes": 96519,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "74998232c90fb95332e6a388898cf0e506c6c4abc0535c9f70b908eb48890ce7",
+      "replay": {
+        "kind": "recording",
+        "sha256": "d9087443447e7c29a7f22dd32f07528570548650fe993d9098c89e9eabb968b0",
+        "firstTick": 70,
+        "frames": 273,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3423.6849999999977,
+          "fps": 58.70867208869979,
+          "p90Fps": 68.18956699621168,
+          "frameTimeP90Ms": 19.960000000006403,
+          "intervalCount": 201,
+          "frames": 201,
+          "updates": 201,
+          "firstDraw": 70,
+          "lastTick": 271
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3415.679999999993,
+          "fps": 58.846261944912996,
+          "p90Fps": 68.42285323302342,
+          "frameTimeP90Ms": 19.614999999990687,
+          "intervalCount": 201,
+          "frames": 201,
+          "updates": 201,
+          "guestUpdates": 201,
+          "firstDraw": 70,
+          "lastTick": 271
+        }
+      }
+    },
+    {
+      "id": "471782939",
+      "suite": "favorite",
+      "sourceBytes": 11337,
+      "xgoStatus": "ok",
+      "goBytes": 27246,
+      "goSHA256": "d2a6bc419e8a6378b6710d2d0972a8d184eeeeac6104a3608259095d96882c62",
+      "wasmStatus": "ok",
+      "wasmBytes": 150526,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "7cc5892d1b726fc99e91652d27a306bceb54460d684905a5028292195db507e6",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.095000000001,
+          "fps": 59.99810006016474,
+          "p90Fps": 76.21951219514901,
+          "frameTimeP90Ms": 19.625,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.095000000001,
+          "fps": 59.99810006016474,
+          "p90Fps": 66.00660066009137,
+          "frameTimeP90Ms": 18.04000000000815,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "101488138",
+      "suite": "favorite",
+      "sourceBytes": 28814,
+      "xgoStatus": "ok",
+      "goBytes": 66969,
+      "goSHA256": "0213fcc2047d9f8cf7892cdf1213fe8ec3d944cffbc71271de73634f4e072e84",
+      "wasmStatus": "ok",
+      "wasmBytes": 339645,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "0a4ad38b02f1afcbbf2e5455c9be30abc62bcf184bc69363b9c109973c59fd64",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.105000000003,
+          "fps": 59.331256739347396,
+          "p90Fps": 73.55645457892237,
+          "frameTimeP90Ms": 19.904999999998836,
+          "intervalCount": 177,
+          "frames": 178,
+          "updates": 178
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.1149999999907,
+          "fps": 59.99770008816348,
+          "p90Fps": 77.13073659855529,
+          "frameTimeP90Ms": 19.68000000002212,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "122887581",
+      "suite": "favorite",
+      "sourceBytes": 12081,
+      "xgoStatus": "ok",
+      "goBytes": 39845,
+      "goSHA256": "26414d25d3b9302754d803a31b9d96a45273ab4d7df8d2e86819cd415af4d7d0",
+      "wasmStatus": "ok",
+      "wasmBytes": 193394,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "46995ba261958140cf3c89b45f556fa3acce917b6ced284c21836da21e7035d6",
+      "replay": {
+        "kind": "recording",
+        "sha256": "38ea603241b6a89a5790fd25ce9ff55e03086a3b89d90efdaab57f9b63aea14f",
+        "firstTick": 86,
+        "frames": 423,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 5583.295000000042,
+          "fps": 60.00041194312632,
+          "p90Fps": 63.07158625046829,
+          "frameTimeP90Ms": 18.380000000004657,
+          "intervalCount": 335,
+          "frames": 335,
+          "updates": 335,
+          "firstDraw": 86,
+          "lastTick": 421
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 5585.369999999995,
+          "fps": 59.97812141362171,
+          "p90Fps": 64.06149903913484,
+          "frameTimeP90Ms": 18.589999999967404,
+          "intervalCount": 335,
+          "frames": 335,
+          "updates": 335,
+          "guestUpdates": 335,
+          "firstDraw": 86,
+          "lastTick": 421
+        }
+      }
+    },
+    {
+      "id": "211393717",
+      "suite": "favorite",
+      "sourceBytes": 4073,
+      "xgoStatus": "ok",
+      "goBytes": 10188,
+      "goSHA256": "c8453f522921101172571b5c5b6e9ab87cf9d7973ebd88bc7a7a5c580c2908b1",
+      "wasmStatus": "ok",
+      "wasmBytes": 84422,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "e673c3869720531d590ea95176c2be6e11e03bc58f1ad590af26928f0da66c84",
+      "replay": {
+        "kind": "recording",
+        "sha256": "06a274d4f596f374c652d341d3ad91e46efad4d262acf5a4cb8cd08c55c57665",
+        "firstTick": 35,
+        "frames": 564,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8782.580000000075,
+          "fps": 60.00514655146842,
+          "p90Fps": 63.09148264993495,
+          "frameTimeP90Ms": 17.90500000002794,
+          "intervalCount": 527,
+          "frames": 527,
+          "updates": 527,
+          "firstDraw": 35,
+          "lastTick": 562
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8783.030000000028,
+          "fps": 60.002072177824544,
+          "p90Fps": 63.23110970619876,
+          "frameTimeP90Ms": 17.54500000004191,
+          "intervalCount": 527,
+          "frames": 527,
+          "updates": 527,
+          "guestUpdates": 527,
+          "firstDraw": 35,
+          "lastTick": 562
+        }
+      }
+    },
+    {
+      "id": "1113579491",
+      "suite": "favorite",
+      "sourceBytes": 51838,
+      "xgoStatus": "ok",
+      "goBytes": 111068,
+      "goSHA256": "f3a17487d15da7489ad0a54b11e3edc7914851dbe00a6e5a6570ae4c20d76108",
+      "wasmStatus": "ok",
+      "wasmBytes": 540023,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "46bca632508975dfdfbaa2475806e34f99fb2df6a4e84e7aad4d80d5a637b06e",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3002.734999999986,
+          "fps": 58.94626065903279,
+          "p90Fps": 82.06811653634912,
+          "frameTimeP90Ms": 20.01500000001397,
+          "intervalCount": 176,
+          "frames": 177,
+          "updates": 177
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.1350000000093,
+          "fps": 60.33061845550265,
+          "p90Fps": 65.8111220793491,
+          "frameTimeP90Ms": 18.024999999906868,
+          "intervalCount": 180,
+          "frames": 181,
+          "updates": 181,
+          "guestUpdates": 181
+        }
+      }
+    },
+    {
+      "id": "716748426",
+      "suite": "favorite",
+      "sourceBytes": 3773,
+      "xgoStatus": "ok",
+      "goBytes": 9618,
+      "goSHA256": "cd9fa0a7a4566293b97676928d5d72b4d1282897c29f9af9ac5400c18dd6d2aa",
+      "wasmStatus": "ok",
+      "wasmBytes": 100065,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "fea28d0a7ac8250babb8b9b61f797504fb18660fc5858bc0508604c7e6bbe37b",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.6050000000105,
+          "fps": 59.98790243967446,
+          "p90Fps": 75.58578987144429,
+          "frameTimeP90Ms": 19.46500000002561,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0800000000163,
+          "fps": 59.9984000426652,
+          "p90Fps": 73.8279808046552,
+          "frameTimeP90Ms": 19.170000000012806,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "833444730",
+      "suite": "favorite",
+      "sourceBytes": 10511,
+      "xgoStatus": "ok",
+      "goBytes": 27945,
+      "goSHA256": "bb92383e3d6e1d17dce383e31d863fdff6ad659711f5622635fd76397452775a",
+      "wasmStatus": "ok",
+      "wasmBytes": 183032,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "43740c16cf3c6dd435f9fc07388349d7f8bf194bccbff64c8e9e1051c409dda5",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.084999999999,
+          "fps": 59.99830004816532,
+          "p90Fps": 60.71645415909964,
+          "frameTimeP90Ms": 16.860000000000582,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.170000000013,
+          "fps": 59.99660019265549,
+          "p90Fps": 60.93845216330208,
+          "frameTimeP90Ms": 17.064999999987776,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "734029562",
+      "suite": "favorite",
+      "sourceBytes": 9237,
+      "xgoStatus": "ok",
+      "goBytes": 23204,
+      "goSHA256": "1e6da39809c28cdc024112c8fe680d01a51cf0de7782e6c4a26e01b1ea7c0b90",
+      "wasmStatus": "ok",
+      "wasmBytes": 164836,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "1df93d505f747c534e38a61fbd9e4f5b2b2288e0739038be97b060e6507df078",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3343.9800000000105,
+          "fps": 33.19397843288526,
+          "p90Fps": 45.51661356394843,
+          "frameTimeP90Ms": 28.93499999999767,
+          "intervalCount": 110,
+          "frames": 111,
+          "updates": 111
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3005.639999999985,
+          "fps": 38.92681758294426,
+          "p90Fps": 47.05882352941177,
+          "frameTimeP90Ms": 29.179999999993015,
+          "intervalCount": 116,
+          "frames": 117,
+          "updates": 117,
+          "guestUpdates": 117
+        }
+      }
+    },
+    {
+      "id": "493120398",
+      "suite": "favorite",
+      "sourceBytes": 4750,
+      "xgoStatus": "ok",
+      "goBytes": 14205,
+      "goSHA256": "e3cb7566ec8a59b6f9f152ce6fef77723fb7098e7a7ec613d562dc5018619c0e",
+      "wasmStatus": "ok",
+      "wasmBytes": 128394,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "bdae2ecd9c30dc5948734f625a1432753aba93f5baeda02211154f1f2b3624c7",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.100000000006,
+          "fps": 59.998000066664325,
+          "p90Fps": 64.39150032196233,
+          "frameTimeP90Ms": 17.869999999995343,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.13499999998,
+          "fps": 59.99730012149493,
+          "p90Fps": 64.49532408898418,
+          "frameTimeP90Ms": 18.29000000000815,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "866853951",
+      "suite": "favorite",
+      "sourceBytes": 84186,
+      "xgoStatus": "ok",
+      "goBytes": 275922,
+      "goSHA256": "dba766d7344854b2acde06e20fec6b6e654cf08013af6a3086e6d42f18d075c4",
+      "wasmStatus": "ok",
+      "wasmBytes": 690558,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "ef29b4b5008d2d6dea88b62db19f415cc5d45a7b25b77bc18bb8a05a3e3122ad",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.1050000000105,
+          "fps": 58.99793507227226,
+          "p90Fps": 60.975609756119205,
+          "frameTimeP90Ms": 16.94499999999971,
+          "intervalCount": 176,
+          "frames": 177,
+          "updates": 177
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3002.645000000004,
+          "fps": 59.94714659908173,
+          "p90Fps": 61.595318755772354,
+          "frameTimeP90Ms": 17.419999999998254,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "896264643",
+      "suite": "favorite",
+      "sourceBytes": 42454,
+      "xgoStatus": "ok",
+      "goBytes": 124273,
+      "goSHA256": "6109d2580497be0fe6fe4c48d0d6c8de9a03a897977dc3f4e31cde025bf7a189",
+      "wasmStatus": "ok",
+      "wasmBytes": 488630,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "527ecd79a56fd224e28983cda368d64a3f5b69e63c7bce19c2878b0ea047fe16",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3027.8099999999977,
+          "fps": 44.25640974829996,
+          "p90Fps": 50.761421319804455,
+          "frameTimeP90Ms": 24.485000000000582,
+          "intervalCount": 133,
+          "frames": 134,
+          "updates": 134
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3011.1100000000006,
+          "fps": 47.15868898844611,
+          "p90Fps": 54.33306166802843,
+          "frameTimeP90Ms": 24.970000000001164,
+          "intervalCount": 141,
+          "frames": 142,
+          "updates": 142,
+          "guestUpdates": 142
+        }
+      }
+    },
+    {
+      "id": "329220332",
+      "suite": "favorite",
+      "sourceBytes": 31672,
+      "xgoStatus": "ok",
+      "goBytes": 82968,
+      "goSHA256": "ccc1a201954cb0f92ebd7472a7b6506d91f6eedf3b4b0e1038c343da5e13d9b1",
+      "wasmStatus": "ok",
+      "wasmBytes": 360795,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "3c699f5e74fd23eb557cec450aa307ac5d9e056cbc006c31aa0dad3bb03ee4fa",
+      "replay": {
+        "kind": "recording",
+        "sha256": "e7d93f8c512ce41a0ea3e80563cf0a51b96c529e05b9cb21474eaf5bd2198dbf",
+        "firstTick": 222,
+        "frames": 636,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 10374.095000000001,
+          "fps": 39.714307609483036,
+          "p90Fps": 55.081244836136825,
+          "frameTimeP90Ms": 34.895000000004075,
+          "intervalCount": 412,
+          "frames": 412,
+          "updates": 412,
+          "firstDraw": 222,
+          "lastTick": 634
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 9431.095000000001,
+          "fps": 43.685277266319545,
+          "p90Fps": 55.99104143332322,
+          "frameTimeP90Ms": 28.505000000004657,
+          "intervalCount": 412,
+          "frames": 412,
+          "updates": 412,
+          "guestUpdates": 412,
+          "firstDraw": 222,
+          "lastTick": 634
+        }
+      }
+    },
+    {
+      "id": "976295365",
+      "suite": "favorite",
+      "sourceBytes": 13502,
+      "xgoStatus": "ok",
+      "goBytes": 30253,
+      "goSHA256": "c60ceb1f589b04e706b8243876c42249c4f4fec4a9e8fc3c07fd7e3f07c0be62",
+      "wasmStatus": "ok",
+      "wasmBytes": 197837,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "4f667c4ea68b6e1f9a5394f01b402fe3ee4468b8fcd4689283ee9e42c1321cb7",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3031.4899999999907,
+          "fps": 36.28578685728811,
+          "p90Fps": 40.83299305840671,
+          "frameTimeP90Ms": 30.205000000001746,
+          "intervalCount": 109,
+          "frames": 110,
+          "updates": 110
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3032.2700000000186,
+          "fps": 36.60623889033606,
+          "p90Fps": 41.62330905302938,
+          "frameTimeP90Ms": 30.47500000000582,
+          "intervalCount": 110,
+          "frames": 111,
+          "updates": 111,
+          "guestUpdates": 111
+        }
+      }
+    },
+    {
+      "id": "1094936140",
+      "suite": "favorite",
+      "sourceBytes": 17085,
+      "xgoStatus": "ok",
+      "goBytes": 43040,
+      "goSHA256": "147d2d013ba573d733f80650f95e46e1384392cf837e20094993c511368bc270",
+      "wasmStatus": "ok",
+      "wasmBytes": 251280,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "cb03064cd37f86d4a2ec4136569b3bd3f86df9b82a86c1ce593c5c0ebf9c4ff3",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3040.399999999994,
+          "fps": 42.757531903696965,
+          "p90Fps": 46.794571829677956,
+          "frameTimeP90Ms": 26.214999999996508,
+          "intervalCount": 129,
+          "frames": 130,
+          "updates": 130
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3022.640000000014,
+          "fps": 45.324616891194246,
+          "p90Fps": 49.61548002977215,
+          "frameTimeP90Ms": 24.404999999998836,
+          "intervalCount": 136,
+          "frames": 137,
+          "updates": 137,
+          "guestUpdates": 137
+        }
+      }
+    },
+    {
+      "id": "382035329",
+      "suite": "favorite",
+      "sourceBytes": 25959,
+      "xgoStatus": "ok",
+      "goBytes": 60467,
+      "goSHA256": "6563c26b2d9aa0448ede824c9a87766fa8f865901ee995c11d721acd4f365afc",
+      "wasmStatus": "ok",
+      "wasmBytes": 312950,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "1dbeeeb7fc3cfaaeb4307520c63df20164937bd302e47a27c3a53a45d22020dc",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3008.709999999992,
+          "fps": 35.56341422071263,
+          "p90Fps": 50.54334091482555,
+          "frameTimeP90Ms": 27.145000000004075,
+          "intervalCount": 106,
+          "frames": 107,
+          "updates": 107
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3027.665000000008,
+          "fps": 46.24025445351438,
+          "p90Fps": 50.37783375313384,
+          "frameTimeP90Ms": 24.244999999995343,
+          "intervalCount": 139,
+          "frames": 140,
+          "updates": 140,
+          "guestUpdates": 140
+        }
+      }
+    },
+    {
+      "id": "826557177",
+      "suite": "favorite",
+      "sourceBytes": 7817,
+      "xgoStatus": "ok",
+      "goBytes": 19924,
+      "goSHA256": "89c6a1e29d458023d28983b73af4ec30f7a07db4ac4cc78d33e543b587b45cfc",
+      "wasmStatus": "ok",
+      "wasmBytes": 155494,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "b680f6e449c956b6015366f78fefb5d95aff898d83ae0cdb5a1b5edad2054a8e",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.1100000000006,
+          "fps": 59.997800080663694,
+          "p90Fps": 64.43298969070473,
+          "frameTimeP90Ms": 17.93499999999767,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.085000000021,
+          "fps": 59.998300048164886,
+          "p90Fps": 67.0465973852769,
+          "frameTimeP90Ms": 18.58499999999185,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "1069291610",
+      "suite": "favorite",
+      "sourceBytes": 20074,
+      "xgoStatus": "ok",
+      "goBytes": 54278,
+      "goSHA256": "ccd09fa289e027f83b27e982e81dd89094efc07d2dfaa0e78602ace683123177",
+      "wasmStatus": "ok",
+      "wasmBytes": 268235,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "c94c08fab2ecd6193f0edd29fed29353e8b0e91a079921c55675ebae69d058bc",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0899999999965,
+          "fps": 55.66499671676523,
+          "p90Fps": 67.49915626053614,
+          "frameTimeP90Ms": 18.82499999999709,
+          "intervalCount": 166,
+          "frames": 167,
+          "updates": 167
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.095000000001,
+          "fps": 59.99810006016474,
+          "p90Fps": 73.20644216689197,
+          "frameTimeP90Ms": 18.95999999999185,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "617415544",
+      "suite": "favorite",
+      "sourceBytes": 15142,
+      "xgoStatus": "ok",
+      "goBytes": 40072,
+      "goSHA256": "b759220dcec61b0e245137fc4a52fe84751492b603484ec6f109ef1a70e77b65",
+      "wasmStatus": "ok",
+      "wasmBytes": 236486,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "888b24fe15badb3ac259946915fff0ef9e97ce5765d99927b4a4f8de0351d662",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3016.155000000028,
+          "fps": 39.12265782096706,
+          "p90Fps": 41.58868787702635,
+          "frameTimeP90Ms": 27.364999999990687,
+          "intervalCount": 117,
+          "frames": 118,
+          "updates": 118
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3016.890000000014,
+          "fps": 40.10752795096919,
+          "p90Fps": 42.75331338176155,
+          "frameTimeP90Ms": 26.39499999990221,
+          "intervalCount": 120,
+          "frames": 121,
+          "updates": 121,
+          "guestUpdates": 121
+        }
+      }
+    },
+    {
+      "id": "751225734",
+      "suite": "favorite",
+      "sourceBytes": 30567,
+      "xgoStatus": "ok",
+      "goBytes": 66851,
+      "goSHA256": "36e8e8a664e2659a419eb674bc016801f772fe41cc713387320ce98115403962",
+      "wasmStatus": "ok",
+      "wasmBytes": 307392,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "9b14e09ea0e917482385c60b52a5ff6b087f1f551580ef6215ae272244b2f230",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.404999999999,
+          "fps": 59.99190109335242,
+          "p90Fps": 62.26650062267403,
+          "frameTimeP90Ms": 18.130000000004657,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0899999999965,
+          "fps": 59.99820005399845,
+          "p90Fps": 63.979526551484454,
+          "frameTimeP90Ms": 17.69000000000233,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "939292384",
+      "suite": "favorite",
+      "sourceBytes": 7087,
+      "xgoStatus": "ok",
+      "goBytes": 18323,
+      "goSHA256": "7f8e0bf8d66d2dce2886caab1a49cd3ece9db101cb4db2a2673da558229d6e91",
+      "wasmStatus": "ok",
+      "wasmBytes": 162734,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "c0bc7467b5255d044dc75fc0ab1fa7038bc4b9bec295fc94f84f8bca9943dccc",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0899999999965,
+          "fps": 59.99820005399845,
+          "p90Fps": 63.89776357829852,
+          "frameTimeP90Ms": 17.720000000001164,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.100000000006,
+          "fps": 59.998000066664325,
+          "p90Fps": 78.89546351073943,
+          "frameTimeP90Ms": 19.255000000004657,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "1115168891",
+      "suite": "favorite",
+      "sourceBytes": 76517,
+      "xgoStatus": "ok",
+      "goBytes": 142151,
+      "goSHA256": "383f193267424aa94cff08316797f81462d86f266f543df093eacea6450e56cd",
+      "wasmStatus": "ok",
+      "wasmBytes": 538333,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "f074c434f2227675be98346ecb78e1334de6360e62d06d176f3cbcdc081303f4",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3009.4949999999953,
+          "fps": 59.14613581348375,
+          "p90Fps": 66.22516556301602,
+          "frameTimeP90Ms": 18.354999999981374,
+          "intervalCount": 177,
+          "frames": 178,
+          "updates": 178
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0849999999627,
+          "fps": 59.998300048166044,
+          "p90Fps": 67.47638326609017,
+          "frameTimeP90Ms": 18.48499999998603,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "860211589",
+      "suite": "favorite",
+      "sourceBytes": 24391,
+      "xgoStatus": "ok",
+      "goBytes": 59651,
+      "goSHA256": "053b31913f0ff63ae0d7eda0354e002a910d3bb2b7b23af8220a118aa1652607",
+      "wasmStatus": "ok",
+      "wasmBytes": 302380,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "09352f4a1ed89c11bd2b65e081789d2fe952e12777bd24b17512be2144c02a5c",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3034.9100000000035,
+          "fps": 48.10686313597432,
+          "p90Fps": 53.547523427033155,
+          "frameTimeP90Ms": 23,
+          "intervalCount": 145,
+          "frames": 146,
+          "updates": 146
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3021.1199999999953,
+          "fps": 50.97447304310992,
+          "p90Fps": 62.208398133815635,
+          "frameTimeP90Ms": 23.085000000020955,
+          "intervalCount": 153,
+          "frames": 154,
+          "updates": 154,
+          "guestUpdates": 154
+        }
+      }
+    },
+    {
+      "id": "720243438",
+      "suite": "favorite",
+      "sourceBytes": 17494,
+      "xgoStatus": "ok",
+      "goBytes": 48045,
+      "goSHA256": "42877a0755524d3f2ba9fd68cb98b9f81d37cd29381b4f42e8a8ba1351ac1910",
+      "wasmStatus": "ok",
+      "wasmBytes": 286927,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "9468e394d49a24977b3125769da9d549e7fc5144a835869f8daf9efd24f2613a",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3012.695000000007,
+          "fps": 50.78509440882653,
+          "p90Fps": 60.16847172083515,
+          "frameTimeP90Ms": 22.904999999998836,
+          "intervalCount": 152,
+          "frames": 153,
+          "updates": 153
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3024.5800000000163,
+          "fps": 50.91616026026727,
+          "p90Fps": 60.66120715807385,
+          "frameTimeP90Ms": 22.59000000002561,
+          "intervalCount": 153,
+          "frames": 154,
+          "updates": 154,
+          "guestUpdates": 154
+        }
+      }
+    },
+    {
+      "id": "1049220990",
+      "suite": "favorite",
+      "sourceBytes": 117304,
+      "xgoStatus": "ok",
+      "goBytes": 130579,
+      "goSHA256": "6546ff7f8457c3442220793952294779fb6831a7568803e7306435de9749d642",
+      "wasmStatus": "ok",
+      "wasmBytes": 227024,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "4d288f252170dbbac7be0e211f77872a0ad2ee3bef4c8f6e002c7fd725671fb1",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0899999999965,
+          "fps": 59.99820005399845,
+          "p90Fps": 64.47453255960023,
+          "frameTimeP90Ms": 17.764999999999418,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.0899999999965,
+          "fps": 59.99820005399845,
+          "p90Fps": 61.70934896641717,
+          "frameTimeP90Ms": 17.5,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "30746682",
+      "suite": "favorite",
+      "sourceBytes": 29880,
+      "xgoStatus": "ok",
+      "goBytes": 39809,
+      "goSHA256": "5da761e553559cf4180d299bffc3c417a86a0b451e7b40cbfdec319995ffb093",
+      "wasmStatus": "ok",
+      "wasmBytes": 163138,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "56118df446d27ec349d2cd0c35b644b8763457c215ea4637498667842fd2d52c",
+      "replay": {
+        "kind": "sand-water",
+        "sha256": "9b492d1f2cb03c15ae2b8f21f18affd14a9d82410d993224a734fe4a708dfc00",
+        "firstTick": 268,
+        "frames": 521,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 9365.595000000001,
+          "fps": 26.80021931334848,
+          "p90Fps": 28.918449971092258,
+          "frameTimeP90Ms": 36.095000000001164,
+          "intervalCount": 251,
+          "frames": 251,
+          "updates": 251,
+          "firstDraw": 268,
+          "lastTick": 519
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 6275.4649999999965,
+          "fps": 39.99703607621111,
+          "p90Fps": 45.495905368495144,
+          "frameTimeP90Ms": 27.66500000000815,
+          "intervalCount": 251,
+          "frames": 251,
+          "updates": 251,
+          "guestUpdates": 251,
+          "firstDraw": 268,
+          "lastTick": 519
+        }
+      }
+    },
+    {
+      "id": "802123159",
+      "suite": "favorite",
+      "sourceBytes": 5628,
+      "xgoStatus": "ok",
+      "goBytes": 15572,
+      "goSHA256": "24552a7d43e630b7a6b0bbffa91669298dc16a2324f94f2839f6bec19a0289a6",
+      "wasmStatus": "ok",
+      "wasmBytes": 132528,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "c189fd01a4029ef939c374530bff10c62f87961c34ee812ac05c2891044ec274",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3043.7849999999744,
+          "fps": 42.38144284172538,
+          "p90Fps": 44.95392222972395,
+          "frameTimeP90Ms": 25.239999999990687,
+          "intervalCount": 128,
+          "frames": 129,
+          "updates": 129
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3023.3099999999977,
+          "fps": 42.00693941408592,
+          "p90Fps": 44.77277815084226,
+          "frameTimeP90Ms": 25.244999999995343,
+          "intervalCount": 126,
+          "frames": 127,
+          "updates": 127,
+          "guestUpdates": 127
+        }
+      }
+    },
+    {
+      "id": "909137127",
+      "suite": "favorite",
+      "sourceBytes": 12218,
+      "xgoStatus": "ok",
+      "goBytes": 24704,
+      "goSHA256": "e1545e9e1cd7e2e79d7dfa8cd767cb92bb092b36984dd4b93f44eba6a013a3c3",
+      "wasmStatus": "ok",
+      "wasmBytes": 166453,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "aee5085a730a5c44ec72d8ae107051592dfe2d2e4586f0e79c96b6125b4f449d",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.084999999992,
+          "fps": 59.66497615900899,
+          "p90Fps": 68.42285323295529,
+          "frameTimeP90Ms": 18.604999999995925,
+          "intervalCount": 178,
+          "frames": 179,
+          "updates": 179
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3002.444999999978,
+          "fps": 59.95113982104629,
+          "p90Fps": 63.03183107472972,
+          "frameTimeP90Ms": 17.489999999990687,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "766263554",
+      "suite": "favorite",
+      "sourceBytes": 8559,
+      "xgoStatus": "ok",
+      "goBytes": 23955,
+      "goSHA256": "f1f8fc6d930267bae12738e670332de5ad05039984fe67dff39226f53cac5664",
+      "wasmStatus": "ok",
+      "wasmBytes": 169439,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "39ef70b4dda17ed5b406aed9d94e6f32d2df8212973dbb5a5d9dea28445daff6",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3001.524999999994,
+          "fps": 59.9695154962895,
+          "p90Fps": 84.81764206949184,
+          "frameTimeP90Ms": 19.45000000001164,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.1350000000093,
+          "fps": 59.99730012149435,
+          "p90Fps": 85.25149190124364,
+          "frameTimeP90Ms": 19.804999999993015,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "1056850833",
+      "suite": "favorite",
+      "sourceBytes": 15528,
+      "xgoStatus": "ok",
+      "goBytes": 40676,
+      "goSHA256": "8044ba35219751753e057f27880d64940c4935302efca1897fc2210e555d9703",
+      "wasmStatus": "ok",
+      "wasmBytes": 234349,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "69ffb85321c4e59f3942823038bf9753b35b14e26b3668df84914ff2a2aa36d6",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3037.5,
+          "fps": 48.724279835390945,
+          "p90Fps": 52.63157894736842,
+          "frameTimeP90Ms": 21.90000000000873,
+          "intervalCount": 147,
+          "frames": 148,
+          "updates": 148
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3024.0199999999895,
+          "fps": 49.602846542020394,
+          "p90Fps": 53.205639797864706,
+          "frameTimeP90Ms": 21.69000000000233,
+          "intervalCount": 149,
+          "frames": 150,
+          "updates": 150,
+          "guestUpdates": 150
+        }
+      }
+    },
+    {
+      "id": "257",
+      "suite": "favorite",
+      "sourceBytes": 12629,
+      "xgoStatus": "ok",
+      "goBytes": 30680,
+      "goSHA256": "3ccdfddf595d96eeba177c6cbc20e3f09d642e710457adc668383b9a5f6f087c",
+      "wasmStatus": "ok",
+      "wasmBytes": 196193,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "cfcf19a98f975380bcc84d5bd12039b7f35baf3251f19dda7f5ce40f1953ff6c",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.085000000079,
+          "fps": 59.99830004816372,
+          "p90Fps": 60.86427267218308,
+          "frameTimeP90Ms": 17.039999999920838,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3001.9749999999767,
+          "fps": 59.960525987058986,
+          "p90Fps": 60.86427267175182,
+          "frameTimeP90Ms": 17.654999999911524,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "814038650",
+      "suite": "favorite",
+      "sourceBytes": 7221,
+      "xgoStatus": "ok",
+      "goBytes": 20993,
+      "goSHA256": "c24bdce36aa955991d4945e0a2e0d13eb926a7f5c2a45fe5d11221e02f3cb653",
+      "wasmStatus": "ok",
+      "wasmBytes": 134885,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "23b42ed4be8fce6647acbc37b17b7773e39582ac7ffbaab5671a99f988180ba4",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.2050000000017,
+          "fps": 59.66258972303556,
+          "p90Fps": 63.39144215533243,
+          "frameTimeP90Ms": 17.635000000009313,
+          "intervalCount": 178,
+          "frames": 179,
+          "updates": 179
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3005.514999999985,
+          "fps": 60.222624076073785,
+          "p90Fps": 60.56935190800719,
+          "frameTimeP90Ms": 17.449999999982538,
+          "intervalCount": 180,
+          "frames": 181,
+          "updates": 181,
+          "guestUpdates": 181
+        }
+      }
+    },
+    {
+      "id": "575280087",
+      "suite": "favorite",
+      "sourceBytes": 21161,
+      "xgoStatus": "ok",
+      "goBytes": 74175,
+      "goSHA256": "3732bb2156dae48d6ab7ff4e057d5ed47004d90c77016c06e0cb754504dd4a3f",
+      "wasmStatus": "ok",
+      "wasmBytes": 324949,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "71722f8b425c43f426986325bb4fadf6d4130b1e8eeb2c26d0f585079cc35094",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3023.180000000051,
+          "fps": 41.01641318082215,
+          "p90Fps": 51.17707267134563,
+          "frameTimeP90Ms": 28.794999999925494,
+          "intervalCount": 123,
+          "frames": 124,
+          "updates": 124
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3002.2200000000885,
+          "fps": 37.971900793411756,
+          "p90Fps": 49.16420845632264,
+          "frameTimeP90Ms": 29.869999999995343,
+          "intervalCount": 113,
+          "frames": 114,
+          "updates": 114,
+          "guestUpdates": 114
+        }
+      }
+    },
+    {
+      "id": "1094335519",
+      "suite": "favorite",
+      "sourceBytes": 16995,
+      "xgoStatus": "ok",
+      "goBytes": 41028,
+      "goSHA256": "4f3fb3a19cbd8f70ec9c0020280ec4ef93004680134eb83dba13fc1c982ccfd4",
+      "wasmStatus": "ok",
+      "wasmBytes": 233382,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "94c5099abcc90dac81728320b9938865cd7cbd711f2ce500a63a7a98adfd3a78",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3009.9149999999936,
+          "fps": 48.838588465122875,
+          "p90Fps": 55.8815311539409,
+          "frameTimeP90Ms": 22.41500000000815,
+          "intervalCount": 146,
+          "frames": 147,
+          "updates": 147
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3011.7600000000093,
+          "fps": 56.77743246473805,
+          "p90Fps": 62.46096189889045,
+          "frameTimeP90Ms": 19.33499999999185,
+          "intervalCount": 170,
+          "frames": 171,
+          "updates": 171,
+          "guestUpdates": 171
+        }
+      }
+    },
+    {
+      "id": "28741666",
+      "suite": "favorite",
+      "sourceBytes": 151007,
+      "xgoStatus": "ok",
+      "goBytes": 168439,
+      "goSHA256": "a423aed54425aa86ab59faf77d78b45c2351583215311982f92ea5c96e70473f",
+      "wasmStatus": "ok",
+      "wasmBytes": 310032,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "8e5c62ce3eeb50c17d9a38c184d27ae2d4122e3c830806c6a76eeece8c2b5e10",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.110000000015,
+          "fps": 59.9978000806634,
+          "p90Fps": 104.76689366146238,
+          "frameTimeP90Ms": 20.18499999999767,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3000.095000000001,
+          "fps": 59.99810006016474,
+          "p90Fps": 67.04659738514607,
+          "frameTimeP90Ms": 18.264999999984866,
+          "intervalCount": 179,
+          "frames": 180,
+          "updates": 180,
+          "guestUpdates": 180
+        }
+      }
+    },
+    {
+      "id": "376411458",
+      "suite": "favorite",
+      "sourceBytes": 2005,
+      "xgoStatus": "ok",
+      "goBytes": 5504,
+      "goSHA256": "1da591c69e0f1487293bac4d3666d02cb59fb9f4b5bd13f432019098293a85ee",
+      "wasmStatus": "ok",
+      "wasmBytes": 72614,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "04a4f2d2b8eabcc1eb294599700d66eb07ce2bb32c1606a3551da35479ade15f",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3032.9899999999907,
+          "fps": 54.072054309443985,
+          "p90Fps": 57.02879954375825,
+          "frameTimeP90Ms": 19.695000000006985,
+          "intervalCount": 163,
+          "frames": 164,
+          "updates": 164
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3026.720000000001,
+          "fps": 53.85367658719668,
+          "p90Fps": 58.15644082579784,
+          "frameTimeP90Ms": 20.135000000009313,
+          "intervalCount": 162,
+          "frames": 163,
+          "updates": 163,
+          "guestUpdates": 163
+        }
+      }
+    },
+    {
+      "id": "103746364",
+      "suite": "favorite",
+      "sourceBytes": 46311,
+      "xgoStatus": "ok",
+      "goBytes": 94533,
+      "goSHA256": "2e22787864a03a71067f30f8963fc47da04fc317ae96ce7525526aab84019dfa",
+      "wasmStatus": "ok",
+      "wasmBytes": 325261,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "ed710d4f8fb8e286a515d9012b12be42a61e7ec14bbefef1316dec54c5dc8d0e",
+      "replay": {
+        "kind": "recording",
+        "sha256": "657f7f3bdcc8fc723d4b409156b3d0b4af3cdbd7a59f4a7fd5bd9403a31e9dd7",
+        "firstTick": 205,
+        "frames": 660,
+        "fixedTimestep": 0.03333333333333333
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7855.929999999993,
+          "fps": 57.66344659384699,
+          "p90Fps": 80.32128514058103,
+          "frameTimeP90Ms": 20.244999999995343,
+          "intervalCount": 453,
+          "frames": 453,
+          "updates": 453,
+          "firstDraw": 205,
+          "lastTick": 658
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7759.595000000001,
+          "fps": 58.379335519443984,
+          "p90Fps": 77.10100231302314,
+          "frameTimeP90Ms": 20.014999999984866,
+          "intervalCount": 453,
+          "frames": 453,
+          "updates": 453,
+          "guestUpdates": 453,
+          "firstDraw": 205,
+          "lastTick": 658
+        }
+      }
+    },
+    {
+      "id": "405198495",
+      "suite": "favorite",
+      "sourceBytes": 22159,
+      "xgoStatus": "ok",
+      "goBytes": 46871,
+      "goSHA256": "e6ae047c0b00b3fc2b298720df48dbb3031431a0968d8fc6bdbeaaa862404ac7",
+      "wasmStatus": "ok",
+      "wasmBytes": 278389,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "d4e35aad636c30700682d0deed6d347bc011515f0bde3fb42d3f77a2d70aef3a",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3022.774999999994,
+          "fps": 31.09725335163887,
+          "p90Fps": 34.97726477789864,
+          "frameTimeP90Ms": 35.14499999998952,
+          "intervalCount": 93,
+          "frames": 94,
+          "updates": 94
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3050.4000000000233,
+          "fps": 39.011277209545995,
+          "p90Fps": 48.52013585634477,
+          "frameTimeP90Ms": 31.404999999998836,
+          "intervalCount": 118,
+          "frames": 119,
+          "updates": 119,
+          "guestUpdates": 119
+        }
+      }
+    },
+    {
+      "id": "1052759656",
+      "suite": "favorite",
+      "sourceBytes": 17004,
+      "xgoStatus": "ok",
+      "goBytes": 44474,
+      "goSHA256": "ed754d39bdf08a0de863ad32929c3d6b94f47624a93439f1594149d1d14efc96",
+      "wasmStatus": "ok",
+      "wasmBytes": 235723,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "fc58b6593ee83289c259b8751f5b9cd9b062a1d7e6d4beee9345cf747f5b2151",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3028.584999999992,
+          "fps": 43.58471035153392,
+          "p90Fps": 45.766590389003824,
+          "frameTimeP90Ms": 24.330000000001746,
+          "intervalCount": 131,
+          "frames": 132,
+          "updates": 132
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3016.7850000000035,
+          "fps": 44.08666842350378,
+          "p90Fps": 46.750818139286906,
+          "frameTimeP90Ms": 23.995000000024447,
+          "intervalCount": 132,
+          "frames": 133,
+          "updates": 133,
+          "guestUpdates": 133
+        }
+      }
+    },
+    {
+      "id": "1249422784",
+      "suite": "favorite",
+      "sourceBytes": 16514,
+      "xgoStatus": "ok",
+      "goBytes": 32755,
+      "goSHA256": "5024a39a1f2a607b4298dcefdf793e19f18f430332f75788013576f83b9efa78",
+      "wasmStatus": "ok",
+      "wasmBytes": 204494,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "f059914107edf26e6731ff84d0db7bd3f7e4f729f4a0dcddcbc2550463504f67",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3209.695000000065,
+          "fps": 7.477345978356047,
+          "p90Fps": 8.367150566873473,
+          "frameTimeP90Ms": 161.68500000005588,
+          "intervalCount": 23,
+          "frames": 24,
+          "updates": 24
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3050.9599999999627,
+          "fps": 29.17114613105419,
+          "p90Fps": 32.29452607786381,
+          "frameTimeP90Ms": 38.19499999994878,
+          "intervalCount": 88,
+          "frames": 89,
+          "updates": 89,
+          "guestUpdates": 89
+        }
+      }
+    },
+    {
+      "id": "891470179",
+      "suite": "favorite",
+      "sourceBytes": 7707,
+      "xgoStatus": "ok",
+      "goBytes": 21472,
+      "goSHA256": "878f264f3b1c2678937014f0be9d4790a3bf54e037f8d1df6ca628d24a9fd088",
+      "wasmStatus": "ok",
+      "wasmBytes": 161243,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "4189c0497d440e69be25e5e2d8e66080ba94f3457ee7250ffccc0a893f5cc5a4",
+      "runtime": {
+        "ixgo": {
+          "status": "no_replay"
+        },
+        "go2wasm": {
+          "status": "no_replay"
+        }
+      },
+      "idle": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3056.6350000000093,
+          "fps": 13.413443214515267,
+          "p90Fps": 14.02721279282219,
+          "frameTimeP90Ms": 80.52999999999884,
+          "intervalCount": 40,
+          "frames": 41,
+          "updates": 41
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3015.1900000000023,
+          "fps": 13.266162331395359,
+          "p90Fps": 14.222727919215377,
+          "frameTimeP90Ms": 81.01000000000931,
+          "intervalCount": 39,
+          "frames": 40,
+          "updates": 40,
+          "guestUpdates": 40
+        }
+      }
+    }
+  ],
+  "browserCompile": {
+    "protocol": "paired-workers-v1",
+    "go2wasm": "b35a4d1ba6d32fde498ba5dd7952124da10db49e",
+    "ixgo": "v1.2.6",
+    "spx": "v4.0.4",
+    "browser": "Chrome 158.0.8127.88",
+    "harnessPlatform": "linux/x64",
+    "headless": true,
+    "compilerSHA256": "8b79ef9f8b1c118a3cd009f24a8edb5834cb8a2e9743c00d2a226d46da44c3fa",
+    "ixcompilerSHA256": "e67eda98b17200f6dea32fa154603270a002b4dbfce85dd6bddf1292545ca4cd",
+    "runs": 3,
+    "measuredAt": "2026-12-20T09:37:51.146Z",
+    "games": [
+      {
+        "id": "510460438",
+        "goBytes": 13565,
+        "goSHA256": "beeff83ec5a8d6dfd899f2cc6d86b624e5c6156908027c8a52399d6fe63ee086",
+        "wasmBytes": 130657,
+        "wasmSHA256": "a7ea15ee57440ebecf7439da7597ea7b29dbffa403b4d384352f6ee9c6a4c48e",
+        "xgoMs": 87.9,
+        "ixgoTotalMs": 411,
+        "wasmTotalMs": 125.6,
+        "ixgoMs": 294.6,
+        "wasmMs": 54.7,
+        "samples": [
+          {
+            "xgoMs": 196.1,
+            "ixgoTotalMs": 800,
+            "wasmTotalMs": 272.7,
+            "ixgoMs": 539.8,
+            "wasmMs": 119.6
+          },
+          {
+            "xgoMs": 87.9,
+            "ixgoTotalMs": 411,
+            "wasmTotalMs": 125.6,
+            "ixgoMs": 294.6,
+            "wasmMs": 54.7
+          },
+          {
+            "xgoMs": 65.7,
+            "ixgoTotalMs": 330,
+            "wasmTotalMs": 84.8,
+            "ixgoMs": 230.4,
+            "wasmMs": 40.8
+          }
+        ]
+      },
+      {
+        "id": "18756724",
+        "goBytes": 48780,
+        "goSHA256": "a705fec0ff6294be147b7b7e5ef2292a6bfb7ad454987fa2f3453f4f8176c4f7",
+        "wasmBytes": 240532,
+        "wasmSHA256": "3475db2cdd728d72067e79b665ccc11f6490c351879b46eeaca30cee00ce72e5",
+        "xgoMs": 114.3,
+        "ixgoTotalMs": 408,
+        "wasmTotalMs": 117.7,
+        "ixgoMs": 330.6,
+        "wasmMs": 74.1,
+        "samples": [
+          {
+            "xgoMs": 255.1,
+            "ixgoTotalMs": 746.2,
+            "wasmTotalMs": 253.5,
+            "ixgoMs": 563.1,
+            "wasmMs": 135.6
+          },
+          {
+            "xgoMs": 114.3,
+            "ixgoTotalMs": 408,
+            "wasmTotalMs": 117.7,
+            "ixgoMs": 330.6,
+            "wasmMs": 74.1
+          },
+          {
+            "xgoMs": 81,
+            "ixgoTotalMs": 330.6,
+            "wasmTotalMs": 81.2,
+            "ixgoMs": 270.3,
+            "wasmMs": 49.2
+          }
+        ]
+      },
+      {
+        "id": "419979618",
+        "goBytes": 19868,
+        "goSHA256": "6aca5bf6b9940482ba79d20205216b48e66090f54ef204eeb969fcc47ec08295",
+        "wasmBytes": 141242,
+        "wasmSHA256": "5c0ab26bdf6247c7e45792845b378346c40b5be639225704fb3cb030d6916a8d",
+        "xgoMs": 63.9,
+        "ixgoTotalMs": 316,
+        "wasmTotalMs": 72,
+        "ixgoMs": 237.9,
+        "wasmMs": 35,
+        "samples": [
+          {
+            "xgoMs": 76.3,
+            "ixgoTotalMs": 344.8,
+            "wasmTotalMs": 97.6,
+            "ixgoMs": 254,
+            "wasmMs": 59
+          },
+          {
+            "xgoMs": 63.9,
+            "ixgoTotalMs": 305.9,
+            "wasmTotalMs": 72,
+            "ixgoMs": 235.6,
+            "wasmMs": 35
+          },
+          {
+            "xgoMs": 60.6,
+            "ixgoTotalMs": 316,
+            "wasmTotalMs": 67,
+            "ixgoMs": 237.9,
+            "wasmMs": 32.6
+          }
+        ]
+      },
+      {
+        "id": "205995624",
+        "goBytes": 8558,
+        "goSHA256": "323013ba96244637396d04d42aac93eb8b529f06c3a908dd97720945b956660b",
+        "wasmBytes": 89163,
+        "wasmSHA256": "ef4cbcb78418f3f335b358cf76b0698fba7549db860c5e955562e92b54158428",
+        "xgoMs": 26,
+        "ixgoTotalMs": 200.1,
+        "wasmTotalMs": 43.5,
+        "ixgoMs": 146.3,
+        "wasmMs": 16.1,
+        "samples": [
+          {
+            "xgoMs": 27,
+            "ixgoTotalMs": 213.3,
+            "wasmTotalMs": 44.5,
+            "ixgoMs": 152.8,
+            "wasmMs": 16.1
+          },
+          {
+            "xgoMs": 25.8,
+            "ixgoTotalMs": 195.3,
+            "wasmTotalMs": 43.5,
+            "ixgoMs": 143.1,
+            "wasmMs": 16.4
+          },
+          {
+            "xgoMs": 26,
+            "ixgoTotalMs": 200.1,
+            "wasmTotalMs": 41.2,
+            "ixgoMs": 146.3,
+            "wasmMs": 14.5
+          }
+        ]
+      },
+      {
+        "id": "196338878",
+        "goBytes": 14675,
+        "goSHA256": "a9c4712ed2e02c6a722d0f5219f38328ea5b7e217636de7f0613186ef59e1129",
+        "wasmBytes": 121520,
+        "wasmSHA256": "610382eeb56118a94e611014a7cbc2fa91d20d2e43da92a4f6abb5f61409c15f",
+        "xgoMs": 33.3,
+        "ixgoTotalMs": 198.4,
+        "wasmTotalMs": 43,
+        "ixgoMs": 149.5,
+        "wasmMs": 19.7,
+        "samples": [
+          {
+            "xgoMs": 33.3,
+            "ixgoTotalMs": 192,
+            "wasmTotalMs": 45.5,
+            "ixgoMs": 148.9,
+            "wasmMs": 21
+          },
+          {
+            "xgoMs": 33.4,
+            "ixgoTotalMs": 198.4,
+            "wasmTotalMs": 43,
+            "ixgoMs": 149.5,
+            "wasmMs": 19.1
+          },
+          {
+            "xgoMs": 32.4,
+            "ixgoTotalMs": 225.3,
+            "wasmTotalMs": 42.6,
+            "ixgoMs": 149.9,
+            "wasmMs": 19.7
+          }
+        ]
+      },
+      {
+        "id": "512092081",
+        "goBytes": 26039,
+        "goSHA256": "ff23f585a0990fb7047c8c4ac584f3b6b2dc936c4af5033202a08b767bfe74a9",
+        "wasmBytes": 163068,
+        "wasmSHA256": "56fbd73e4926e2dc2efc6778f72a204115362855634cf33a9af159f262008a57",
+        "xgoMs": 70.6,
+        "ixgoTotalMs": 324.5,
+        "wasmTotalMs": 79.2,
+        "ixgoMs": 251.6,
+        "wasmMs": 41.4,
+        "samples": [
+          {
+            "xgoMs": 71.3,
+            "ixgoTotalMs": 318.7,
+            "wasmTotalMs": 101.9,
+            "ixgoMs": 251.6,
+            "wasmMs": 67.5
+          },
+          {
+            "xgoMs": 67.8,
+            "ixgoTotalMs": 329.2,
+            "wasmTotalMs": 79.2,
+            "ixgoMs": 254.6,
+            "wasmMs": 41.4
+          },
+          {
+            "xgoMs": 70.6,
+            "ixgoTotalMs": 324.5,
+            "wasmTotalMs": 69.2,
+            "ixgoMs": 250.7,
+            "wasmMs": 37.8
+          }
+        ]
+      },
+      {
+        "id": "527174167",
+        "goBytes": 61797,
+        "goSHA256": "49ea78449bd6fd63d4b80425dfa5c0bcdf825c1c4dccac79206e7fd8e1385fc6",
+        "wasmBytes": 315275,
+        "wasmSHA256": "a803d563d6be5df94d37ae803333c0479af04972a55d9e7011b40a995072f741",
+        "xgoMs": 327.1,
+        "ixgoTotalMs": 574.2,
+        "wasmTotalMs": 305.5,
+        "ixgoMs": 441.8,
+        "wasmMs": 214.4,
+        "samples": [
+          {
+            "xgoMs": 692.9,
+            "ixgoTotalMs": 1221.1,
+            "wasmTotalMs": 627.4,
+            "ixgoMs": 810.2,
+            "wasmMs": 403.4
+          },
+          {
+            "xgoMs": 327.1,
+            "ixgoTotalMs": 574.2,
+            "wasmTotalMs": 305.5,
+            "ixgoMs": 441.8,
+            "wasmMs": 214.4
+          },
+          {
+            "xgoMs": 238.5,
+            "ixgoTotalMs": 543.3,
+            "wasmTotalMs": 184.3,
+            "ixgoMs": 413,
+            "wasmMs": 127.3
+          }
+        ]
+      },
+      {
+        "id": "26831455",
+        "goBytes": 34815,
+        "goSHA256": "f6cfdf13366454e286fd9cd68e770be324d4854ea1ddb868d98df563ad5a3414",
+        "wasmBytes": 223992,
+        "wasmSHA256": "3047738276d642e9c1482a545bc35ad41087ed238360c15a00a92ed890ce1b42",
+        "xgoMs": 62.5,
+        "ixgoTotalMs": 261,
+        "wasmTotalMs": 66,
+        "ixgoMs": 211.3,
+        "wasmMs": 39.9,
+        "samples": [
+          {
+            "xgoMs": 62.8,
+            "ixgoTotalMs": 252.7,
+            "wasmTotalMs": 66,
+            "ixgoMs": 209.8,
+            "wasmMs": 39.9
+          },
+          {
+            "xgoMs": 62.5,
+            "ixgoTotalMs": 261,
+            "wasmTotalMs": 69.6,
+            "ixgoMs": 211.3,
+            "wasmMs": 45.4
+          },
+          {
+            "xgoMs": 57.6,
+            "ixgoTotalMs": 268,
+            "wasmTotalMs": 58.7,
+            "ixgoMs": 223.3,
+            "wasmMs": 36.9
+          }
+        ]
+      },
+      {
+        "id": "715491086",
+        "goBytes": 31386,
+        "goSHA256": "8e0b12eefd8a6ea512b29a25379fddc4d5a43dd72045f37310676df359aa398e",
+        "wasmBytes": 181453,
+        "wasmSHA256": "3905bb5cb19986e432175c1036bb2980ab8f3fa830d34bfb4a97b6f307d015a7",
+        "xgoMs": 112.8,
+        "ixgoTotalMs": 448.4,
+        "wasmTotalMs": 138.3,
+        "ixgoMs": 342,
+        "wasmMs": 75.9,
+        "samples": [
+          {
+            "xgoMs": 112.8,
+            "ixgoTotalMs": 489.8,
+            "wasmTotalMs": 144.4,
+            "ixgoMs": 358.8,
+            "wasmMs": 77.7
+          },
+          {
+            "xgoMs": 121.4,
+            "ixgoTotalMs": 448.4,
+            "wasmTotalMs": 138.3,
+            "ixgoMs": 342,
+            "wasmMs": 75.9
+          },
+          {
+            "xgoMs": 111.3,
+            "ixgoTotalMs": 419.1,
+            "wasmTotalMs": 118.4,
+            "ixgoMs": 314.2,
+            "wasmMs": 70.2
+          }
+        ]
+      },
+      {
+        "id": "660416660",
+        "goBytes": 19141,
+        "goSHA256": "162adc6eb9d0f1e6ec03c29a3e2c6e54e624717ca0a926f7a735b7b3fcb99ec6",
+        "wasmBytes": 160547,
+        "wasmSHA256": "73cad720f0fb5863aeec4b5db40eff36592bc601a9b74e869d6ecbeb8373c48c",
+        "xgoMs": 77.3,
+        "ixgoTotalMs": 447.9,
+        "wasmTotalMs": 110.9,
+        "ixgoMs": 343.2,
+        "wasmMs": 53.4,
+        "samples": [
+          {
+            "xgoMs": 77.3,
+            "ixgoTotalMs": 447.9,
+            "wasmTotalMs": 104.6,
+            "ixgoMs": 343.2,
+            "wasmMs": 51.7
+          },
+          {
+            "xgoMs": 81.5,
+            "ixgoTotalMs": 450.8,
+            "wasmTotalMs": 110.9,
+            "ixgoMs": 344.6,
+            "wasmMs": 64.2
+          },
+          {
+            "xgoMs": 73.4,
+            "ixgoTotalMs": 439.5,
+            "wasmTotalMs": 115.9,
+            "ixgoMs": 333.6,
+            "wasmMs": 53.4
+          }
+        ]
+      },
+      {
+        "id": "70814570",
+        "goBytes": 45767,
+        "goSHA256": "b604cf69777932a81784e64d9fe364d6ea600dd0fb91febfa147119e7920aabe",
+        "wasmBytes": 275819,
+        "wasmSHA256": "7c2067321465d4c691b9cad0199be8898538984fd1a44834c2f4e8044fb05bcd",
+        "xgoMs": 145.2,
+        "ixgoTotalMs": 544.1,
+        "wasmTotalMs": 155.4,
+        "ixgoMs": 449.4,
+        "wasmMs": 104.6,
+        "samples": [
+          {
+            "xgoMs": 145.2,
+            "ixgoTotalMs": 543.8,
+            "wasmTotalMs": 162.2,
+            "ixgoMs": 449.8,
+            "wasmMs": 112.3
+          },
+          {
+            "xgoMs": 165.6,
+            "ixgoTotalMs": 544.1,
+            "wasmTotalMs": 145.2,
+            "ixgoMs": 436.4,
+            "wasmMs": 98.5
+          },
+          {
+            "xgoMs": 140.5,
+            "ixgoTotalMs": 545.8,
+            "wasmTotalMs": 155.4,
+            "ixgoMs": 449.4,
+            "wasmMs": 104.6
+          }
+        ]
+      },
+      {
+        "id": "464239537",
+        "goBytes": 17055,
+        "goSHA256": "44789fb83b3e55fb64e09f27d03d38ab151b236b3a3d3a4a02cbdd2d53310e87",
+        "wasmBytes": 141606,
+        "wasmSHA256": "e646a4a3f24514b158617b843ba5ac6812156cedecc47add6abfacefe75d9828",
+        "xgoMs": 55.2,
+        "ixgoTotalMs": 304.7,
+        "wasmTotalMs": 68,
+        "ixgoMs": 236.5,
+        "wasmMs": 32.8,
+        "samples": [
+          {
+            "xgoMs": 55.2,
+            "ixgoTotalMs": 296.2,
+            "wasmTotalMs": 70.1,
+            "ixgoMs": 231,
+            "wasmMs": 32.8
+          },
+          {
+            "xgoMs": 66.8,
+            "ixgoTotalMs": 310,
+            "wasmTotalMs": 68,
+            "ixgoMs": 236.5,
+            "wasmMs": 32.4
+          },
+          {
+            "xgoMs": 51.4,
+            "ixgoTotalMs": 304.7,
+            "wasmTotalMs": 66.6,
+            "ixgoMs": 240.2,
+            "wasmMs": 33.2
+          }
+        ]
+      },
+      {
+        "id": "750895434",
+        "goBytes": 20584,
+        "goSHA256": "8165bf855e289986a891640e604b330c336d79d46fd382d589393882e51e1c66",
+        "wasmBytes": 161631,
+        "wasmSHA256": "dfc5852d0c457980e9da09a7d2850258be4738ea1ecb99a4a2fc433182781a9c",
+        "xgoMs": 108.2,
+        "ixgoTotalMs": 484.8,
+        "wasmTotalMs": 143.6,
+        "ixgoMs": 329.8,
+        "wasmMs": 72.5,
+        "samples": [
+          {
+            "xgoMs": 260.4,
+            "ixgoTotalMs": 895.7,
+            "wasmTotalMs": 300.2,
+            "ixgoMs": 629.4,
+            "wasmMs": 145.9
+          },
+          {
+            "xgoMs": 108.2,
+            "ixgoTotalMs": 484.8,
+            "wasmTotalMs": 143.6,
+            "ixgoMs": 329.8,
+            "wasmMs": 72.5
+          },
+          {
+            "xgoMs": 81.9,
+            "ixgoTotalMs": 430.4,
+            "wasmTotalMs": 124.3,
+            "ixgoMs": 300.7,
+            "wasmMs": 49.1
+          }
+        ]
+      },
+      {
+        "id": "355959735",
+        "goBytes": 8622,
+        "goSHA256": "697a49a15de4de52fd6242f2e6bae4f67923be315afaf215a0ecafc7a2d6f4be",
+        "wasmBytes": 96519,
+        "wasmSHA256": "74998232c90fb95332e6a388898cf0e506c6c4abc0535c9f70b908eb48890ce7",
+        "xgoMs": 89.8,
+        "ixgoTotalMs": 544.3,
+        "wasmTotalMs": 154.4,
+        "ixgoMs": 385.3,
+        "wasmMs": 61.9,
+        "samples": [
+          {
+            "xgoMs": 250.2,
+            "ixgoTotalMs": 987.2,
+            "wasmTotalMs": 332.8,
+            "ixgoMs": 639.3,
+            "wasmMs": 132.7
+          },
+          {
+            "xgoMs": 89.8,
+            "ixgoTotalMs": 544.3,
+            "wasmTotalMs": 154.4,
+            "ixgoMs": 385.3,
+            "wasmMs": 61.9
+          },
+          {
+            "xgoMs": 63.8,
+            "ixgoTotalMs": 393.2,
+            "wasmTotalMs": 108.3,
+            "ixgoMs": 277.3,
+            "wasmMs": 44.1
+          }
+        ]
+      },
+      {
+        "id": "471782939",
+        "goBytes": 27246,
+        "goSHA256": "d2a6bc419e8a6378b6710d2d0972a8d184eeeeac6104a3608259095d96882c62",
+        "wasmBytes": 150526,
+        "wasmSHA256": "7cc5892d1b726fc99e91652d27a306bceb54460d684905a5028292195db507e6",
+        "xgoMs": 66.5,
+        "ixgoTotalMs": 262.2,
+        "wasmTotalMs": 69.5,
+        "ixgoMs": 198.1,
+        "wasmMs": 37.3,
+        "samples": [
+          {
+            "xgoMs": 66.5,
+            "ixgoTotalMs": 262.2,
+            "wasmTotalMs": 72.3,
+            "ixgoMs": 198.1,
+            "wasmMs": 37.3
+          },
+          {
+            "xgoMs": 74.3,
+            "ixgoTotalMs": 277.5,
+            "wasmTotalMs": 69.5,
+            "ixgoMs": 202.5,
+            "wasmMs": 38
+          },
+          {
+            "xgoMs": 65.7,
+            "ixgoTotalMs": 259.6,
+            "wasmTotalMs": 66.9,
+            "ixgoMs": 196.1,
+            "wasmMs": 33.8
+          }
+        ]
+      },
+      {
+        "id": "101488138",
+        "goBytes": 66969,
+        "goSHA256": "0213fcc2047d9f8cf7892cdf1213fe8ec3d944cffbc71271de73634f4e072e84",
+        "wasmBytes": 339645,
+        "wasmSHA256": "0a4ad38b02f1afcbbf2e5455c9be30abc62bcf184bc69363b9c109973c59fd64",
+        "xgoMs": 177.9,
+        "ixgoTotalMs": 526,
+        "wasmTotalMs": 231.1,
+        "ixgoMs": 424.8,
+        "wasmMs": 167.6,
+        "samples": [
+          {
+            "xgoMs": 398,
+            "ixgoTotalMs": 946.8,
+            "wasmTotalMs": 449.4,
+            "ixgoMs": 681.2,
+            "wasmMs": 311.2
+          },
+          {
+            "xgoMs": 177.9,
+            "ixgoTotalMs": 526,
+            "wasmTotalMs": 231.1,
+            "ixgoMs": 424.8,
+            "wasmMs": 167.6
+          },
+          {
+            "xgoMs": 138.7,
+            "ixgoTotalMs": 465.3,
+            "wasmTotalMs": 197.5,
+            "ixgoMs": 375.2,
+            "wasmMs": 143.2
+          }
+        ]
+      },
+      {
+        "id": "122887581",
+        "goBytes": 39845,
+        "goSHA256": "26414d25d3b9302754d803a31b9d96a45273ab4d7df8d2e86819cd415af4d7d0",
+        "wasmBytes": 193394,
+        "wasmSHA256": "46995ba261958140cf3c89b45f556fa3acce917b6ced284c21836da21e7035d6",
+        "xgoMs": 49.2,
+        "ixgoTotalMs": 239.3,
+        "wasmTotalMs": 59.9,
+        "ixgoMs": 192.3,
+        "wasmMs": 36.4,
+        "samples": [
+          {
+            "xgoMs": 48.8,
+            "ixgoTotalMs": 235.9,
+            "wasmTotalMs": 59.8,
+            "ixgoMs": 185.6,
+            "wasmMs": 36.4
+          },
+          {
+            "xgoMs": 49.2,
+            "ixgoTotalMs": 246.3,
+            "wasmTotalMs": 62.7,
+            "ixgoMs": 202.7,
+            "wasmMs": 37.3
+          },
+          {
+            "xgoMs": 55,
+            "ixgoTotalMs": 239.3,
+            "wasmTotalMs": 59.9,
+            "ixgoMs": 192.3,
+            "wasmMs": 34.2
+          }
+        ]
+      },
+      {
+        "id": "211393717",
+        "goBytes": 10188,
+        "goSHA256": "c8453f522921101172571b5c5b6e9ab87cf9d7973ebd88bc7a7a5c580c2908b1",
+        "wasmBytes": 84422,
+        "wasmSHA256": "e673c3869720531d590ea95176c2be6e11e03bc58f1ad590af26928f0da66c84",
+        "xgoMs": 25.5,
+        "ixgoTotalMs": 145.2,
+        "wasmTotalMs": 37.5,
+        "ixgoMs": 101.9,
+        "wasmMs": 12.4,
+        "samples": [
+          {
+            "xgoMs": 28.5,
+            "ixgoTotalMs": 144.3,
+            "wasmTotalMs": 37.5,
+            "ixgoMs": 101.5,
+            "wasmMs": 11.5
+          },
+          {
+            "xgoMs": 25.5,
+            "ixgoTotalMs": 145.5,
+            "wasmTotalMs": 33.9,
+            "ixgoMs": 101.9,
+            "wasmMs": 12.4
+          },
+          {
+            "xgoMs": 25.2,
+            "ixgoTotalMs": 145.2,
+            "wasmTotalMs": 42.6,
+            "ixgoMs": 103.8,
+            "wasmMs": 18.2
+          }
+        ]
+      },
+      {
+        "id": "1113579491",
+        "goBytes": 111068,
+        "goSHA256": "f3a17487d15da7489ad0a54b11e3edc7914851dbe00a6e5a6570ae4c20d76108",
+        "wasmBytes": 540023,
+        "wasmSHA256": "46bca632508975dfdfbaa2475806e34f99fb2df6a4e84e7aad4d80d5a637b06e",
+        "xgoMs": 336.3,
+        "ixgoTotalMs": 781.3,
+        "wasmTotalMs": 322.8,
+        "ixgoMs": 694,
+        "wasmMs": 268.6,
+        "samples": [
+          {
+            "xgoMs": 336.3,
+            "ixgoTotalMs": 781.3,
+            "wasmTotalMs": 322.8,
+            "ixgoMs": 694,
+            "wasmMs": 268.6
+          },
+          {
+            "xgoMs": 299.6,
+            "ixgoTotalMs": 805.4,
+            "wasmTotalMs": 325.3,
+            "ixgoMs": 707,
+            "wasmMs": 276
+          },
+          {
+            "xgoMs": 345.5,
+            "ixgoTotalMs": 760.4,
+            "wasmTotalMs": 316.1,
+            "ixgoMs": 667.8,
+            "wasmMs": 263.3
+          }
+        ]
+      },
+      {
+        "id": "716748426",
+        "goBytes": 9618,
+        "goSHA256": "cd9fa0a7a4566293b97676928d5d72b4d1282897c29f9af9ac5400c18dd6d2aa",
+        "wasmBytes": 100065,
+        "wasmSHA256": "fea28d0a7ac8250babb8b9b61f797504fb18660fc5858bc0508604c7e6bbe37b",
+        "xgoMs": 47.9,
+        "ixgoTotalMs": 255.9,
+        "wasmTotalMs": 68.9,
+        "ixgoMs": 183.3,
+        "wasmMs": 23.5,
+        "samples": [
+          {
+            "xgoMs": 48.9,
+            "ixgoTotalMs": 288.8,
+            "wasmTotalMs": 68.9,
+            "ixgoMs": 197.1,
+            "wasmMs": 25.7
+          },
+          {
+            "xgoMs": 37,
+            "ixgoTotalMs": 255.9,
+            "wasmTotalMs": 74.2,
+            "ixgoMs": 183.3,
+            "wasmMs": 23.5
+          },
+          {
+            "xgoMs": 47.9,
+            "ixgoTotalMs": 223.3,
+            "wasmTotalMs": 58.9,
+            "ixgoMs": 144.4,
+            "wasmMs": 23.2
+          }
+        ]
+      },
+      {
+        "id": "833444730",
+        "goBytes": 27945,
+        "goSHA256": "bb92383e3d6e1d17dce383e31d863fdff6ad659711f5622635fd76397452775a",
+        "wasmBytes": 183032,
+        "wasmSHA256": "43740c16cf3c6dd435f9fc07388349d7f8bf194bccbff64c8e9e1051c409dda5",
+        "xgoMs": 106.4,
+        "ixgoTotalMs": 378.7,
+        "wasmTotalMs": 119.8,
+        "ixgoMs": 302.3,
+        "wasmMs": 54.9,
+        "samples": [
+          {
+            "xgoMs": 198.5,
+            "ixgoTotalMs": 684.8,
+            "wasmTotalMs": 225.8,
+            "ixgoMs": 494.4,
+            "wasmMs": 113.5
+          },
+          {
+            "xgoMs": 106.4,
+            "ixgoTotalMs": 378.7,
+            "wasmTotalMs": 119.8,
+            "ixgoMs": 302.3,
+            "wasmMs": 54.9
+          },
+          {
+            "xgoMs": 81.8,
+            "ixgoTotalMs": 292.8,
+            "wasmTotalMs": 72.2,
+            "ixgoMs": 231.2,
+            "wasmMs": 40.9
+          }
+        ]
+      },
+      {
+        "id": "734029562",
+        "goBytes": 23204,
+        "goSHA256": "1e6da39809c28cdc024112c8fe680d01a51cf0de7782e6c4a26e01b1ea7c0b90",
+        "wasmBytes": 164836,
+        "wasmSHA256": "1df93d505f747c534e38a61fbd9e4f5b2b2288e0739038be97b060e6507df078",
+        "xgoMs": 69.5,
+        "ixgoTotalMs": 294.2,
+        "wasmTotalMs": 75.5,
+        "ixgoMs": 225.5,
+        "wasmMs": 40.5,
+        "samples": [
+          {
+            "xgoMs": 72.8,
+            "ixgoTotalMs": 294.2,
+            "wasmTotalMs": 75.5,
+            "ixgoMs": 225.5,
+            "wasmMs": 38.6
+          },
+          {
+            "xgoMs": 68.5,
+            "ixgoTotalMs": 302.6,
+            "wasmTotalMs": 77.9,
+            "ixgoMs": 234.7,
+            "wasmMs": 41.4
+          },
+          {
+            "xgoMs": 69.5,
+            "ixgoTotalMs": 292.4,
+            "wasmTotalMs": 71.9,
+            "ixgoMs": 223.2,
+            "wasmMs": 40.5
+          }
+        ]
+      },
+      {
+        "id": "493120398",
+        "goBytes": 14205,
+        "goSHA256": "e3cb7566ec8a59b6f9f152ce6fef77723fb7098e7a7ec613d562dc5018619c0e",
+        "wasmBytes": 128394,
+        "wasmSHA256": "bdae2ecd9c30dc5948734f625a1432753aba93f5baeda02211154f1f2b3624c7",
+        "xgoMs": 42.6,
+        "ixgoTotalMs": 269.8,
+        "wasmTotalMs": 61.5,
+        "ixgoMs": 205.7,
+        "wasmMs": 24.5,
+        "samples": [
+          {
+            "xgoMs": 43.6,
+            "ixgoTotalMs": 276.1,
+            "wasmTotalMs": 61.5,
+            "ixgoMs": 211.7,
+            "wasmMs": 24.5
+          },
+          {
+            "xgoMs": 42.6,
+            "ixgoTotalMs": 269.3,
+            "wasmTotalMs": 54.3,
+            "ixgoMs": 205.7,
+            "wasmMs": 22.4
+          },
+          {
+            "xgoMs": 40.5,
+            "ixgoTotalMs": 269.8,
+            "wasmTotalMs": 63.9,
+            "ixgoMs": 205.7,
+            "wasmMs": 26
+          }
+        ]
+      },
+      {
+        "id": "866853951",
+        "goBytes": 275922,
+        "goSHA256": "dba766d7344854b2acde06e20fec6b6e654cf08013af6a3086e6d42f18d075c4",
+        "wasmBytes": 690558,
+        "wasmSHA256": "ef29b4b5008d2d6dea88b62db19f415cc5d45a7b25b77bc18bb8a05a3e3122ad",
+        "xgoMs": 286.3,
+        "ixgoTotalMs": 638.3,
+        "wasmTotalMs": 240.8,
+        "ixgoMs": 573.9,
+        "wasmMs": 210.5,
+        "samples": [
+          {
+            "xgoMs": 313.2,
+            "ixgoTotalMs": 638.3,
+            "wasmTotalMs": 267.7,
+            "ixgoMs": 577.6,
+            "wasmMs": 239.5
+          },
+          {
+            "xgoMs": 286.2,
+            "ixgoTotalMs": 643.7,
+            "wasmTotalMs": 240.8,
+            "ixgoMs": 568.4,
+            "wasmMs": 210.5
+          },
+          {
+            "xgoMs": 286.3,
+            "ixgoTotalMs": 628.3,
+            "wasmTotalMs": 231.3,
+            "ixgoMs": 573.9,
+            "wasmMs": 204.9
+          }
+        ]
+      },
+      {
+        "id": "896264643",
+        "goBytes": 124273,
+        "goSHA256": "6109d2580497be0fe6fe4c48d0d6c8de9a03a897977dc3f4e31cde025bf7a189",
+        "wasmBytes": 488630,
+        "wasmSHA256": "527ecd79a56fd224e28983cda368d64a3f5b69e63c7bce19c2878b0ea047fe16",
+        "xgoMs": 179.3,
+        "ixgoTotalMs": 420.8,
+        "wasmTotalMs": 149.9,
+        "ixgoMs": 366.1,
+        "wasmMs": 122.9,
+        "samples": [
+          {
+            "xgoMs": 180.8,
+            "ixgoTotalMs": 439.8,
+            "wasmTotalMs": 149.9,
+            "ixgoMs": 392.9,
+            "wasmMs": 122
+          },
+          {
+            "xgoMs": 179.3,
+            "ixgoTotalMs": 420.8,
+            "wasmTotalMs": 154,
+            "ixgoMs": 366.1,
+            "wasmMs": 131.4
+          },
+          {
+            "xgoMs": 177,
+            "ixgoTotalMs": 413.8,
+            "wasmTotalMs": 148.7,
+            "ixgoMs": 352.7,
+            "wasmMs": 122.9
+          }
+        ]
+      },
+      {
+        "id": "329220332",
+        "goBytes": 82968,
+        "goSHA256": "ccc1a201954cb0f92ebd7472a7b6506d91f6eedf3b4b0e1038c343da5e13d9b1",
+        "wasmBytes": 360795,
+        "wasmSHA256": "3c699f5e74fd23eb557cec450aa307ac5d9e056cbc006c31aa0dad3bb03ee4fa",
+        "xgoMs": 197.5,
+        "ixgoTotalMs": 546.5,
+        "wasmTotalMs": 210.6,
+        "ixgoMs": 441.9,
+        "wasmMs": 168.8,
+        "samples": [
+          {
+            "xgoMs": 252.3,
+            "ixgoTotalMs": 589.4,
+            "wasmTotalMs": 261.3,
+            "ixgoMs": 451.7,
+            "wasmMs": 201.7
+          },
+          {
+            "xgoMs": 196.3,
+            "ixgoTotalMs": 541.8,
+            "wasmTotalMs": 209.1,
+            "ixgoMs": 441.5,
+            "wasmMs": 156.4
+          },
+          {
+            "xgoMs": 197.5,
+            "ixgoTotalMs": 546.5,
+            "wasmTotalMs": 210.6,
+            "ixgoMs": 441.9,
+            "wasmMs": 168.8
+          }
+        ]
+      },
+      {
+        "id": "976295365",
+        "goBytes": 30253,
+        "goSHA256": "c60ceb1f589b04e706b8243876c42249c4f4fec4a9e8fc3c07fd7e3f07c0be62",
+        "wasmBytes": 197837,
+        "wasmSHA256": "4f667c4ea68b6e1f9a5394f01b402fe3ee4468b8fcd4689283ee9e42c1321cb7",
+        "xgoMs": 79.7,
+        "ixgoTotalMs": 368.6,
+        "wasmTotalMs": 90.1,
+        "ixgoMs": 287.3,
+        "wasmMs": 47.5,
+        "samples": [
+          {
+            "xgoMs": 79.7,
+            "ixgoTotalMs": 376.7,
+            "wasmTotalMs": 90.1,
+            "ixgoMs": 287.3,
+            "wasmMs": 55.5
+          },
+          {
+            "xgoMs": 76.3,
+            "ixgoTotalMs": 368.6,
+            "wasmTotalMs": 82.4,
+            "ixgoMs": 290.6,
+            "wasmMs": 43.2
+          },
+          {
+            "xgoMs": 82,
+            "ixgoTotalMs": 353.4,
+            "wasmTotalMs": 91.4,
+            "ixgoMs": 278.5,
+            "wasmMs": 47.5
+          }
+        ]
+      },
+      {
+        "id": "1094936140",
+        "goBytes": 43040,
+        "goSHA256": "147d2d013ba573d733f80650f95e46e1384392cf837e20094993c511368bc270",
+        "wasmBytes": 251280,
+        "wasmSHA256": "cb03064cd37f86d4a2ec4136569b3bd3f86df9b82a86c1ce593c5c0ebf9c4ff3",
+        "xgoMs": 97.6,
+        "ixgoTotalMs": 364.5,
+        "wasmTotalMs": 93.2,
+        "ixgoMs": 300.6,
+        "wasmMs": 59,
+        "samples": [
+          {
+            "xgoMs": 111.1,
+            "ixgoTotalMs": 360,
+            "wasmTotalMs": 90.8,
+            "ixgoMs": 294.2,
+            "wasmMs": 58.6
+          },
+          {
+            "xgoMs": 95.4,
+            "ixgoTotalMs": 374,
+            "wasmTotalMs": 108,
+            "ixgoMs": 306.6,
+            "wasmMs": 69.9
+          },
+          {
+            "xgoMs": 97.6,
+            "ixgoTotalMs": 364.5,
+            "wasmTotalMs": 93.2,
+            "ixgoMs": 300.6,
+            "wasmMs": 59
+          }
+        ]
+      },
+      {
+        "id": "382035329",
+        "goBytes": 60467,
+        "goSHA256": "6563c26b2d9aa0448ede824c9a87766fa8f865901ee995c11d721acd4f365afc",
+        "wasmBytes": 312950,
+        "wasmSHA256": "1dbeeeb7fc3cfaaeb4307520c63df20164937bd302e47a27c3a53a45d22020dc",
+        "xgoMs": 151.6,
+        "ixgoTotalMs": 422.3,
+        "wasmTotalMs": 159.9,
+        "ixgoMs": 344.7,
+        "wasmMs": 108.8,
+        "samples": [
+          {
+            "xgoMs": 160.3,
+            "ixgoTotalMs": 413.2,
+            "wasmTotalMs": 159.9,
+            "ixgoMs": 334.4,
+            "wasmMs": 108.8
+          },
+          {
+            "xgoMs": 145.2,
+            "ixgoTotalMs": 422.3,
+            "wasmTotalMs": 148.3,
+            "ixgoMs": 344.7,
+            "wasmMs": 108.2
+          },
+          {
+            "xgoMs": 151.6,
+            "ixgoTotalMs": 444.9,
+            "wasmTotalMs": 167,
+            "ixgoMs": 350.9,
+            "wasmMs": 121.2
+          }
+        ]
+      },
+      {
+        "id": "826557177",
+        "goBytes": 19924,
+        "goSHA256": "89c6a1e29d458023d28983b73af4ec30f7a07db4ac4cc78d33e543b587b45cfc",
+        "wasmBytes": 155494,
+        "wasmSHA256": "b680f6e449c956b6015366f78fefb5d95aff898d83ae0cdb5a1b5edad2054a8e",
+        "xgoMs": 44.4,
+        "ixgoTotalMs": 198.5,
+        "wasmTotalMs": 46.6,
+        "ixgoMs": 149.4,
+        "wasmMs": 24.3,
+        "samples": [
+          {
+            "xgoMs": 44.3,
+            "ixgoTotalMs": 197.3,
+            "wasmTotalMs": 59.3,
+            "ixgoMs": 149.4,
+            "wasmMs": 28.5
+          },
+          {
+            "xgoMs": 48.7,
+            "ixgoTotalMs": 200,
+            "wasmTotalMs": 46.6,
+            "ixgoMs": 148.3,
+            "wasmMs": 24.3
+          },
+          {
+            "xgoMs": 44.4,
+            "ixgoTotalMs": 198.5,
+            "wasmTotalMs": 46.6,
+            "ixgoMs": 154.4,
+            "wasmMs": 22.6
+          }
+        ]
+      },
+      {
+        "id": "1069291610",
+        "goBytes": 54278,
+        "goSHA256": "ccd09fa289e027f83b27e982e81dd89094efc07d2dfaa0e78602ace683123177",
+        "wasmBytes": 268235,
+        "wasmSHA256": "c94c08fab2ecd6193f0edd29fed29353e8b0e91a079921c55675ebae69d058bc",
+        "xgoMs": 110.4,
+        "ixgoTotalMs": 409.2,
+        "wasmTotalMs": 97.7,
+        "ixgoMs": 329.1,
+        "wasmMs": 61.9,
+        "samples": [
+          {
+            "xgoMs": 105.7,
+            "ixgoTotalMs": 395.7,
+            "wasmTotalMs": 98.3,
+            "ixgoMs": 324.9,
+            "wasmMs": 66.2
+          },
+          {
+            "xgoMs": 110.4,
+            "ixgoTotalMs": 450.8,
+            "wasmTotalMs": 93.7,
+            "ixgoMs": 372.1,
+            "wasmMs": 60.1
+          },
+          {
+            "xgoMs": 110.6,
+            "ixgoTotalMs": 409.2,
+            "wasmTotalMs": 97.7,
+            "ixgoMs": 329.1,
+            "wasmMs": 61.9
+          }
+        ]
+      },
+      {
+        "id": "617415544",
+        "goBytes": 40072,
+        "goSHA256": "b759220dcec61b0e245137fc4a52fe84751492b603484ec6f109ef1a70e77b65",
+        "wasmBytes": 236486,
+        "wasmSHA256": "888b24fe15badb3ac259946915fff0ef9e97ce5765d99927b4a4f8de0351d662",
+        "xgoMs": 121.2,
+        "ixgoTotalMs": 539.1,
+        "wasmTotalMs": 121,
+        "ixgoMs": 451.8,
+        "wasmMs": 77.1,
+        "samples": [
+          {
+            "xgoMs": 121.4,
+            "ixgoTotalMs": 548.9,
+            "wasmTotalMs": 121,
+            "ixgoMs": 460.9,
+            "wasmMs": 77.1
+          },
+          {
+            "xgoMs": 119.7,
+            "ixgoTotalMs": 534.8,
+            "wasmTotalMs": 128.3,
+            "ixgoMs": 448.6,
+            "wasmMs": 80.4
+          },
+          {
+            "xgoMs": 121.2,
+            "ixgoTotalMs": 539.1,
+            "wasmTotalMs": 119,
+            "ixgoMs": 451.8,
+            "wasmMs": 75.2
+          }
+        ]
+      },
+      {
+        "id": "751225734",
+        "goBytes": 66851,
+        "goSHA256": "36e8e8a664e2659a419eb674bc016801f772fe41cc713387320ce98115403962",
+        "wasmBytes": 307392,
+        "wasmSHA256": "9b14e09ea0e917482385c60b52a5ff6b087f1f551580ef6215ae272244b2f230",
+        "xgoMs": 138.9,
+        "ixgoTotalMs": 327.2,
+        "wasmTotalMs": 114.7,
+        "ixgoMs": 254.8,
+        "wasmMs": 81.5,
+        "samples": [
+          {
+            "xgoMs": 138.9,
+            "ixgoTotalMs": 344,
+            "wasmTotalMs": 119.3,
+            "ixgoMs": 277.8,
+            "wasmMs": 85.8
+          },
+          {
+            "xgoMs": 148.3,
+            "ixgoTotalMs": 327.2,
+            "wasmTotalMs": 113.8,
+            "ixgoMs": 254.8,
+            "wasmMs": 81.5
+          },
+          {
+            "xgoMs": 126.8,
+            "ixgoTotalMs": 324.3,
+            "wasmTotalMs": 114.7,
+            "ixgoMs": 253.3,
+            "wasmMs": 80.4
+          }
+        ]
+      },
+      {
+        "id": "939292384",
+        "goBytes": 18323,
+        "goSHA256": "7f8e0bf8d66d2dce2886caab1a49cd3ece9db101cb4db2a2673da558229d6e91",
+        "wasmBytes": 162734,
+        "wasmSHA256": "c0bc7467b5255d044dc75fc0ab1fa7038bc4b9bec295fc94f84f8bca9943dccc",
+        "xgoMs": 41,
+        "ixgoTotalMs": 232.5,
+        "wasmTotalMs": 51.8,
+        "ixgoMs": 176.5,
+        "wasmMs": 24.4,
+        "samples": [
+          {
+            "xgoMs": 40.4,
+            "ixgoTotalMs": 220.9,
+            "wasmTotalMs": 51.8,
+            "ixgoMs": 175.5,
+            "wasmMs": 28.7
+          },
+          {
+            "xgoMs": 41,
+            "ixgoTotalMs": 232.5,
+            "wasmTotalMs": 52.3,
+            "ixgoMs": 176.5,
+            "wasmMs": 22.1
+          },
+          {
+            "xgoMs": 43.1,
+            "ixgoTotalMs": 236,
+            "wasmTotalMs": 51.1,
+            "ixgoMs": 179.6,
+            "wasmMs": 24.4
+          }
+        ]
+      },
+      {
+        "id": "1115168891",
+        "goBytes": 142151,
+        "goSHA256": "383f193267424aa94cff08316797f81462d86f266f543df093eacea6450e56cd",
+        "wasmBytes": 538333,
+        "wasmSHA256": "f074c434f2227675be98346ecb78e1334de6360e62d06d176f3cbcdc081303f4",
+        "xgoMs": 185.8,
+        "ixgoTotalMs": 320.6,
+        "wasmTotalMs": 165.4,
+        "ixgoMs": 275.1,
+        "wasmMs": 141.9,
+        "samples": [
+          {
+            "xgoMs": 204.1,
+            "ixgoTotalMs": 320.6,
+            "wasmTotalMs": 173.7,
+            "ixgoMs": 276.5,
+            "wasmMs": 151.1
+          },
+          {
+            "xgoMs": 185.8,
+            "ixgoTotalMs": 302.7,
+            "wasmTotalMs": 165.4,
+            "ixgoMs": 259.8,
+            "wasmMs": 141.9
+          },
+          {
+            "xgoMs": 171.1,
+            "ixgoTotalMs": 321.7,
+            "wasmTotalMs": 159.4,
+            "ixgoMs": 275.1,
+            "wasmMs": 138
+          }
+        ]
+      },
+      {
+        "id": "860211589",
+        "goBytes": 59651,
+        "goSHA256": "053b31913f0ff63ae0d7eda0354e002a910d3bb2b7b23af8220a118aa1652607",
+        "wasmBytes": 302380,
+        "wasmSHA256": "09352f4a1ed89c11bd2b65e081789d2fe952e12777bd24b17512be2144c02a5c",
+        "xgoMs": 80.4,
+        "ixgoTotalMs": 258.2,
+        "wasmTotalMs": 72.9,
+        "ixgoMs": 215.6,
+        "wasmMs": 49,
+        "samples": [
+          {
+            "xgoMs": 80.4,
+            "ixgoTotalMs": 258.2,
+            "wasmTotalMs": 77.3,
+            "ixgoMs": 215.6,
+            "wasmMs": 52
+          },
+          {
+            "xgoMs": 79.7,
+            "ixgoTotalMs": 273.1,
+            "wasmTotalMs": 72.8,
+            "ixgoMs": 219.8,
+            "wasmMs": 46.9
+          },
+          {
+            "xgoMs": 87.3,
+            "ixgoTotalMs": 255,
+            "wasmTotalMs": 72.9,
+            "ixgoMs": 212.8,
+            "wasmMs": 49
+          }
+        ]
+      },
+      {
+        "id": "720243438",
+        "goBytes": 48045,
+        "goSHA256": "42877a0755524d3f2ba9fd68cb98b9f81d37cd29381b4f42e8a8ba1351ac1910",
+        "wasmBytes": 286927,
+        "wasmSHA256": "9468e394d49a24977b3125769da9d549e7fc5144a835869f8daf9efd24f2613a",
+        "xgoMs": 101.1,
+        "ixgoTotalMs": 409.7,
+        "wasmTotalMs": 102.3,
+        "ixgoMs": 348.2,
+        "wasmMs": 68,
+        "samples": [
+          {
+            "xgoMs": 101,
+            "ixgoTotalMs": 407.7,
+            "wasmTotalMs": 110.8,
+            "ixgoMs": 344.5,
+            "wasmMs": 79.4
+          },
+          {
+            "xgoMs": 101.1,
+            "ixgoTotalMs": 409.7,
+            "wasmTotalMs": 101.2,
+            "ixgoMs": 348.2,
+            "wasmMs": 67.6
+          },
+          {
+            "xgoMs": 111.8,
+            "ixgoTotalMs": 416.4,
+            "wasmTotalMs": 102.3,
+            "ixgoMs": 348.2,
+            "wasmMs": 68
+          }
+        ]
+      },
+      {
+        "id": "1049220990",
+        "goBytes": 130579,
+        "goSHA256": "6546ff7f8457c3442220793952294779fb6831a7568803e7306435de9749d642",
+        "wasmBytes": 227024,
+        "wasmSHA256": "4d288f252170dbbac7be0e211f77872a0ad2ee3bef4c8f6e002c7fd725671fb1",
+        "xgoMs": 345.8,
+        "ixgoTotalMs": 442.3,
+        "wasmTotalMs": 131.6,
+        "ixgoMs": 362.9,
+        "wasmMs": 95.9,
+        "samples": [
+          {
+            "xgoMs": 371.1,
+            "ixgoTotalMs": 449.9,
+            "wasmTotalMs": 131,
+            "ixgoMs": 370.1,
+            "wasmMs": 97.4
+          },
+          {
+            "xgoMs": 340.7,
+            "ixgoTotalMs": 442.3,
+            "wasmTotalMs": 136.7,
+            "ixgoMs": 362.9,
+            "wasmMs": 94.9
+          },
+          {
+            "xgoMs": 345.8,
+            "ixgoTotalMs": 423.8,
+            "wasmTotalMs": 131.6,
+            "ixgoMs": 356.6,
+            "wasmMs": 95.9
+          }
+        ]
+      },
+      {
+        "id": "30746682",
+        "goBytes": 39809,
+        "goSHA256": "5da761e553559cf4180d299bffc3c417a86a0b451e7b40cbfdec319995ffb093",
+        "wasmBytes": 163138,
+        "wasmSHA256": "56118df446d27ec349d2cd0c35b644b8763457c215ea4637498667842fd2d52c",
+        "xgoMs": 103.4,
+        "ixgoTotalMs": 395.6,
+        "wasmTotalMs": 111.7,
+        "ixgoMs": 309.4,
+        "wasmMs": 64.1,
+        "samples": [
+          {
+            "xgoMs": 103.4,
+            "ixgoTotalMs": 401.1,
+            "wasmTotalMs": 121.3,
+            "ixgoMs": 315.3,
+            "wasmMs": 77.7
+          },
+          {
+            "xgoMs": 114,
+            "ixgoTotalMs": 395.6,
+            "wasmTotalMs": 95.1,
+            "ixgoMs": 306.8,
+            "wasmMs": 53.4
+          },
+          {
+            "xgoMs": 99.6,
+            "ixgoTotalMs": 388,
+            "wasmTotalMs": 111.7,
+            "ixgoMs": 309.4,
+            "wasmMs": 64.1
+          }
+        ]
+      },
+      {
+        "id": "802123159",
+        "goBytes": 15572,
+        "goSHA256": "24552a7d43e630b7a6b0bbffa91669298dc16a2324f94f2839f6bec19a0289a6",
+        "wasmBytes": 132528,
+        "wasmSHA256": "c189fd01a4029ef939c374530bff10c62f87961c34ee812ac05c2891044ec274",
+        "xgoMs": 46.5,
+        "ixgoTotalMs": 286.5,
+        "wasmTotalMs": 58.3,
+        "ixgoMs": 217.4,
+        "wasmMs": 25.8,
+        "samples": [
+          {
+            "xgoMs": 48,
+            "ixgoTotalMs": 287.5,
+            "wasmTotalMs": 56.8,
+            "ixgoMs": 217.4,
+            "wasmMs": 24.9
+          },
+          {
+            "xgoMs": 45.5,
+            "ixgoTotalMs": 282.5,
+            "wasmTotalMs": 58.3,
+            "ixgoMs": 216.4,
+            "wasmMs": 25.8
+          },
+          {
+            "xgoMs": 46.5,
+            "ixgoTotalMs": 286.5,
+            "wasmTotalMs": 64.2,
+            "ixgoMs": 225.4,
+            "wasmMs": 27.8
+          }
+        ]
+      },
+      {
+        "id": "909137127",
+        "goBytes": 24704,
+        "goSHA256": "e1545e9e1cd7e2e79d7dfa8cd767cb92bb092b36984dd4b93f44eba6a013a3c3",
+        "wasmBytes": 166453,
+        "wasmSHA256": "aee5085a730a5c44ec72d8ae107051592dfe2d2e4586f0e79c96b6125b4f449d",
+        "xgoMs": 39.6,
+        "ixgoTotalMs": 196.6,
+        "wasmTotalMs": 46.5,
+        "ixgoMs": 154.1,
+        "wasmMs": 21.8,
+        "samples": [
+          {
+            "xgoMs": 44.5,
+            "ixgoTotalMs": 205.2,
+            "wasmTotalMs": 43.2,
+            "ixgoMs": 162,
+            "wasmMs": 21.5
+          },
+          {
+            "xgoMs": 39.6,
+            "ixgoTotalMs": 196.6,
+            "wasmTotalMs": 46.5,
+            "ixgoMs": 154.1,
+            "wasmMs": 21.8
+          },
+          {
+            "xgoMs": 38.9,
+            "ixgoTotalMs": 196.2,
+            "wasmTotalMs": 46.6,
+            "ixgoMs": 153.8,
+            "wasmMs": 22.8
+          }
+        ]
+      },
+      {
+        "id": "766263554",
+        "goBytes": 23955,
+        "goSHA256": "f1f8fc6d930267bae12738e670332de5ad05039984fe67dff39226f53cac5664",
+        "wasmBytes": 169439,
+        "wasmSHA256": "39ef70b4dda17ed5b406aed9d94e6f32d2df8212973dbb5a5d9dea28445daff6",
+        "xgoMs": 58.3,
+        "ixgoTotalMs": 314.7,
+        "wasmTotalMs": 71.1,
+        "ixgoMs": 252.9,
+        "wasmMs": 38.9,
+        "samples": [
+          {
+            "xgoMs": 58.3,
+            "ixgoTotalMs": 313.3,
+            "wasmTotalMs": 65.7,
+            "ixgoMs": 251.3,
+            "wasmMs": 34.3
+          },
+          {
+            "xgoMs": 57.3,
+            "ixgoTotalMs": 320.9,
+            "wasmTotalMs": 71.8,
+            "ixgoMs": 257.8,
+            "wasmMs": 38.9
+          },
+          {
+            "xgoMs": 67,
+            "ixgoTotalMs": 314.7,
+            "wasmTotalMs": 71.1,
+            "ixgoMs": 252.9,
+            "wasmMs": 39.3
+          }
+        ]
+      },
+      {
+        "id": "1056850833",
+        "goBytes": 40676,
+        "goSHA256": "8044ba35219751753e057f27880d64940c4935302efca1897fc2210e555d9703",
+        "wasmBytes": 234349,
+        "wasmSHA256": "69ffb85321c4e59f3942823038bf9753b35b14e26b3668df84914ff2a2aa36d6",
+        "xgoMs": 94.1,
+        "ixgoTotalMs": 379.1,
+        "wasmTotalMs": 91.9,
+        "ixgoMs": 307.9,
+        "wasmMs": 52.2,
+        "samples": [
+          {
+            "xgoMs": 86.4,
+            "ixgoTotalMs": 406.1,
+            "wasmTotalMs": 128.4,
+            "ixgoMs": 340.7,
+            "wasmMs": 78.7
+          },
+          {
+            "xgoMs": 101.6,
+            "ixgoTotalMs": 378.4,
+            "wasmTotalMs": 87.6,
+            "ixgoMs": 301.4,
+            "wasmMs": 52.2
+          },
+          {
+            "xgoMs": 94.1,
+            "ixgoTotalMs": 379.1,
+            "wasmTotalMs": 91.9,
+            "ixgoMs": 307.9,
+            "wasmMs": 49.1
+          }
+        ]
+      },
+      {
+        "id": "257",
+        "goBytes": 30680,
+        "goSHA256": "3ccdfddf595d96eeba177c6cbc20e3f09d642e710457adc668383b9a5f6f087c",
+        "wasmBytes": 196193,
+        "wasmSHA256": "cfcf19a98f975380bcc84d5bd12039b7f35baf3251f19dda7f5ce40f1953ff6c",
+        "xgoMs": 46.1,
+        "ixgoTotalMs": 211.6,
+        "wasmTotalMs": 48.5,
+        "ixgoMs": 169.1,
+        "wasmMs": 27.8,
+        "samples": [
+          {
+            "xgoMs": 46.1,
+            "ixgoTotalMs": 211.6,
+            "wasmTotalMs": 47.1,
+            "ixgoMs": 169.1,
+            "wasmMs": 26.7
+          },
+          {
+            "xgoMs": 45.4,
+            "ixgoTotalMs": 215.7,
+            "wasmTotalMs": 48.5,
+            "ixgoMs": 170.9,
+            "wasmMs": 27.8
+          },
+          {
+            "xgoMs": 50.3,
+            "ixgoTotalMs": 207.8,
+            "wasmTotalMs": 51.9,
+            "ixgoMs": 162.7,
+            "wasmMs": 28.5
+          }
+        ]
+      },
+      {
+        "id": "814038650",
+        "goBytes": 20993,
+        "goSHA256": "c24bdce36aa955991d4945e0a2e0d13eb926a7f5c2a45fe5d11221e02f3cb653",
+        "wasmBytes": 134885,
+        "wasmSHA256": "23b42ed4be8fce6647acbc37b17b7773e39582ac7ffbaab5671a99f988180ba4",
+        "xgoMs": 35.4,
+        "ixgoTotalMs": 198.3,
+        "wasmTotalMs": 42.6,
+        "ixgoMs": 152.1,
+        "wasmMs": 19.6,
+        "samples": [
+          {
+            "xgoMs": 35.4,
+            "ixgoTotalMs": 203.9,
+            "wasmTotalMs": 44.6,
+            "ixgoMs": 156.2,
+            "wasmMs": 19.6
+          },
+          {
+            "xgoMs": 35.6,
+            "ixgoTotalMs": 197,
+            "wasmTotalMs": 42.6,
+            "ixgoMs": 152.1,
+            "wasmMs": 20.4
+          },
+          {
+            "xgoMs": 35.1,
+            "ixgoTotalMs": 198.3,
+            "wasmTotalMs": 40.8,
+            "ixgoMs": 151.6,
+            "wasmMs": 18.3
+          }
+        ]
+      },
+      {
+        "id": "575280087",
+        "goBytes": 74175,
+        "goSHA256": "3732bb2156dae48d6ab7ff4e057d5ed47004d90c77016c06e0cb754504dd4a3f",
+        "wasmBytes": 324949,
+        "wasmSHA256": "71722f8b425c43f426986325bb4fadf6d4130b1e8eeb2c26d0f585079cc35094",
+        "xgoMs": 156.5,
+        "ixgoTotalMs": 598.7,
+        "wasmTotalMs": 147.5,
+        "ixgoMs": 512.3,
+        "wasmMs": 100.8,
+        "samples": [
+          {
+            "xgoMs": 151.3,
+            "ixgoTotalMs": 610.8,
+            "wasmTotalMs": 145.2,
+            "ixgoMs": 518.9,
+            "wasmMs": 100.8
+          },
+          {
+            "xgoMs": 157,
+            "ixgoTotalMs": 598.7,
+            "wasmTotalMs": 151.9,
+            "ixgoMs": 512.3,
+            "wasmMs": 107.7
+          },
+          {
+            "xgoMs": 156.5,
+            "ixgoTotalMs": 596.2,
+            "wasmTotalMs": 147.5,
+            "ixgoMs": 511.5,
+            "wasmMs": 100.8
+          }
+        ]
+      },
+      {
+        "id": "1094335519",
+        "goBytes": 41028,
+        "goSHA256": "4f3fb3a19cbd8f70ec9c0020280ec4ef93004680134eb83dba13fc1c982ccfd4",
+        "wasmBytes": 233382,
+        "wasmSHA256": "94c5099abcc90dac81728320b9938865cd7cbd711f2ce500a63a7a98adfd3a78",
+        "xgoMs": 84.8,
+        "ixgoTotalMs": 303.1,
+        "wasmTotalMs": 88.2,
+        "ixgoMs": 241.6,
+        "wasmMs": 52.8,
+        "samples": [
+          {
+            "xgoMs": 83.9,
+            "ixgoTotalMs": 303.1,
+            "wasmTotalMs": 82.7,
+            "ixgoMs": 241.6,
+            "wasmMs": 50.8
+          },
+          {
+            "xgoMs": 87.5,
+            "ixgoTotalMs": 326.2,
+            "wasmTotalMs": 91.8,
+            "ixgoMs": 264.5,
+            "wasmMs": 52.8
+          },
+          {
+            "xgoMs": 84.8,
+            "ixgoTotalMs": 297.7,
+            "wasmTotalMs": 88.2,
+            "ixgoMs": 237.1,
+            "wasmMs": 54.1
+          }
+        ]
+      },
+      {
+        "id": "28741666",
+        "goBytes": 168439,
+        "goSHA256": "a423aed54425aa86ab59faf77d78b45c2351583215311982f92ea5c96e70473f",
+        "wasmBytes": 310032,
+        "wasmSHA256": "8e5c62ce3eeb50c17d9a38c184d27ae2d4122e3c830806c6a76eeece8c2b5e10",
+        "xgoMs": 574.7,
+        "ixgoTotalMs": 579.1,
+        "wasmTotalMs": 253.9,
+        "ixgoMs": 498.9,
+        "wasmMs": 212.2,
+        "samples": [
+          {
+            "xgoMs": 607,
+            "ixgoTotalMs": 592.2,
+            "wasmTotalMs": 252.1,
+            "ixgoMs": 513.5,
+            "wasmMs": 209.3
+          },
+          {
+            "xgoMs": 574.7,
+            "ixgoTotalMs": 570.1,
+            "wasmTotalMs": 253.9,
+            "ixgoMs": 485.2,
+            "wasmMs": 212.2
+          },
+          {
+            "xgoMs": 563.8,
+            "ixgoTotalMs": 579.1,
+            "wasmTotalMs": 271,
+            "ixgoMs": 498.9,
+            "wasmMs": 225.1
+          }
+        ]
+      },
+      {
+        "id": "376411458",
+        "goBytes": 5504,
+        "goSHA256": "1da591c69e0f1487293bac4d3666d02cb59fb9f4b5bd13f432019098293a85ee",
+        "wasmBytes": 72614,
+        "wasmSHA256": "04a4f2d2b8eabcc1eb294599700d66eb07ce2bb32c1606a3551da35479ade15f",
+        "xgoMs": 32.4,
+        "ixgoTotalMs": 243.6,
+        "wasmTotalMs": 56.8,
+        "ixgoMs": 164.5,
+        "wasmMs": 16.8,
+        "samples": [
+          {
+            "xgoMs": 33.4,
+            "ixgoTotalMs": 243.6,
+            "wasmTotalMs": 60.4,
+            "ixgoMs": 167.8,
+            "wasmMs": 17.3
+          },
+          {
+            "xgoMs": 32.2,
+            "ixgoTotalMs": 292,
+            "wasmTotalMs": 54.9,
+            "ixgoMs": 164.5,
+            "wasmMs": 15.7
+          },
+          {
+            "xgoMs": 32.4,
+            "ixgoTotalMs": 238.6,
+            "wasmTotalMs": 56.8,
+            "ixgoMs": 163.7,
+            "wasmMs": 16.8
+          }
+        ]
+      },
+      {
+        "id": "103746364",
+        "goBytes": 94533,
+        "goSHA256": "2e22787864a03a71067f30f8963fc47da04fc317ae96ce7525526aab84019dfa",
+        "wasmBytes": 325261,
+        "wasmSHA256": "ed710d4f8fb8e286a515d9012b12be42a61e7ec14bbefef1316dec54c5dc8d0e",
+        "xgoMs": 211.7,
+        "ixgoTotalMs": 286.9,
+        "wasmTotalMs": 137.6,
+        "ixgoMs": 224,
+        "wasmMs": 106,
+        "samples": [
+          {
+            "xgoMs": 221.1,
+            "ixgoTotalMs": 291.1,
+            "wasmTotalMs": 137.6,
+            "ixgoMs": 224,
+            "wasmMs": 106
+          },
+          {
+            "xgoMs": 208.4,
+            "ixgoTotalMs": 286.9,
+            "wasmTotalMs": 134.4,
+            "ixgoMs": 225.7,
+            "wasmMs": 103.7
+          },
+          {
+            "xgoMs": 211.7,
+            "ixgoTotalMs": 274.7,
+            "wasmTotalMs": 139.6,
+            "ixgoMs": 214.2,
+            "wasmMs": 108
+          }
+        ]
+      },
+      {
+        "id": "405198495",
+        "goBytes": 46871,
+        "goSHA256": "e6ae047c0b00b3fc2b298720df48dbb3031431a0968d8fc6bdbeaaa862404ac7",
+        "wasmBytes": 278389,
+        "wasmSHA256": "d4e35aad636c30700682d0deed6d347bc011515f0bde3fb42d3f77a2d70aef3a",
+        "xgoMs": 130.3,
+        "ixgoTotalMs": 408.2,
+        "wasmTotalMs": 141.9,
+        "ixgoMs": 329.9,
+        "wasmMs": 93.5,
+        "samples": [
+          {
+            "xgoMs": 127.3,
+            "ixgoTotalMs": 405.2,
+            "wasmTotalMs": 142.6,
+            "ixgoMs": 322.3,
+            "wasmMs": 95.8
+          },
+          {
+            "xgoMs": 130.3,
+            "ixgoTotalMs": 408.2,
+            "wasmTotalMs": 141.9,
+            "ixgoMs": 329.9,
+            "wasmMs": 93.5
+          },
+          {
+            "xgoMs": 130.4,
+            "ixgoTotalMs": 420,
+            "wasmTotalMs": 125.8,
+            "ixgoMs": 337.5,
+            "wasmMs": 81.8
+          }
+        ]
+      },
+      {
+        "id": "1052759656",
+        "goBytes": 44474,
+        "goSHA256": "ed754d39bdf08a0de863ad32929c3d6b94f47624a93439f1594149d1d14efc96",
+        "wasmBytes": 235723,
+        "wasmSHA256": "fc58b6593ee83289c259b8751f5b9cd9b062a1d7e6d4beee9345cf747f5b2151",
+        "xgoMs": 88.1,
+        "ixgoTotalMs": 331.9,
+        "wasmTotalMs": 86.8,
+        "ixgoMs": 268.1,
+        "wasmMs": 55.9,
+        "samples": [
+          {
+            "xgoMs": 84.6,
+            "ixgoTotalMs": 339.9,
+            "wasmTotalMs": 93.2,
+            "ixgoMs": 278,
+            "wasmMs": 62.1
+          },
+          {
+            "xgoMs": 88.1,
+            "ixgoTotalMs": 326.9,
+            "wasmTotalMs": 86.8,
+            "ixgoMs": 266.3,
+            "wasmMs": 55.9
+          },
+          {
+            "xgoMs": 96.8,
+            "ixgoTotalMs": 331.9,
+            "wasmTotalMs": 85.4,
+            "ixgoMs": 268.1,
+            "wasmMs": 54.3
+          }
+        ]
+      },
+      {
+        "id": "1249422784",
+        "goBytes": 32755,
+        "goSHA256": "5024a39a1f2a607b4298dcefdf793e19f18f430332f75788013576f83b9efa78",
+        "wasmBytes": 204494,
+        "wasmSHA256": "f059914107edf26e6731ff84d0db7bd3f7e4f729f4a0dcddcbc2550463504f67",
+        "xgoMs": 48.8,
+        "ixgoTotalMs": 190.2,
+        "wasmTotalMs": 54.6,
+        "ixgoMs": 146.1,
+        "wasmMs": 28.9,
+        "samples": [
+          {
+            "xgoMs": 48.8,
+            "ixgoTotalMs": 186,
+            "wasmTotalMs": 54.6,
+            "ixgoMs": 144.8,
+            "wasmMs": 28.9
+          },
+          {
+            "xgoMs": 49.1,
+            "ixgoTotalMs": 190.2,
+            "wasmTotalMs": 60.8,
+            "ixgoMs": 146.3,
+            "wasmMs": 28.7
+          },
+          {
+            "xgoMs": 48.2,
+            "ixgoTotalMs": 202.5,
+            "wasmTotalMs": 51.3,
+            "ixgoMs": 146.1,
+            "wasmMs": 30.3
+          }
+        ]
+      },
+      {
+        "id": "891470179",
+        "goBytes": 21472,
+        "goSHA256": "878f264f3b1c2678937014f0be9d4790a3bf54e037f8d1df6ca628d24a9fd088",
+        "wasmBytes": 161243,
+        "wasmSHA256": "4189c0497d440e69be25e5e2d8e66080ba94f3457ee7250ffccc0a893f5cc5a4",
+        "xgoMs": 60.2,
+        "ixgoTotalMs": 300.4,
+        "wasmTotalMs": 62.8,
+        "ixgoMs": 232.6,
+        "wasmMs": 31,
+        "samples": [
+          {
+            "xgoMs": 60.2,
+            "ixgoTotalMs": 301.4,
+            "wasmTotalMs": 64.4,
+            "ixgoMs": 232.6,
+            "wasmMs": 33.2
+          },
+          {
+            "xgoMs": 60.7,
+            "ixgoTotalMs": 300.4,
+            "wasmTotalMs": 61.6,
+            "ixgoMs": 238.8,
+            "wasmMs": 31
+          },
+          {
+            "xgoMs": 57.5,
+            "ixgoTotalMs": 291.8,
+            "wasmTotalMs": 62.8,
+            "ixgoMs": 227.2,
+            "wasmMs": 30.6
+          }
+        ]
+      }
+    ]
+  },
+  "idleConfig": {
+    "chrome": "158.0.8127.88",
+    "platform": "linux",
+    "headless": true,
+    "viewport": {
+      "width": 480,
+      "height": 360
+    },
+    "maxFPS": 90,
+    "targetFPS": 60,
+    "engine": {
+      "bytes": 32872915,
+      "sha256": "f9cf8153109c97af35ee456232419edf8ffe87d822398bf633a89028744e26cf"
+    },
+    "measuredAt": {
+      "ixgo": "2026-12-20T09:38:06.893Z",
+      "go2wasm": "2026-12-20T09:39:01.678Z"
+    },
+    "runner": "github-actions",
+    "runId": 50608287190,
+    "attempt": 1,
+    "warmupMs": 1000,
+    "windowMs": 3000
+  }
+}
