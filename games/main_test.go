@@ -61,8 +61,23 @@ func TestCompare(t *testing.T) {
 	}
 	z := zip.NewWriter(f)
 	for key, body := range map[string]string{
-		"main.spx":                       "onStart => { }\n",
-		"Ball.spx":                       "onStart => { show; penDown; wait 0; penUp }\n",
+		"main.spx": "onStart => { }\n",
+		"Ball.spx": `@procedure
+func inner(x int) {
+    wait 0
+    if x == 1 { stop ThisScript }
+    penDown
+}
+
+onStart => {
+    show
+    inner 1
+    penDown
+    penUp
+    stop ThisScript
+    penDown
+}
+`,
 		"assets/index.json":              `{"zorder":["Ball"]}`,
 		"assets/sprites/Ball/index.json": `{"costumes":[] }`,
 	} {

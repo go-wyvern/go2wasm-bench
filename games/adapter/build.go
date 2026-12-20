@@ -13,6 +13,7 @@ import (
 	"go/parser"
 	"go/token"
 	"strconv"
+	"strings"
 
 	"github.com/go-wyvern/go2wasm"
 )
@@ -108,15 +109,15 @@ func Sprites(src []byte) ([]string, error) {
 }
 
 // Compile links one game to its shared host and records the SPX sprite names.
-func Compile(host, src []byte, names []string, costumes [][]string) ([]byte, error) {
-	if len(names)+1 != len(costumes) {
+func Compile(host, src []byte, names []string, scene *Scene) ([]byte, error) {
+	if scene == nil || len(names)+1 != len(scene.Costumes) || len(names) != len(scene.Order) {
 		return nil, fmt.Errorf("inconsistent sprite metadata")
 	}
 	e := go2wasm.New()
 	e.Packages = map[string]map[string][]byte{spxPath: files("api", "visual"), spxPath + "/pkg/scratchcompat": files("compat", "selectors")}
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "package main\nimport %q\n", spxPath)
-	fmt.Fprintf(&b, "func init(){spx.Project(%#v,%#v)}\n", append([]string{""}, names...), costumes)
+	fmt.Fprintf(&b, "func init(){spx.Project(%#v,%#v)}\n", append([]string{""}, names...), scene.Costumes)
 	for _, n := range names {
 		if !token.IsIdentifier(n) {
 			return nil, fmt.Errorf("invalid sprite identifier %s", strconv.Quote(n))
@@ -130,7 +131,7 @@ func Compile(host, src []byte, names []string, costumes [][]string) ([]byte, err
 		fmt.Fprintf(&b, ",s%d *%s", i, n)
 	}
 	b.WriteString("){g.Game.Bind(0,nil)\n")
-	for i := range names {
+	for _, i := range scene.Order {
 		fmt.Fprintf(&b, "s%d.G2Register(%d)\n", i, i+1)
 	}
 	b.WriteString("g.MainEntry();spx.Begin()}\n")
@@ -154,8 +155,66 @@ func Compile(host, src []byte, names []string, costumes [][]string) ([]byte, err
 	return append(module, section...), nil
 }
 
-// adapt only changes the generated entry, receiver shims and constant
-// argument representation. Go positions can include XGo //line directives.
+// XGo emits a Procedure wrapper around each Scratch custom block. When
+// the entire decorated body is Stop(ThisScript), calling it is a no-op.
+// Elide only the wrapper's call, preserving evaluation of caller arguments.
+// Conditional stops and nested callbacks go through Procedure as usual.
+func emptyProcedures(file *ast.File, text func(ast.Node) string) map[*ast.CallExpr]bool {
+	singleCall := func(body *ast.BlockStmt) *ast.CallExpr {
+		if body == nil || len(body.List) == 0 || len(body.List) > 2 {
+			return nil
+		}
+		if len(body.List) == 2 {
+			if ret, ok := body.List[1].(*ast.ReturnStmt); !ok || len(ret.Results) != 0 {
+				return nil
+			}
+		}
+		if stmt, ok := body.List[0].(*ast.ExprStmt); ok {
+			c, _ := stmt.X.(*ast.CallExpr)
+			return c
+		}
+		return nil
+	}
+	methods := make(map[string]*ast.CallExpr)
+	for _, decl := range file.Decls {
+		f, ok := decl.(*ast.FuncDecl)
+		if !ok || f.Recv == nil || f.Type.Results != nil {
+			continue
+		}
+		recv := f.Recv.List[0]
+		if len(recv.Names) == 1 && recv.Names[0].Name == "this" {
+			methods[text(recv.Type)+"."+f.Name.Name] = singleCall(f.Body)
+		}
+	}
+	empty := make(map[*ast.CallExpr]bool)
+	for name, wrapper := range methods {
+		if wrapper == nil || text(wrapper.Fun) != "spx.Procedure" || len(wrapper.Args) != 1 {
+			continue
+		}
+		closure, ok := wrapper.Args[0].(*ast.FuncLit)
+		if !ok {
+			continue
+		}
+		call := singleCall(closure.Body)
+		recv, method, _ := strings.Cut(name, ".")
+		if call == nil || text(call.Fun) != "this._xgodeco_"+method {
+			continue
+		}
+		pure := true
+		for _, arg := range call.Args {
+			if _, ok := arg.(*ast.Ident); !ok {
+				pure = false
+			}
+		}
+		stop := methods[recv+"._xgodeco_"+method]
+		if pure && stop != nil && text(stop.Fun) == "this.Stop" && len(stop.Args) == 1 && text(stop.Args[0]) == "spx.ThisScript" {
+			empty[wrapper] = true
+		}
+	}
+	return empty
+}
+
+// Go positions can include XGo //line directives.
 func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 	set := token.NewFileSet()
 	file, err := parser.ParseFile(set, "main.go", src, parser.SkipObjectResolution)
@@ -169,6 +228,7 @@ func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 		start, end int
 		value      string
 	}
+	empty := emptyProcedures(file, text)
 	var edits []edit
 	change := func(n ast.Node, x string) {
 		edits = append(edits, edit{set.PositionFor(n.Pos(), false).Offset, set.PositionFor(n.End(), false).Offset, x})
@@ -183,6 +243,11 @@ func adapt(src []byte, helpers *bytes.Buffer) ([]byte, error) {
 			return true
 		}
 		switch text(sel) {
+		case "spx.Procedure":
+			if empty[c] {
+				change(c, "return")
+				return false
+			}
 		case "spx.XGot_Game_Main":
 			change(sel, "g2Main")
 		case "scratchcompat.ResolveCostumeIndex", "scratchcompat.SetVolume", "scratchcompat.ResolveBackdropIndex":

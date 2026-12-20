@@ -279,6 +279,18 @@ func parseFloat64(unk any) (float64, bool) {
 // parseNumber parses nonblank JavaScript numeric strings. Blank and invalid
 // text return (0, false), so arithmetic callers can still use the zero value.
 func parseNumber(value string) (float64, bool) {
+	// XGo emits many small numeric constants as Scratch strings. Decimal
+	// digits alone need neither Unicode trimming nor a floating-point parser.
+	if len(value) > 0 && len(value) <= 9 {
+		n, i := 0, 0
+		for i < len(value) && value[i] >= '0' && value[i] <= '9' {
+			n = n*10 + int(value[i]-'0')
+			i++
+		}
+		if i == len(value) {
+			return float64(n), true
+		}
+	}
 	value = trimNumberSpace(value)
 	switch value {
 	case "":
@@ -441,8 +453,28 @@ func (p *List) At(index int) Value {
 // IndexOf returns the zero-based position of the first occurrence of v in the list.
 // Returns listInvalid (-1) if v is not found.
 func (p *List) IndexOf(v any) int {
+	// Unwrap the search value once. For small integers, no other integer
+	// lies within the two-ULP tolerance. Retain the full comparison for
+	// large integers, mixed types, and wrapped list entries.
+	key := unwrapValue(v)
+	n, integer := key.(int)
+	small := integer && math.Abs(float64(n)) < 1<<51
 	for i, item := range p.data {
-		if Equal(item, v) {
+		if small {
+			switch x := item.(type) {
+			case int:
+				if x == n {
+					return i
+				}
+				continue
+			case string:
+				// An empty string is text, never a numeric zero.
+				if x == "" {
+					continue
+				}
+			}
+		}
+		if equalUnwrapped(unwrapValue(item), key) {
 			return i
 		}
 	}
@@ -547,7 +579,10 @@ func CompareExact(v1, v2 any) int {
 // Numeric comparisons involving NaN return false.
 // Value operands are unwrapped once.
 func Equal(v1, v2 any) bool {
-	v1, v2 = unwrapValue(v1), unwrapValue(v2)
+	return equalUnwrapped(unwrapValue(v1), unwrapValue(v2))
+}
+
+func equalUnwrapped(v1, v2 any) bool {
 	if n1, n2, ok := comparisonNumbers(v1, v2); ok {
 		return nearlyEqual(n1, n2)
 	}
@@ -620,8 +655,13 @@ func comparisonNumbers(v1, v2 any) (float64, float64, bool) {
 }
 
 func comparisonNumber(value any) (float64, bool) {
-	if text, ok := value.(string); ok {
-		return parseNumber(text)
+	switch n := value.(type) {
+	case int:
+		return float64(n), true
+	case float64:
+		return n, true
+	case string:
+		return parseNumber(n)
 	}
 	return toFloat64(value)
 }

@@ -114,7 +114,7 @@ func measure(file string, host []byte, runs int, out string) Game {
 		g.WasmStatus = "invalid_sprites"
 		return g
 	}
-	costumes, err := adapter.CostumeNames(file, names)
+	scene, err := adapter.ReadScene(file, names)
 	if err != nil {
 		g.WasmStatus = "invalid_costumes"
 		return g
@@ -122,7 +122,7 @@ func measure(file string, host []byte, runs int, out string) Game {
 	var module []byte
 	g.WasmMS, g.WasmStatus, g.WasmReason = sample(runs, func() (func(), error) {
 		var err error
-		module, err = adapter.Compile(host, src, names, costumes)
+		module, err = adapter.Compile(host, src, names, scene)
 		return nil, err
 	})
 	if g.WasmStatus != "ok" {

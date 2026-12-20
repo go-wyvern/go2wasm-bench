@@ -90,12 +90,16 @@ var originals []*SpriteImpl
 var names []string
 var costumes [][]string
 
-func Project(n []string, c [][]string) { names = n; costumes = c }
+func Project(n []string, c [][]string) {
+	names = n
+	costumes = c
+	originals = make([]*SpriteImpl, len(n))
+}
 func (p *SpriteImpl) Bind(i int, f func(int)) {
 	p.a = host.Get(i)
 	p.clone = f
 	if p.a.Proto == i {
-		originals = append(originals, p)
+		originals[i] = p
 		p.volume = 100
 	}
 }
@@ -171,6 +175,7 @@ var warp int
 type task struct {
 	owner                 *host.Actor
 	actorEpoch, gameEpoch int
+	procedures            int
 }
 
 var active task
@@ -181,7 +186,7 @@ func begin(owner *host.Actor, fn func()) {
 	if stopped || owner.Dead {
 		return
 	}
-	active = task{owner, owner.Epoch, gameEpoch}
+	active = task{owner: owner, actorEpoch: owner.Epoch, gameEpoch: gameEpoch}
 	warp = 0
 	fn()
 }
@@ -219,8 +224,27 @@ func Sched() {
 		next()
 	}
 }
-func Warp(fn func())      { warp++; fn(); warp-- }
-func Procedure(fn func()) { fn() }
+func Warp(fn func()) { warp++; fn(); warp-- }
+
+// SPX scopes stop-this-script to the innermost custom procedure. Its
+// depth follows the task across waits, independently of other scripts.
+type procedureStop struct{}
+
+func Procedure(fn func()) {
+	depth := active.procedures
+	mode := warp
+	active.procedures++
+	defer func() {
+		active.procedures = depth
+		warp = mode
+		if r := recover(); r != nil {
+			if _, stopped := r.(procedureStop); !stopped {
+				panic(r)
+			}
+		}
+	}()
+	fn()
+}
 func Forever(fn func()) {
 	for {
 		fn()
@@ -263,6 +287,10 @@ func (p *SpriteImpl) Timer() float64 { return host.Clock() - timer }
 func (p *SpriteImpl) ResetTimer()    { timer = host.Clock() }
 func (p *SpriteImpl) Stop(kind int) {
 	switch kind {
+	case ThisScript:
+		if active.procedures != 0 {
+			panic(procedureStop{})
+		}
 	case OtherScriptsInSprite:
 		p.a.Epoch++
 		if active.owner == p.a {

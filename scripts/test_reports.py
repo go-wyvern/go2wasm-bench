@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import runpy
 import shutil
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -51,6 +52,30 @@ def timed_copy(folder, *, change_inputs=False):
 
 
 class Reports(unittest.TestCase):
+    def test_hosted_bundle_contains_assets_and_compiled_guest_only(self):
+        games = Path(__file__).resolve().parents[1] / "games"
+        with patch.object(sys, "path", [str(games), *sys.path]):
+            player = runpy.run_path(str(games / "static.py"))
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source, guest, target = root / "g.xbp", root / "game.wasm", root / "g.zip"
+            guest.write_bytes(bytes.fromhex("0061736d01000000"))
+            with zipfile.ZipFile(source, "w") as z:
+                z.writestr("main.spx", "private")
+                z.writestr("main.go", "private")
+                z.writestr("assets/index.json", '{"maxFPS":30}')
+                z.writestr("assets/sprites/A/costume.png", b"image")
+            player["bundle"](target, source, guest)
+            player["check_bundle"](target)
+            with zipfile.ZipFile(target) as z:
+                self.assertEqual(set(z.namelist()), {"game.wasm", "assets/index.json", "assets/sprites/A/costume.png"})
+                self.assertEqual(z.read("game.wasm"), guest.read_bytes())
+                self.assertEqual(json.loads(z.read("assets/index.json"))["maxFPS"], 90)
+            with zipfile.ZipFile(source, "a") as z:
+                z.writestr("assets/foo.spx", "private")
+            with self.assertRaises(ValueError):
+                player["bundle"](root / "bad.zip", source, guest)
+
     def test_game_report_follows_the_favorite_manifest(self):
         check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_games"]
         with tempfile.TemporaryDirectory() as work, patch.dict(check.__globals__, ROOT=Path(work)):

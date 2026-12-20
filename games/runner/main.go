@@ -24,6 +24,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	goflag "flag"
 	"fmt"
 	"sync/atomic"
 	"syscall/js"
@@ -153,6 +154,11 @@ func ispxStart(args []js.Value) any {
 		defer preparation.Cancel()
 		// XGot_Game_Main returns after the SPX engine has unlinked the game.
 		defer closeGuest()
+		// SPX registers its flags on every project load. Stop and Start share
+		// this Go runtime, so give each exclusive run its own flag set.
+		previous := goflag.CommandLine
+		goflag.CommandLine = goflag.NewFlagSet(previous.Name(), previous.ErrorHandling())
+		defer func() { goflag.CommandLine = previous }()
 		if err := runGuest(); err != nil {
 			reportRuntimeError(err)
 		}
@@ -291,6 +297,9 @@ func isJSNil(value js.Value) bool {
 // reportRuntimePanic must be deferred directly by the asynchronous entry point.
 func reportRuntimePanic(operation string) {
 	if r := recover(); r != nil {
+		if engine.IsAbortThreadError(r) {
+			return
+		}
 		reportRuntimeError(fmt.Errorf("%s exited with panic: %v", operation, r))
 	}
 }

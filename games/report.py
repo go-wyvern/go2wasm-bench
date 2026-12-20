@@ -134,7 +134,7 @@ def merge(compiled, original, replacement, web, build):
                     measuredAt={"ixgo": original["measuredAt"], "go2wasm": replacement["measuredAt"]})
     public = {key: compiled[key] for key in ("go", "spx", "ixgo", "go2wasm", "platform",
                                               "runs", "compilerCommitTime")}
-    return {**public, "hosts": hosts, "runtimeConfig": settings, "games": games}
+    return {**public, "targetOrder": "front-to-back", "hosts": hosts, "runtimeConfig": settings, "games": games}
 
 
 def publish(folder, report, payload):

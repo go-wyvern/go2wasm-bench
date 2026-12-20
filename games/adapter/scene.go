@@ -9,9 +9,40 @@ import (
 	"strings"
 )
 
-// CostumeNames returns the stage backdrops followed by each sprite's costumes
-// in the supplied registration order. Only index.json entries are read.
-func CostumeNames(xbp string, names []string) ([][]string, error) {
+// Scene keeps the XGo slot numbers independent from the startup order.
+type Scene struct {
+	Costumes [][]string
+	Order    []int
+}
+
+// SPX v4.0.4 sinksInTargetOrder visits sprites from front to back,
+// then any unlisted targets, then the stage. A z-order may also contain
+// non-sprite entries (e.g. monitors).
+func targetOrder(names []string, z []any) []int {
+	ids := make(map[string]int, len(names))
+	for i, name := range names {
+		ids[name] = i
+	}
+	order := make([]int, 0, len(names))
+	appendSprite := func(name string) {
+		if i, ok := ids[name]; ok {
+			order = append(order, i)
+			delete(ids, name)
+		}
+	}
+	for i := len(z) - 1; i >= 0; i-- {
+		if name, ok := z[i].(string); ok {
+			appendSprite(name)
+		}
+	}
+	for _, n := range names {
+		appendSprite(n)
+	}
+	return order
+}
+
+// ReadScene reads only index.json entries from the archive.
+func ReadScene(xbp string, names []string) (*Scene, error) {
 	paths := make([]string, len(names)+1)
 	paths[0] = "assets/index.json"
 	for i, name := range names {
@@ -36,7 +67,7 @@ func CostumeNames(xbp string, names []string) ([][]string, error) {
 	}
 
 	remaining := int64(128 << 20)
-	result := make([][]string, len(paths))
+	result := &Scene{Costumes: make([][]string, len(paths))}
 	for i, name := range paths {
 		f := indexes[name]
 		if f == nil || !f.Mode().IsRegular() {
@@ -60,17 +91,21 @@ func CostumeNames(xbp string, names []string) ([][]string, error) {
 		}
 		remaining -= int64(len(data))
 
-		var index struct{ Backdrops, Costumes []struct{ Name string } }
+		var index struct {
+			ZOrder              []any
+			Backdrops, Costumes []struct{ Name string }
+		}
 		if err := json.Unmarshal(data, &index); err != nil {
 			return nil, fmt.Errorf("index %q: %w", name, err)
 		}
 		items := index.Costumes
 		if i == 0 {
 			items = index.Backdrops
+			result.Order = targetOrder(names, index.ZOrder)
 		}
-		result[i] = make([]string, len(items))
+		result.Costumes[i] = make([]string, len(items))
 		for j, item := range items {
-			result[i][j] = item.Name
+			result.Costumes[i][j] = item.Name
 		}
 	}
 	return result, nil
