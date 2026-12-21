@@ -58,7 +58,17 @@ def mirror(run, artifact, profile):
                 if info.file_size > 8 << 20:
                     raise ValueError("oversized result")
                 (folder / name).write_bytes(z.read(info))
-        if summarize(folder, sha) != json.loads((folder / "summary.json").read_text()):
+        downloaded_summary = json.loads((folder / "summary.json").read_text())
+        expected_summary = summarize(folder, sha)
+        # New benchmark artifacts carry the exact bench checkout as
+        # provenance. Keep validating the ordinary summary fields while
+        # allowing this additive metadata field.
+        if downloaded_summary.get("benchSHA") is not None:
+            if not re.fullmatch("[0-9a-f]{40}", downloaded_summary["benchSHA"]):
+                raise ValueError("invalid bench SHA in summary")
+            downloaded_summary = dict(downloaded_summary)
+            downloaded_summary.pop("benchSHA")
+        if expected_summary != downloaded_summary:
             raise ValueError("the summary does not match the downloaded data")
         meta = dict(id=run["id"], date=run["created_at"], platform="linux/amd64",
                     attempt=run["run_attempt"], conclusion=run["conclusion"])
