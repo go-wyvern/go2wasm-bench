@@ -82,13 +82,11 @@ function fixture(onUpdate) {
   }
   const win = {
     document: { getElementById: () => ({getContext: () => gl}) },
-    ispx_guest_updates: 0,
     gdspx_dispatch(event) { return event }
   }
   const frames = []
   const cleanup = monitorFrames(win, time => frames.push(time), onUpdate)
   function tick() {
-    win.ispx_guest_updates++
     assert.equal(win.gdspx_dispatch('OnEngineUpdate'), 'OnEngineUpdate')
   }
   return { gl, win, tick, frames, cleanup }
@@ -109,7 +107,7 @@ test('count completed updates independently of canvas submissions', () => {
   assert.equal(updates, 2)
 })
 
-test('only count output with a new engine update and guest tick', () => {
+test('only count output after a completed engine update', () => {
   const {gl, win, tick, frames} = fixture()
   assert.equal(gl.drawArrays(), gl)
   tick()
@@ -120,7 +118,7 @@ test('only count output with a new engine update and guest tick', () => {
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, {})
   gl.blitFramebuffer()
   gl.drawArrays()
-  win.gdspx_dispatch('OnEngineUpdate')
+  win.gdspx_dispatch('Other')
   gl.drawArrays()
   assert.equal(frames.length, 1)
   tick()
@@ -129,16 +127,16 @@ test('only count output with a new engine update and guest tick', () => {
   assert.ok(frames[1] >= frames[0])
 })
 
-test('ignore hidden or failed frames and restore methods on disposal', () => {
+test('ignore hidden or context-lost frames and restore methods on disposal', () => {
   const {gl, win, tick, frames, cleanup} = fixture()
   win.document.hidden = true
   tick()
   gl.drawArrays()
   win.document.hidden = false
-  win.ispx_guest_error = true
+  gl.isContextLost = () => true
   tick()
   gl.drawArrays()
-  win.ispx_guest_error = false
+  gl.isContextLost = () => false
   tick()
   gl.drawArrays()
   assert.equal(frames.length, 1)

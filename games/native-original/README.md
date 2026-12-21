@@ -2,6 +2,8 @@
 
 The [pinned SPX checkout](../spx-revision) builds the original [pkg/ispx](https://github.com/go-wyvern/spx/tree/dev/pkg/ispx) through `cmd/ispx/build.sh --go2wasm`. This directory builds the XGo-generated games against that exact Host. The Guest registers its main function with `exec.Register`. The original `ispx.Run` calls it on the same goroutine used by the Web bridge.
 
+Browser timing callbacks live in [instrumentation/timing.go](instrumentation/timing.go). The benchmark build stages a temporary copy of the pinned SPX command and package with that file. The stock SPX build has no timing callbacks. The player and the FPS runner use the same benchmark Host. The runner observes SPX replay ticks, engine updates, game activity and WebGL submissions through the existing Web APIs.
+
 For routine ispx changes, use Favorite 30746682 only. Run from the bench root with clean compiler and SPX checkouts. Set `work` to a directory containing `manifest.csv` and `xbp/30746682.xbp`. Use a fresh output directory for each build.
 
 ```sh

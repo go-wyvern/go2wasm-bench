@@ -92,15 +92,14 @@ async function verify() {
   const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
   for (const module of [full, lite]) {
     delete global.ispx_build
-    await initializeOriginalHost(module)
-    assert(global.ispx_host.memory instanceof WebAssembly.Memory)
-    assert(global.ispx_host.__indirect_function_table instanceof WebAssembly.Table)
+    const {exports} = await initializeOriginalHost(module)
+    assert(exports.memory instanceof WebAssembly.Memory)
+    assert(exports.__indirect_function_table instanceof WebAssembly.Table)
     assert.equal(global.ispx_compile, undefined)
     const result = global.ispx_build({...source, ...indexes})
     assert.ifError(result)
     // Bundled Wasm takes priority, even when project sources are invalid.
     assert.ifError(global.ispx_build({...indexes, 'main.spx': Buffer.from('?'), 'game.wasm': guest}))
-    assert.equal(global.ispx_guest_updates, 0)
   }
   console.log('Verified direct source build and full/lite guest loading')
 }

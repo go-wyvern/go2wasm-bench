@@ -82,8 +82,6 @@ func buildGuest(wasm []byte) error {
 		return fmt.Errorf("missing game entry")
 	}
 	current = s
-	js.Global().Set("ispx_guest_updates", 0)
-	js.Global().Set("ispx_guest_error", false)
 	return nil
 }
 func closeGuest() {
@@ -177,7 +175,6 @@ func (g *stage) start() {
 		h.Call("SetLevelTime", clock.TimeSinceLevelLoad())
 		g.input()
 		dispatch(1, dt)
-		js.Global().Set("ispx_guest_updates", h.Call("Updates"))
 	}
 }
 

@@ -106,7 +106,10 @@ def runtime(row, compiled, replacement):
         return {"status": status}
     if compiled != "ok":
         raise ValueError(f"{row['id']}: runtime success without a successful build")
-    counters = ["frames", "updates"] + (["guestUpdates"] if replacement else [])
+    counters = ["frames", "updates"]
+    # Archived reports can include the old dispatcher counter.
+    if replacement and "guestUpdates" in row:
+        counters.append("guestUpdates")
     if (any(type(row[k]) is not int or row[k] <= 0 for k in counters)
             or row["maxFPS"] != 90 or not positive(row["elapsedMs"]) or not positive(row["fps"])
             or not math.isclose(row["fps"], 1000 * row["frames"] / row["elapsedMs"],
@@ -137,10 +140,7 @@ def runtime(row, compiled, replacement):
         steps = row["updates"]
         if (not replay or steps != row["lastTick"] - row["firstDraw"]
                 or count > steps or len(samples) != steps or not all(map(positive, samples))
-                # The original Host dispatches two observable guest updates
-                # around an engine tick, so its diagnostic can legitimately
-                # report two guest updates per logical step.
-                or (replacement and not count <= row["guestUpdates"] <= steps * 2)
+                or ("guestUpdates" in row and not count <= row["guestUpdates"] <= steps * 2)
                 or not positive(duration) or not math.isclose(sum(samples), duration, abs_tol=0.01)
                 or not math.isclose(row["logicHz"], 1000 * steps / duration)
                 or not math.isclose(row["simulationSpeed"], row["logicHz"] * replay["fixedTimestep"])):

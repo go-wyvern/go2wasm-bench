@@ -2,7 +2,6 @@
 """Serve the local SPX 4.0.4 release, XBP archives and optional Wasm builds."""
 
 import argparse
-import base64
 import csv
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -52,15 +51,15 @@ def runtime_archive(archive):
 
 
 def game_bundle(archive, build, game):
-    """Append only to the in-memory copy. The stock loader forwards JSON to ispx."""
-    pair = {"guest": base64.b64encode(local_file(build, game + ".wasm").read_bytes()).decode("ascii")}
+    """Attach the binary guest to an in-memory copy of the XBP."""
+    guest = local_file(build, game + ".wasm").read_bytes()
     with runtime_archive(archive) as stream:
         data = BytesIO(stream.read())
     with zipfile.ZipFile(data) as source:
         if {"go2wasm.json", "game.wasm", "host.wasm"}.intersection(source.namelist()):
             raise ValueError("Use the original XBP without prebuilt modules")
     with zipfile.ZipFile(data, "a", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as out:
-        out.writestr("go2wasm.json", json.dumps(pair))
+        out.writestr("game.wasm", guest)
     data.seek(0)
     return data
 

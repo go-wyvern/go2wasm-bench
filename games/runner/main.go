@@ -320,7 +320,6 @@ func reportRuntimePanic(operation string) {
 // reportRuntimeError reports a runtime error to JavaScript and requests a reset.
 func reportRuntimeError(err error) {
 	js.Global().Get("console").Call("error", err.Error())
-	js.Global().Set("ispx_guest_error", true)
 	js.Global().Call("gdspx_ext_on_runtime_panic", err.Error())
 	js.Global().Call("gdspx_ext_request_reset", 1)
 }

@@ -607,6 +607,8 @@ class Reports(unittest.TestCase):
         self.assertEqual(measurement["logicHz"], 40)
         validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_gameplay"]
         case = dict(id="257", replay=source, runtime={"ixgo": measurement})
+        self.assertEqual(convert(dual, "ok", True), measurement)
+        # Older reports still validate their extra counter when present.
         convert(dict(dual, guestUpdates=3), "ok", True)
         for invalid in (2, 9):
             with self.assertRaises(ValueError):
@@ -632,7 +634,7 @@ class Reports(unittest.TestCase):
             with self.assertRaises(ValueError):
                 convert(dict(timed, updatesMs=costs), "ok", False)
         ix = convert(sample, "ok", False)
-        guest = convert(dict(sample, guestUpdates=4), "ok", True)
+        guest = convert(sample, "ok", True)
         game = dict(row, runtime=dict(ixgo=ix, go2wasm=guest), replay=source)
         check(game, replay=True)
         for change in [dict(lastTick=9), dict(firstDraw=7), dict(intervals=[10, 19, 20, 30])]:
