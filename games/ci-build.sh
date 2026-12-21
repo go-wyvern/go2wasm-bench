@@ -42,9 +42,7 @@ mkdir -p "$out"
 # original SPX and scratchcompat packages plus the original pkg/ispx lifecycle.
 export GO2WASM_COMPILER_DIR="$compiler" GO2WASM_RUNNER_BENCH=1
 go test -tags go2wasm_wide ./native-original
-host_started=$(python3 -c 'import time; print(time.time_ns()//1000000)')
 sh "$bench/games/native-original/build.sh" "$out"
-host_elapsed=$(($(python3 -c 'import time; print(time.time_ns()//1000000)')-host_started))
 test -s "$out/ispx.wasm"
 test -s "$out/native.js" && test -s "$out/javascript.js"
 
@@ -80,10 +78,9 @@ native_status=$?
 set -e
 test -s "$native_json"
 
-python3 - "$native_json" "$out" "$bench" "$compiler" "$host_elapsed" <<'PY'
+python3 - "$native_json" "$out" "$bench" "$compiler" <<'PY'
 import hashlib, json, os, pathlib, subprocess, sys
 report_path, out, bench, compiler = map(pathlib.Path, sys.argv[1:5])
-host_ms = sys.argv[5]
 report = json.loads(report_path.read_text())
 host = out / 'ispx.wasm'
 def artifact(path):
@@ -96,6 +93,8 @@ def commit_time(path, sha):
 required = ['native.js','javascript.js','compiler.worker.js','compare.js','compare.worker.js',
             'original-host.js','ixcompiler.wasm','compiler_exec.js']
 metadata = json.loads((out / 'ispx.wasm.build.json').read_text())
+if metadata['host'] != artifact(host) or metadata['host'] != report['provenance']['host']:
+    raise ValueError('SPX Host differs between build, Guest compilation and packaging')
 if metadata['spxVersion'] != os.environ['SPX_WEB_VERSION'] or metadata['spxVersion'] != report['spx']:
     raise ValueError('SPX Host bindings and Web release must match')
 report['go2wasm'] = git_sha(compiler)
@@ -108,8 +107,8 @@ report['provenance'] = {
     'spxSHA': git_sha(os.environ['GO2WASM_SPX_DIR']),
     'spxVersion': metadata['spxVersion'],
     'hostBuildPath': 'cmd/ispx/build.sh --go2wasm',
-    'host': artifact(host),
-    'hostCompileMS': float(host_ms),
+    'host': metadata['host'],
+    'hostCompileMS': metadata['hostCompileMS'],
     'hostBuildTags': metadata['hostBuildTags'],
     'hostPackages': metadata['hostPackages'],
     'buildCommand': 'GO2WASM_SPX_DIR=<spx-checkout> bash games/ci-build.sh <compiler-checkout> <work> <compiler-sha>',

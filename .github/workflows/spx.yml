@@ -56,13 +56,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - name: Build original SPX Host, browser compilers and reference Guests
         env:
           GO2WASM_SPX_DIR: ${{ github.workspace }}/spx
         run: bash games/ci-build.sh compiler "$RUNNER_TEMP/spx" "$COMPILER_SHA"
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
       - name: Exercise build, run and rebuild on the same SPX Host
         run: node spx/cmd/ispx/tests/go2wasm.mjs "$RUNNER_TEMP/spx/payload/build"
       - name: Verify original SPX web release
