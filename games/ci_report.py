@@ -1,6 +1,7 @@
 """Validate raw Chromium shards before publishing one commit's compact SPX report."""
 from contextlib import redirect_stdout
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import sys
 from statistics import median
 
 from report import MANIFEST, index, merge, module
+from session import forward_guest
 
 ROUNDS = ("", "-2", "-3")
 
@@ -82,6 +84,9 @@ def combine(folder, sha, run_id, attempt):
             raise ValueError(f"browser did not load the expected {key}")
 
     previous = {"ixgo": {}, "go2wasm": {}}
+    game_js = (payload / "web/game.js").read_bytes()
+    ixgo_js = hashlib.sha256(game_js).hexdigest()
+    go2wasm_js = hashlib.sha256(forward_guest(game_js.decode()).encode()).hexdigest()
 
     # The reusable workflow checks out the bench revision in the report job.
     # When supplied, this binds the self-reported provenance to that checkout
@@ -94,6 +99,8 @@ def combine(folder, sha, run_id, attempt):
         left, right = (join(parts, name + suffix, ids, previous[name]) for name in ("ixgo", "go2wasm"))
         if right["player"] != "native":
             raise ValueError("expected a direct SPX host")
+        if left.get("gameJSSHA256") != ixgo_js or right.get("gameJSSHA256") != go2wasm_js:
+            raise ValueError("unexpected game.js for ixgo or go2wasm")
         for player in (left, right):
             if (player["platform"] != "linux" or player["protocol"] != "spx-input-replay-v1"
                     or player["headless"] is not True

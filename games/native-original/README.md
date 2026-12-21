@@ -2,7 +2,9 @@
 
 The [pinned SPX checkout](../spx-revision) builds the original [pkg/ispx](https://github.com/go-wyvern/spx/tree/dev/pkg/ispx) through `cmd/ispx/build.sh --go2wasm`. This directory builds the XGo-generated games against that exact Host. The Guest registers its main function with `exec.Register`. The original `ispx.Run` calls it on the same goroutine used by the Web bridge.
 
-SPX writes only `ispx.wasm`. The [bench build](build-host.cjs) uses Node.js to time the SPX build, inspect the resulting `go2wasm.link` section and record the host SHA-256, size, Web version, build tags and shared packages in `ispx.wasm.build.json`. It copies the selected compiler's `web/javascript.js` and the selected SPX checkout's `cmd/ispx/web/go2wasm.js` as `javascript.js` and `native.js`. The host timer excludes inspection and packaging.
+SPX writes only `ispx.wasm`. The [bench build](build-host.cjs) uses Node.js to time the SPX build, inspect the resulting `go2wasm.link` section and record the host SHA-256, size, Web version, build tags and shared packages in `ispx.wasm.build.json`. It stages the compiler's `web/javascript.js` and [bench's Web loader](../player/native.js). The host timer excludes inspection and packaging.
+
+The go2wasm player, browser benchmark and local server use the [same filter](../session.py) in the v4.0.4 release's `game.js`. It forwards `.spx`, `.json` and the exact root path `game.wasm` to `ispx_build`. SPX gives the binary priority. The benchmark verifies the original release on disk, prepares the go2wasm copy in memory before Chrome starts, and checks the JavaScript hashes for both players. The ixgo runner keeps the release filter.
 
 Browser timing callbacks live in [instrumentation/timing.go](instrumentation/timing.go). The benchmark build stages a temporary copy of the pinned SPX command and package with that file. The stock SPX build has no timing callbacks. The player and the FPS runner use the same benchmark Host. The runner observes SPX replay ticks, engine updates, game activity and WebGL submissions through the existing Web APIs.
 

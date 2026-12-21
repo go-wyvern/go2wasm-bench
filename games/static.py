@@ -11,6 +11,7 @@ import zipfile
 
 from prepare import INDEX, MANIFEST, configure
 from serve import WEB_FILES, local_file
+from session import forward_guest
 
 SUFFIXES = {".json", ".png", ".svg", ".ttf", ".otf", ".wav", ".mp3"}
 
@@ -49,11 +50,7 @@ def build_static(web, xbp, build, output, ids):
         src = local_file(build if name == "ispx.wasm" else web, name)
         shutil.copyfile(src, output / name)
     player = output / "game.js"
-    old = """path.endsWith('.json')"""
-    js = player.read_text()
-    if js.count(old) != 1:
-        raise ValueError("Expected SPX 4.0.4 game.js")
-    player.write_text(js.replace(old, old + ' || path === "game.wasm"'))
+    player.write_text(forward_guest(player.read_text(encoding="utf-8")), encoding="utf-8")
     shutil.copyfile(Path(__file__).parent / "adapter" / "LICENSE.spx", output / "LICENSE.spx")
     (output / "NOTICE.txt").write_text(
         "SPX Web runtime 4.0.4, https://github.com/goplus/spx (Apache-2.0).\n"

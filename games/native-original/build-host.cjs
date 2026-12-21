@@ -7,7 +7,7 @@ const path = require('node:path')
 const { performance } = require('node:perf_hooks')
 
 const [script, out] = process.argv.slice(2)
-const { GO2WASM_SPX_DIR, GO2WASM_COMPILER_DIR, SPX_WEB_VERSION, SPX_ISPX_TAGS } = process.env
+const { GO2WASM_COMPILER_DIR, SPX_WEB_VERSION, SPX_ISPX_TAGS } = process.env
 const started = performance.now()
 execFileSync('bash', [script, '--go2wasm'], {
   stdio: 'inherit', env: { ...process.env, SPX_ISPX_OUT: out }
@@ -35,5 +35,5 @@ const record = {
   host: { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
 }
 fs.copyFileSync(path.join(GO2WASM_COMPILER_DIR, 'web/javascript.js'), path.join(out, 'javascript.js'))
-fs.copyFileSync(path.join(GO2WASM_SPX_DIR, 'cmd/ispx/web/go2wasm.js'), path.join(out, 'native.js'))
+fs.copyFileSync(path.join(__dirname, '../player/native.js'), path.join(out, 'native.js'))
 fs.writeFileSync(path.join(out, 'ispx.wasm.build.json'), JSON.stringify(record) + '\n')

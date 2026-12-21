@@ -369,6 +369,7 @@ class Reports(unittest.TestCase):
                 '<script src="go.wasm.exec.js"></script><script src="game.js"></script>'
             )
             (root / "game.js").write_text(
+                """if (path.endsWith(".spx") || path.endsWith('.json')) {}\n"""
                 "const logicReady = !this.workerMode && !this.minigameMode "
                 "? fetch(this.wasmURL('ispx.wasm')) : null;\n"
                 "fetch(this.assetURLs[this.packName]); await fetch(url); fetch(other);\n"
@@ -398,6 +399,7 @@ class Reports(unittest.TestCase):
             self.assertEqual(html.count("native.js"), 1)
             self.assertLess(html.index("game.js"), html.index("native.js"))
             script = (root / "game.js").read_text()
+            self.assertEqual(script.count('path === "game.wasm"'), 1)
             self.assertEqual(script.count("this.config.fetchAsset || fetch"), 3)
             self.assertIn("fetch(other)", script)
             with zipfile.ZipFile(assets / "72.zip") as z:

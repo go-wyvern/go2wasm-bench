@@ -7,6 +7,7 @@ const http = require('node:http')
 const path = require('node:path')
 const { once } = require('node:events')
 const { createHash } = require('node:crypto')
+const { execFileSync } = require('node:child_process')
 
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
@@ -47,7 +48,7 @@ function inspect(file) {
   return { sha: sha256(bytes), size: bytes.length }
 }
 
-// Keep the release constant across both players, including the JS loader and engine.
+// Verify the complete stock release before preparing the go2wasm runner.
 const files = [
   'capture.js', 'engine.apple-touch-icon.png', 'engine.audio.position.worklet.js',
   'engine.audio.worklet.js', 'engine.icon.png', 'engine.js', 'engine.png', 'engine.wasm',
@@ -71,6 +72,10 @@ if (values.native) {
   for (const file of ['javascript.js', 'native.js']) release[file] = inspect(path.join(runtime, file))
 }
 const host = values.native ? ispx : guestDir && inspect(path.join(guestDir, 'host.wasm'))
+// Apply the same game.js filter as Pages once, before starting Chrome.
+const gameJS = values.native && execFileSync('python3', [
+  path.join(__dirname, '../session.py'), path.join(runtime, 'game.js')
+])
 
 // The SPX Web loader accepts a binary game.wasm in the project archive.
 // Keep the original XBP and the release on disk unchanged.
@@ -98,23 +103,23 @@ const serve = http.createServer((req, res) => {
       req.headers.host !== '127.0.0.1:' + serve.address().port ||
       !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return res.writeHead(404).end()
   const file = name === 'game.zip' ? path.join(corpus, selected + '.xbp') : path.join(runtime, name)
-  const archive = name === 'game.zip' && prepared?.archive
+  const override = name === 'game.js' ? gameJS : name === 'game.zip' && prepared?.archive
   const stat = fs.statSync(file, { throwIfNoEntry: false })
   if (!stat?.isFile()) return res.writeHead(404).end()
   res.writeHead(200, {
-    'Content-Type': mime[path.extname(name)], 'Content-Length': archive?.length ?? stat.size,
+    'Content-Type': mime[path.extname(name)], 'Content-Length': override?.length ?? stat.size,
     'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
     'Content-Security-Policy': "connect-src 'self' blob: data:",
     'Cache-Control': 'no-store'
   })
-  if (archive) return res.end(archive)
+  if (override) return res.end(override)
   const stream = fs.createReadStream(file)
   stream.on('error', () => res.destroy())
   res.on('close', () => stream.destroy())
   stream.pipe(res)
 })
 
-// Executed entirely inside the official runner. No edits to the game or the runtime files.
+// Executed inside the release runner. The source archives and release stay intact on disk.
 async function measure({ gameId, warmupMs, windowMs, native, source, replay, capture, pointer, replayTimeout }) {
   const pause = ms => new Promise(r => setTimeout(r, ms))
   const canvas = document.getElementById('game-canvas')
@@ -502,6 +507,7 @@ async function run() {
       ...(original ? { ixgo: 'v1.2.6', go: 'go1.26.5', target: 'js/wasm' }
         : { player: values.native ? 'native' : 'replacement', hostBytes: host.size, hostSHA256: host.sha }),
       ispxBytes: ispx.size, ispxSHA256: ispx.sha, engineBytes: engine.size, engineSHA256: engine.sha,
+      gameJSSHA256: gameJS ? sha256(gameJS) : release['game.js'].sha,
       ...(values.native ? {nativeSHA256:release['native.js'].sha, javascriptSHA256:release['javascript.js'].sha} : {}),
       chrome: browser.version(), platform: process.platform, headless,
       viewport, ...timing, measuredAt: new Date().toISOString(), games: []

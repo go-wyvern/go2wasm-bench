@@ -1,4 +1,5 @@
 """Validate repeated Chrome samples and the statistics carried to Pages."""
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -71,6 +72,12 @@ class ReplayTests(unittest.TestCase):
             manifest.write_text("id,suite\n9,favorite\n")
             build = root / "payload/build"
             build.mkdir(parents=True)
+            web = root / "payload/web"
+            web.mkdir()
+            js = """if (path.endsWith(".spx") || path.endsWith('.json')) {}"""
+            (web / "game.js").write_text(js)
+            hashes = {"ixgo": hashlib.sha256(js.encode()).hexdigest(),
+                      "go2wasm": hashlib.sha256(js.replace(") {", ' || path === "game.wasm") {').encode()).hexdigest()}
             sha = "a" * 40
             (build / "compiled.json").write_text(json.dumps({"go2wasm": sha}))
             shard = root / "parts" / f"spx-part-{sha}-60-0"
@@ -81,7 +88,8 @@ class ReplayTests(unittest.TestCase):
                        viewport=dict(width=480, height=360), games=[dict(id="9", input={"fixedTimestep": 1 / 60})])
             for n, suffix in enumerate(("", "-2", "-3")):
                 for engine in ("ixgo", "go2wasm"):
-                    (shard / f"{engine}{suffix}.json").write_text(json.dumps(dict(raw, measuredAt=str(n))))
+                    (shard / f"{engine}{suffix}.json").write_text(json.dumps(
+                        dict(raw, measuredAt=str(n), gameJSSHA256=hashes[engine])))
             with patch("ci_report.MANIFEST", manifest), patch("ci_report.module", return_value={"sha256": "h"}), \
                     patch("ci_report.merge", side_effect=self.trials) as merge:
                 result = combine(root, sha, 42, 1)
@@ -90,8 +98,11 @@ class ReplayTests(unittest.TestCase):
                 self.assertNotIn("runtime30", result["games"][0])
                 self.assertNotIn("replay30", result["games"][0])
                 self.assertEqual(merge.call_count, 3)
+                (shard / "ixgo.json").write_text(json.dumps(dict(raw, measuredAt="0", gameJSSHA256=hashes["go2wasm"])))
+                with self.assertRaisesRegex(ValueError, "unexpected game.js"):
+                    combine(root, sha, 42, 1)
                 raw["games"][0]["input"]["fixedTimestep"] = 1 / 30
-                (shard / "ixgo.json").write_text(json.dumps(dict(raw, measuredAt="0")))
+                (shard / "ixgo.json").write_text(json.dumps(dict(raw, measuredAt="0", gameJSSHA256=hashes["ixgo"])))
                 with self.assertRaisesRegex(ValueError, "mismatched 60 Hz"):
                     combine(root, sha, 42, 1)
 
