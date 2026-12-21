@@ -88,7 +88,7 @@ def download(selection, destination):
     matches = [item for item in artifacts if item.get("name") == name and not item.get("expired")]
     if len(matches) != 1:
         raise ValueError(f"expected one live {name} artifact in run {run}")
-    extract_safe(api(f"artifacts/{int(matches[0]['id'])}/zip", binary=True), destination)
+    extract_safe(api(f"actions/artifacts/{int(matches[0]['id'])}/zip", binary=True), destination)
 
 
 def digest(path):
