@@ -14,7 +14,13 @@ SECTIONS = ("runNs", "examplesNs", "packagesMs")
 
 def verified(folder, sha):
     report = summarize(folder, sha)
-    if report != json.loads((folder / "summary.json").read_text()):
+    downloaded = json.loads((folder / "summary.json").read_text())
+    if downloaded.get("benchSHA") is not None:
+        if not re.fullmatch("[0-9a-f]{40}", downloaded["benchSHA"]):
+            raise ValueError("invalid bench SHA in summary")
+        downloaded = dict(downloaded)
+        downloaded.pop("benchSHA")
+    if report != downloaded:
         raise ValueError(f"{sha} does not match the raw reports")
     return report
 
