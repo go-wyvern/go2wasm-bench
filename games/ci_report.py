@@ -60,7 +60,13 @@ def replay_medians(reports):
 def combine(folder, sha, run_id, attempt):
     payload = folder / "payload"
     build = payload / "build"
-    compiled = json.loads((payload / "compiled.json").read_text())
+    compiled_path = payload / "compiled.json"
+    if not compiled_path.is_file():
+        # The original Host/Guest builder keeps all build products under the
+        # uploaded payload/build directory. Accept the historical top-level
+        # location as well so the report always consumes that exact artifact.
+        compiled_path = build / "compiled.json"
+    compiled = json.loads(compiled_path.read_text())
     if compiled["go2wasm"] != sha:
         raise ValueError("unexpected compiler revision")
 
