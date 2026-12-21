@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: benchmark-pages
@@ -62,7 +63,6 @@ jobs:
           set -eu
           bundles="$RUNNER_TEMP/favorite"
           mkdir -p "$bundles" public/play
-          compiler=432d0cfb4c74c13f91d17e4ffb7367e737d2a57c
           gh release download spx-favorite-ad57f77 -p 'favorite-*.zip' -p 'scripts.zip' --dir "$bundles"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/favorite.sha256")
           while read -r digest archive; do
@@ -70,20 +70,17 @@ jobs:
           done < games/favorite.sha256
           test -f public/play/ispx.wasm
           test -f public/play/index.html
-          # The release supplies the engine, scripts and assets. Rebuild both
-          # sides of the shared ABI before generating the catalog or Worker.
+          # The SPX browser run is the source of truth for the Host/Guests.
+          # Download the exact successful build artifact used for its report;
+          # never rebuild the page with the historical scene adapter here.
           work="$RUNNER_TEMP/spx-player"
-          mkdir -p "$work"
+          mkdir -p "$work/payload"
+          selection=$(python3 -B scripts/spx_artifact.py select .)
+          compiler=$(printf '%s' "$selection" | jq -r .compiler)
+          python3 -B scripts/spx_artifact.py download "$selection" "$work/payload"
+          python3 -B scripts/spx_artifact.py verify "$selection" "$work/payload/build"
           python3 -B games/restore.py "$bundles" "$work/xbp"
-          (
-            cd games
-            export GOTOOLCHAIN=go1.26.0 GOWORK=off
-            test "$(go list -m -f '{{.Version}}' github.com/go-wyvern/go2wasm | cut -d- -f3)" = "${compiler:0:12}"
-            mkdir -p "$work/build"
-            sh webcompiler/build.sh "$work/build"
-            CGO_ENABLED=1 go run -tags go2wasm_wide . -host "$work/build/ispx-lite.wasm" -xbp "$work/xbp" -out "$work/build" > "$work/reference.json"
-          )
-          python3 -B games/static.py --install-player public/play "$compiler" "$work/build"
+          python3 -B games/static.py --install-player public/play "$compiler" "$work/payload/build"
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/scripts.sha256")
       - uses: actions/setup-node@v6
         if: steps.save.outputs.publish == 'true'

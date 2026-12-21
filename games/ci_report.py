@@ -79,6 +79,13 @@ def combine(folder, sha, run_id, attempt):
 
     previous = {"ixgo": {}, "go2wasm": {}}
 
+    # The reusable workflow checks out the bench revision in the report job.
+    # When supplied, this binds the self-reported provenance to that checkout
+    # instead of accepting a stale or locally fabricated bench SHA.
+    bench_sha = os.environ.get("SPX_BENCH_SHA")
+    if bench_sha is not None and (len(bench_sha) != 40 or any(c not in "0123456789abcdef" for c in bench_sha)):
+        raise ValueError("invalid SPX_BENCH_SHA")
+
     def measure(hz, suffix):
         left, right = (join(parts(hz), name + suffix, ids, previous[name]) for name in ("ixgo", "go2wasm"))
         if right["player"] != "native":
@@ -92,7 +99,7 @@ def combine(folder, sha, run_id, attempt):
             if (not a.get("input") or a["input"] != b.get("input")
                     or a["input"]["fixedTimestep"] != 1 / hz):
                 raise ValueError(f"{a['id']}: missing or mismatched {hz} Hz replay")
-        return merge(compiled, left, right, payload / "web", build, browser)
+        return merge(compiled, left, right, payload / "web", build, browser, bench_sha)
 
     # Verify every raw trial before selecting medians, including both outliers.
     report = replay_medians([measure(60, suffix) for suffix in ROUNDS])

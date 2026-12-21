@@ -15,6 +15,16 @@ from browser_builds import HEAP_FIELDS, check_heap, check_material_pixels, valid
 
 MANIFEST = Path(__file__).resolve().parents[1] / "corpus" / "manifest.csv"
 ORIGINAL = "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
+ORIGINAL_ARCHITECTURE = "original-spx-host-guest-v1"
+ORIGINAL_HOST_PACKAGES = frozenset({
+    "github.com/goplus/spx/v4",
+    "github.com/goplus/spx/v4/pkg/scratchcompat",
+    "github.com/goplus/spx/v4/go2wasmrunneroriginal/control",
+})
+ORIGINAL_ARTIFACT_FILES = frozenset({
+    "native.js", "javascript.js", "compiler.worker.js", "compare.js",
+    "compare.worker.js", "original-host.js", "ixcompiler.wasm", "compiler_exec.js",
+})
 
 
 def module(path, *sources):
@@ -38,6 +48,47 @@ def index(report, ids, label):
 
 def positive(value):
     return type(value) in (int, float) and math.isfinite(value) and value > 0
+
+
+def artifact(path):
+    data = path.read_bytes()
+    return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def original_provenance(compiled, build, bench_sha=None):
+    """Bind original-package results to the checkout and actual build inputs."""
+    provenance = compiled.get("provenance", {})
+    if (provenance.get("architecture") != ORIGINAL_ARCHITECTURE
+            or provenance.get("compilerSHA") != compiled["go2wasm"]
+            or not re.fullmatch("[a-f0-9]{40}", provenance.get("benchSHA", ""))
+            or (bench_sha is not None and provenance["benchSHA"] != bench_sha)
+            or set(provenance.get("hostPackages", [])) != ORIGINAL_HOST_PACKAGES
+            or set(provenance.get("hostBuildTags", [])) != {"go2wasm_wide", "ispx_bench"}
+            or not positive(provenance.get("hostCompileMS"))
+            or not all(isinstance(provenance.get(k), str) and provenance[k].strip()
+                       for k in ("buildCommand", "goVersion", "compileTimingScope"))):
+        raise ValueError("expected the validated original-SPX compiler and bench build configuration")
+    host = module(build / "ispx.wasm")
+    if provenance.get("host") != host:
+        raise ValueError("original-SPX Host size or SHA-256 differs from build provenance")
+    for game in compiled["games"]:
+        if game.get("xgoStatus") != "ok":
+            continue
+        source = artifact(build / (game["id"] + ".go"))
+        if source != {"bytes": game.get("goBytes"), "sha256": game.get("goSHA256")}:
+            raise ValueError(f"{game['id']}: generated Go differs from build provenance")
+        if game.get("wasmStatus") == "ok":
+            guest = module(build / (game["id"] + ".wasm"))
+            if guest != {"bytes": game.get("wasmBytes"), "sha256": game.get("wasmSHA256")}:
+                raise ValueError(f"{game['id']}: Guest differs from build provenance")
+    files = provenance.get("artifactFiles", {})
+    if not isinstance(files, dict) or not ORIGINAL_ARTIFACT_FILES <= files.keys():
+        raise ValueError("original-SPX build provenance is missing runtime artifacts")
+    for name, expected in files.items():
+        if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name)
+                or artifact(build / name) != expected):
+            raise ValueError("original-SPX runtime artifact differs from build provenance: " + str(name))
+    return dict(provenance)
 
 
 def runtime(row, compiled, replacement):
@@ -117,7 +168,7 @@ def runtime(row, compiled, replacement):
     return result
 
 
-def merge(compiled, original, replacement, web, build, browser):
+def merge(compiled, original, replacement, web, build, browser, bench_sha=None):
     sha = compiled["go2wasm"]
     if (not re.fullmatch("[a-f0-9]{40}", sha)
             or not positive(compiled.get("compilerCommitTime"))):
@@ -141,12 +192,21 @@ def merge(compiled, original, replacement, web, build, browser):
         raise ValueError("expected matching browser settings and FPS protocol")
     engine = module(web / "engine.wasm", (original, "engine"), (replacement, "engine"))
     ixgo = module(web / "ispx.wasm", (original, "ispx"))
-    player_path = build / "ispx-lite.wasm"
-    if not player_path.exists():  # Standalone runtime-only builds and older reports.
-        player_path = build / "ispx.wasm"
+    provenance = original_provenance(compiled, build, bench_sha) if "provenance" in compiled else None
+    player_path = build / "ispx.wasm"
+    if provenance is None and (build / "ispx-lite.wasm").exists():
+        # Preserve historical scene-player reports. New original-package
+        # measurements must use the full Host, even if a stale lite file exists.
+        player_path = build / "ispx-lite.wasm"
     go2wasm = module(player_path, (replacement, "ispx"))
     if ixgo["sha256"] != ORIGINAL or go2wasm["sha256"] == ORIGINAL:
         raise ValueError("expected original ixgo and replacement go2wasm ispx.wasm")
+    if provenance is not None and replacement["player"] != "native":
+        raise ValueError("original-SPX measurements require the direct Host/Guest player")
+    if provenance is not None:
+        for key, name in (("nativeSHA256", "native.js"), ("javascriptSHA256", "javascript.js")):
+            if replacement.get(key) != provenance["artifactFiles"][name]["sha256"]:
+                raise ValueError("browser did not load the original-SPX runtime artifact: " + name)
     # A direct host owns the whole player. Historical reports recorded
     # the embedded scene separately from the Go toolchain player.
     if replacement["player"] == "native":
@@ -174,7 +234,8 @@ def merge(compiled, original, replacement, web, build, browser):
     for key in ids:
         fields = ("id", "suite", "sourceBytes", "duplicateScripts", "xgoStatus",
                   "goBytes", "goSHA256", "wasmStatus",
-                  "wasmReason", "wasmBytes")
+                  "wasmReason", "wasmBytes", "xgoMS", "prepareMS", "compileMS",
+                  "preparedMS", "nativeIXGoMS")
         game = {k: builds[key][k] for k in fields if k in builds[key]}
         # A row in the paired report requires three successful interpreter builds.
         game["ixgoStatus"] = "ok"
@@ -214,6 +275,8 @@ def merge(compiled, original, replacement, web, build, browser):
                                               "compilerCommitTime")}
     result = {**public, "runs": browser["runs"], "targetOrder": "front-to-back", "hosts": hosts,
               "runtimeConfig": settings, "games": games, "browserCompile": browser}
+    if provenance is not None:
+        result["provenance"] = provenance
     validate_builds(result)
     return result
 

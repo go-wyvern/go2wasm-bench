@@ -133,7 +133,12 @@ def player_catalog(player, commit, data):
     """Show browser measurements only for the exact released host and guest."""
     if not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("expected a full go2wasm commit ID")
-    path = data / "games.json"
+    # SPX gameplay reports are authoritative for the native Host and Guests.
+    # Fall back to the compiler report for historical pages that predate the
+    # original-SPX Host/Guest workflow.
+    path = data / "runner-games" / (commit + ".json")
+    if not path.is_file():
+        path = data / "games.json"
     report = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     lite = player / "ispx-lite.wasm"
     host = (lite if lite.is_file() else player / "ispx.wasm").read_bytes()
@@ -172,9 +177,17 @@ def install_player(player, commit, build=None):
             bundle(new, path, local_file(build, key + ".wasm"))
             check_bundle(new)
             new.replace(path)
-        for name in ("ispx.wasm", "ispx-lite.wasm", "javascript.js", "native.js",
-                     "compiler_exec.js", "compiler.worker.js", "compare.js", "compare.worker.js"):
-            shutil.copyfile(local_file(build, name), player / name)
+        for name in ("ispx.wasm", "javascript.js", "native.js", "compiler_exec.js",
+                     "compiler.worker.js", "compare.js", "compare.worker.js", "original-host.js"):
+            source = build / name
+            # Historical builds do not have the original-host helper. New
+            # original-SPX artifacts include it and are checked before install.
+            if source.is_file():
+                shutil.copyfile(source, player / name)
+        # The original Host is also valid for the precompiled player. Keep the
+        # historical URL so existing pages and bookmarks continue to work.
+        lite = build / "ispx-lite.wasm"
+        shutil.copyfile(lite if lite.is_file() else build / "ispx.wasm", player / "ispx-lite.wasm")
     catalog = player_catalog(player, commit, here.parent / "data")
     if not (player / "lab.html").exists():
         shutil.copyfile(player / "index.html", player / "lab.html")

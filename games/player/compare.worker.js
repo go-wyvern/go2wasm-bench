@@ -3,9 +3,6 @@
 self.onmessage = async ({data}) => {
   try {
     const {module, stage, input} = data
-    self.benchStage = stage
-    self.scripts = input.scripts
-    self.indexes = input.indexes
     self.source = input.source
     if (stage === 'ixgo') {
       // The independent ixgo control is compiled by the Go toolchain.
@@ -14,9 +11,18 @@ self.onmessage = async ({data}) => {
       const go = new Go()
       await go.run(await WebAssembly.instantiate(module, go.importObject))
     } else {
-      const {instantiateHost} = await import('./javascript.js')
-      const host = await instantiateHost(module, {javascript:true})
-      host.exports.main()
+      const {initializeOriginalHost, compilerResult} = await import('./original-host.js')
+      await initializeOriginalHost(module)
+      if (stage === 'xgo') {
+        const result = compilerResult(self.go2wasm_transpile_bench(input.scripts))
+        self.source = result.source
+        self.elapsed = result.elapsedMS
+      } else {
+        self.setupMs = compilerResult(self.go2wasm_prepare_bench())
+        const result = compilerResult(self.go2wasm_compile_bench(input.source))
+        self.guest = result.wasm
+        self.elapsed = result.compileMS
+      }
     }
     if (self.buildError) throw Error(self.buildError)
     if (!(self.elapsed > 0)) throw Error('Missing build time')

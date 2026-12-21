@@ -120,6 +120,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/summary.py out "$COMPILER_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          bench_sha=$(git rev-parse HEAD)
+          jq --arg bench "$bench_sha" '. + {benchSHA: $bench}' out/summary.json > out/summary.json.tmp
+          mv out/summary.json.tmp out/summary.json
           echo "sha=$(jq -r .sha out/summary.json)" >> "$GITHUB_OUTPUT"
           echo "run=$(jq -r '.run | "\(.passed)/\(.eligible)"' out/summary.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
@@ -143,3 +146,13 @@ jobs:
       - name: Enforce the suite checks after preserving the diagnostics
         if: needs.survey.result != 'success'
         run: exit 1
+      - name: Enforce the four compatibility suites
+        run: |
+          set -euo pipefail
+          jq -e '
+            .run.passed == .run.eligible and
+            .compile.passed == .compile.eligible and
+            .examples.passed == .examples.eligible and
+            .stdlib.failed == 0 and
+            .stdlib.passed == .stdlib.eligible
+          ' out/summary.json

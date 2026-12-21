@@ -38,12 +38,12 @@ jobs:
           cache-dependency-path: |
             compiler/go.sum
             games/go.sum
-            games/runner/go.sum
+            games/runner-original/go.sum
       - name: Restore checksummed Favorite projects
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx"
-      - name: Build both browser compilers, replacement player and reference guests
+      - name: Build original SPX Host, browser compilers and reference Guests
         run: bash games/ci-build.sh compiler "$RUNNER_TEMP/spx" "$COMPILER_SHA"
       - name: Verify original SPX web release
         run: |
@@ -56,7 +56,8 @@ jobs:
         with:
           name: spx-build-${{ inputs.compiler }}
           path: ${{ runner.temp }}/spx/payload
-          retention-days: 1
+          # Pages installs the exact Host and Guests that produced the report.
+          retention-days: 30
           overwrite: true
           compression-level: 1
           if-no-files-found: error
@@ -123,6 +124,8 @@ jobs:
           pattern: spx-part-${{ inputs.compiler }}-*
           path: ${{ runner.temp }}/spx/parts
       - name: Verify replay samples and publish the 54 game medians
+        env:
+          SPX_BENCH_SHA: ${{ inputs.revision }}
         run: python3 -B games/ci_report.py "$RUNNER_TEMP/spx" "$COMPILER_SHA"
       - uses: actions/upload-artifact@v7
         with:

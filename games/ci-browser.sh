@@ -24,7 +24,7 @@ if [[ "$hz" == 60 ]]; then
     node games/browser/compile.cjs "$web" "$work/xbp" "$build" "$out/browser.json" "$2"
 fi
 cp -R "$web" "$work/replacement"
-cp "$build/ispx-lite.wasm" "$work/replacement/ispx.wasm"
+cp "$build/ispx.wasm" "$work/replacement/ispx.wasm"
 cp "$build/native.js" "$build/javascript.js" "$work/replacement/"
 # Start a fresh Chrome process for each engine and round. Keep paired
 # replays on this runner and reverse the order in round two.

@@ -497,6 +497,7 @@ async function run() {
       ...(original ? { ixgo: 'v1.2.6', go: 'go1.26.5', target: 'js/wasm' }
         : { player: values.native ? 'native' : 'replacement', hostBytes: host.size, hostSHA256: host.sha }),
       ispxBytes: ispx.size, ispxSHA256: ispx.sha, engineBytes: engine.size, engineSHA256: engine.sha,
+      ...(values.native ? {nativeSHA256:release['native.js'].sha, javascriptSHA256:release['javascript.js'].sha} : {}),
       chrome: browser.version(), platform: process.platform, headless,
       viewport, ...timing, measuredAt: new Date().toISOString(), games: []
     }

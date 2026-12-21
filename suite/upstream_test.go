@@ -219,6 +219,10 @@ func upstreamCase(t *testing.T, size, runNS *string, action, dir, name string, s
 	e.Output = &out
 	files := map[string][]byte{name: src}
 	if action == "compile" {
+		// The fixtures are selected for Go's js/wasm target, whose language
+		// int is 64 bits. Compile-only cases include layouts wider than the
+		// physical linear memory; keep the source and eligibility unchanged.
+		e.IntBits = 64
 		// The standalone SDK requires an entry point even for a library.
 		// Leave the test source intact and never run its initializers.
 		files["go2wasm_probe.go"] = []byte("package " + f.Name.Name + "\nfunc Go2wasmCompileProbe() {}\n")

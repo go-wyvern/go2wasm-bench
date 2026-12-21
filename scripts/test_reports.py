@@ -79,6 +79,58 @@ def zipped(report):
 
 
 class Reports(unittest.TestCase):
+    def test_original_host_guest_provenance_rejects_old_or_tampered_artifacts(self):
+        from report import original_provenance
+
+        with tempfile.TemporaryDirectory() as tmp:
+            build = Path(tmp)
+            host = b"\0asm\x01\0\0\0host"
+            guest = b"\0asm\x01\0\0\0guest"
+            source = b"package main\n"
+            (build / "ispx.wasm").write_bytes(host)
+            (build / "1.wasm").write_bytes(guest)
+            (build / "1.go").write_bytes(source)
+            names = ("native.js", "javascript.js", "compiler.worker.js", "compare.js",
+                     "compare.worker.js", "original-host.js", "ixcompiler.wasm", "compiler_exec.js")
+            for name in names:
+                (build / name).write_bytes(name.encode())
+
+            def digest(data):
+                return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+            provenance = {
+                "architecture": "original-spx-host-guest-v1",
+                "benchSHA": "b" * 40,
+                "compilerSHA": "a" * 40,
+                "host": digest(host),
+                "hostPackages": ["github.com/goplus/spx/v4",
+                                 "github.com/goplus/spx/v4/pkg/scratchcompat",
+                                 "github.com/goplus/spx/v4/go2wasmrunneroriginal/control"],
+                "hostBuildTags": ["go2wasm_wide", "ispx_bench"],
+                "hostCompileMS": 1.0,
+                "buildCommand": "games/ci-build.sh compiler work sha",
+                "goVersion": "go1.26.0",
+                "compileTimingScope": "original guest compiler",
+                "artifactFiles": {name: digest((build / name).read_bytes()) for name in names},
+            }
+            compiled = {
+                "go2wasm": "a" * 40,
+                "games": [{"id": "1", "xgoStatus": "ok", "goBytes": len(source),
+                           "goSHA256": hashlib.sha256(source).hexdigest(),
+                           "wasmStatus": "ok", "wasmBytes": len(guest),
+                           "wasmSHA256": hashlib.sha256(guest).hexdigest()}],
+                "provenance": provenance,
+            }
+            self.assertEqual(original_provenance(compiled, build, "b" * 40), provenance)
+            for name in ("1.wasm", "native.js", "ispx.wasm"):
+                original = (build / name).read_bytes()
+                (build / name).write_bytes(original + b"tampered")
+                with self.assertRaises(ValueError):
+                    original_provenance(compiled, build, "b" * 40)
+                (build / name).write_bytes(original)
+            with self.assertRaises(ValueError):
+                original_provenance(compiled, build, "c" * 40)
+
     def test_incomplete_failed_matrix_does_not_block_publication(self):
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w") as z:
