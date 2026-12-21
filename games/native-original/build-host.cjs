@@ -20,11 +20,10 @@ if (sections.length !== 1) throw Error('Expected one go2wasm.link section in isp
 const host = JSON.parse(new TextDecoder().decode(sections[0]))
 const hostPackages = [
   'github.com/goplus/spx/v4',
-  'github.com/goplus/spx/v4/pkg/scratchcompat',
-  'github.com/go-wyvern/go2wasm/exec'
+  'github.com/goplus/spx/v4/pkg/scratchcompat'
 ]
 if (host.kind !== 'host' || host.path !== hostPackages[0] || !hostPackages.every(p => host.packages?.[p])) {
-  throw Error('Expected an SPX host sharing SPX, scratchcompat and go2wasm/exec')
+  throw Error('Expected an SPX host sharing SPX and scratchcompat')
 }
 if (host.groupSize !== 4096) throw Error('Expected a go2wasm_wide host')
 const record = {

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/go-wyvern/go2wasm/compiler"
-	"github.com/go-wyvern/go2wasm/exec"
 )
 
 func main() {
@@ -64,7 +63,7 @@ func buildGuests(output, guestDir, one string) error {
 		if err != nil {
 			return err
 		}
-		files := map[string][]byte{"xgo_autogen.go": source, "go2wasm_entry.go": GuestEntry()}
+		files := map[string][]byte{"xgo_autogen.go": source}
 		started := time.Now()
 		guest, err := compiler.New().CompileGuest(files, host)
 		if err != nil {
@@ -78,5 +77,3 @@ func buildGuests(output, guestDir, one string) error {
 	}
 	return nil
 }
-
-func GuestEntry() []byte { return []byte(exec.WebEntry) }

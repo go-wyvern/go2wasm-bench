@@ -1,6 +1,6 @@
 # Original SPX Host and Guest builds
 
-The [pinned SPX checkout](../spx-revision) builds the original [pkg/ispx](https://github.com/go-wyvern/spx/tree/dev/pkg/ispx) through `cmd/ispx/build.sh --go2wasm`. This directory builds the XGo-generated games against that exact Host. The Guest registers its main function with `exec.Register`. The original `ispx.Run` calls it on the same goroutine used by the Web bridge.
+The [pinned SPX checkout](../spx-revision) builds the original [pkg/ispx](https://github.com/go-wyvern/spx/tree/dev/pkg/ispx) through `cmd/ispx/build.sh --go2wasm`. This directory builds the XGo-generated games against that exact Host. The Guest compiler takes only `xgo_autogen.go` and exports the Go function handle for `main` as `__go2wasm_main`. The original `ispx.Run` calls it on the Web bridge goroutine.
 
 SPX writes only `ispx.wasm`. The [bench build](build-host.cjs) uses Node.js to time the SPX build, inspect the resulting `go2wasm.link` section and record the host SHA-256, size, Web version, build tags and shared packages in `ispx.wasm.build.json`. It stages the compiler's `web/javascript.js` and [bench's Web loader](../player/native.js). The host timer excludes inspection and packaging.
 

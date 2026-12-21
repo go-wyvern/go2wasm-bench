@@ -76,7 +76,10 @@ async function verify() {
       const result = await receive(id)
       assert.ifError(result.error)
       assert(WebAssembly.validate(result.guest))
-      const script = contract(await WebAssembly.compile(result.guest))
+      const module = await WebAssembly.compile(result.guest)
+      assert(WebAssembly.Module.exports(module).some(e => e.kind === 'global' && e.name === '__go2wasm_main'),
+        'Missing guest main handle for '+id)
+      const script = contract(module)
       assert.equal(script.kind, 'guest')
       for (const key of ['version','groupSize','path','id']) assert.equal(script[key], host[key])
       assert(guest.equals(result.guest), 'Worker output differs from the released guest '+id)

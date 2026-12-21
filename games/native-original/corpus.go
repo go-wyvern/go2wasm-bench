@@ -157,7 +157,7 @@ func buildCIGame(file, hostFile, output string) (row corpusGame, err error) {
 	if err != nil {
 		return row, err
 	}
-	files := map[string][]byte{"xgo_autogen.go": source, "go2wasm_entry.go": GuestEntry()}
+	files := map[string][]byte{"xgo_autogen.go": source}
 	started = time.Now()
 	cold, err := compiler.New().CompileGuest(files, host)
 	row.NativeCompileMS = millisecondsSince(started)

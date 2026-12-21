@@ -20,7 +20,6 @@ ORIGINAL_ARCHITECTURE = "original-spx-host-guest-v1"
 ORIGINAL_HOST_PACKAGES = frozenset({
     "github.com/goplus/spx/v4",
     "github.com/goplus/spx/v4/pkg/scratchcompat",
-    "github.com/go-wyvern/go2wasm/exec",
 })
 ORIGINAL_ARTIFACT_FILES = frozenset({
     "native.js", "javascript.js", "compiler.worker.js", "compare.js",
