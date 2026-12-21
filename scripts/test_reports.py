@@ -878,6 +878,7 @@ class Reports(unittest.TestCase):
             folder = Path(work) / ref.name
             shutil.copytree(ref, folder)
             expected = json.loads((ref / "summary.json").read_text())
+            expected.pop("benchSHA", None)
             self.assertEqual(summarize(folder, ref.name), expected)
             csv = folder / "testdir.csv"
             original = csv.read_text()

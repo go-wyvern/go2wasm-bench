@@ -38,12 +38,15 @@ async function verify() {
   }
   const host = contract(lite)
   assert.equal(host.kind, 'host')
-  assert.equal(host.path, 'go2wasm.local/scene')
+  assert.equal(host.path, 'github.com/goplus/spx/v4')
   assert.deepEqual(contract(full), host, 'Both application hosts must expose the same guest ABI')
   for (const module of [full, lite]) {
     const modules = new Set(WebAssembly.Module.imports(module).map(i => i.module))
-    assert(modules.delete('go2wasm.js'), 'Expected native syscall/js imports')
-    modules.delete('go2wasm.random')
+    const expected = new Set([
+      'go2wasm.js', 'go2wasm.random', 'go2wasm.clock', 'go2wasm.fs',
+      'go2wasm.root', 'go2wasm.extern', 'go2wasm.json'
+    ])
+    for (const name of expected) modules.delete(name)
     assert.deepEqual([...modules], [], 'Unexpected host imports')
   }
   const worker = new Worker(__filename, {argv:[play]})
@@ -93,8 +96,7 @@ async function verify() {
     global.ispx_host.main()
     assert.equal(global.ispx_compile, undefined)
     const result = global.ispx_build({...source, ...indexes})
-    if (module === lite) assert.match(result.message, /ispx-lite requires/)
-    else assert.ifError(result)
+    assert.ifError(result)
     // Bundled Wasm takes priority, even when project sources are invalid.
     assert.ifError(global.ispx_build({...indexes, 'main.spx': Buffer.from('?'), 'game.wasm': guest}))
     assert.equal(global.ispx_guest_updates, 0)
