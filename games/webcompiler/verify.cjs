@@ -7,6 +7,8 @@ const {on} = require('node:events')
 const {pathToFileURL} = require('node:url')
 const {Worker, isMainThread, parentPort} = require('node:worker_threads')
 const play = path.resolve(process.argv[2])
+const one = process.argv[3]
+if (one !== undefined && !/^\d+$/.test(one)) throw Error('Expected a numeric game ID')
 const file = name => path.join(play, name)
 const read = name => fs.readFileSync(file(name))
 
@@ -65,9 +67,9 @@ async function verify() {
     // A failed project must not poison the next one in a reusable Worker.
     worker.postMessage({id:'invalid', scripts:'{', indexes:{}})
     assert((await receive('invalid')).error)
-    // The layer count in 976295365 exceeds int32. The frontend must preserve
-    // the desktop source until the guest adapter lowers the layer operation.
-    for (const id of ['257','30746682','976295365','257']) {
+    // The layer count in 976295365 exceeds int32. Verify the 64-bit host
+    // and the desktop compiler produce identical guests.
+    for (const id of one ? Array(4).fill(one) : ['257','30746682','976295365','257']) {
       const {scripts, indexes, guest} = project(id)
       worker.postMessage({id, scripts, indexes})
       for (const step of ['xgo','scene','wasm']) await receive(id, step)
@@ -86,7 +88,7 @@ async function verify() {
   }
 
   const {initializeOriginalHost} = await import(pathToFileURL(file('original-host.js')))
-  const {scripts, indexes, guest} = project('257')
+  const {scripts, indexes, guest} = project(one || '257')
   const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
   for (const module of [full, lite]) {
     delete global.ispx_build

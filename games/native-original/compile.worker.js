@@ -20,7 +20,6 @@ self.onmessage = async ({data: {module, backend, source}}) => {
         do { const b = n & 127; n = Math.floor(n / 128); bytes.push(b | (n ? 128 : 0)) } while (n)
         return bytes
       }
-      self.ispx_host_metadata = metadata
       self.ispx_host_interface = new Uint8Array([
         0, 97, 115, 109, 1, 0, 0, 0,
         0, ...leb(1 + name.length + metadata.length), name.length, ...name, ...metadata

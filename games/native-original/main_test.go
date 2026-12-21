@@ -8,30 +8,28 @@ import (
 	"github.com/go-wyvern/go2wasm"
 )
 
-func TestOriginalGuestEntryUsesHostQueue(t *testing.T) {
-	spx := os.Getenv("GO2WASM_SPX_DIR")
-	if spx == "" {
-		t.Fatal("set GO2WASM_SPX_DIR to the pinned go-wyvern/spx checkout")
+func TestOriginalGuestEntryRegistersMainForRun(t *testing.T) {
+	compiler := os.Getenv("GO2WASM_COMPILER_DIR")
+	if compiler == "" {
+		t.Fatal("set GO2WASM_COMPILER_DIR to the compiler checkout")
 	}
-	source, err := os.ReadFile(filepath.Join(spx, "cmd/ispx/go2wasm/control/control.go"))
+	source, err := os.ReadFile(filepath.Join(compiler, "exec/entry.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	const execPath = "github.com/go-wyvern/go2wasm/exec"
 	e := go2wasm.New()
 	e.IntBits = 64
-	e.Packages = map[string]map[string][]byte{controlPath: {"control.go": source}}
+	e.Packages = map[string]map[string][]byte{execPath: {"entry.go": source, "test.go": []byte(`package exec
+var entry func()
+func Setup(){registering=&entry}
+func Run(){registering=nil;entry()}
+`)}}
 	host, err := e.CompileHostPackages(map[string][]byte{"main.go": []byte(`package main
-import control "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control"
-var done bool
-var failed bool
-func Setup(){control.Initialize();control.OnDone=func(err error){done=true;failed=err!=nil}}
-func State() int32 {
-    if failed { return -1 }
-    if done { return 2 }
-    if control.Running() { return 1 }
-    return 0
-}
-`)}, controlPath)
+import "github.com/go-wyvern/go2wasm/exec"
+func Setup(){exec.Setup()}
+func Run(){exec.Run()}
+`)}, execPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,16 +55,12 @@ func State() int32 {
 	if _, err := g.Call(t.Context(), "Go2WasmStart"); err != nil {
 		t.Fatal(err)
 	}
-	state, err := h.Call(t.Context(), "State")
-	if err != nil || len(state) != 1 || state[0] != 1 {
-		t.Fatalf("start must return before entry executes: %v %v", state, err)
+	before, err := g.Call(t.Context(), "Value")
+	if err != nil || len(before) != 1 || before[0] != 0 {
+		t.Fatalf("registration must not run main: %v %v", before, err)
 	}
-	if err := h.Dispatch(t.Context(), 0, 0); err != nil {
+	if _, err := h.Call(t.Context(), "Run"); err != nil {
 		t.Fatal(err)
-	}
-	state, err = h.Call(t.Context(), "State")
-	if err != nil || len(state) != 1 || state[0] != 2 {
-		t.Fatalf("host queue must complete entry and cleanup: %v %v", state, err)
 	}
 	value, err := g.Call(t.Context(), "Value")
 	if err != nil || len(value) != 1 || value[0] != 42 {

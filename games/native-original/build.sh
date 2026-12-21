@@ -4,7 +4,7 @@ here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 out=${1:?pass an existing output directory}
 spx=${GO2WASM_SPX_DIR:?set GO2WASM_SPX_DIR to the pinned go-wyvern/spx checkout}
 compiler=${GO2WASM_COMPILER_DIR:?set GO2WASM_COMPILER_DIR to the go2wasm checkout being tested}
-sh "$spx/cmd/ispx/go2wasm/build.sh" "$out"
+SPX_ISPX_OUT="$out" bash "$spx/cmd/ispx/build.sh" --go2wasm
 if [ "$#" -ge 2 ]; then
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT

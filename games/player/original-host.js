@@ -19,7 +19,6 @@ export async function initializeOriginalHost(module) {
     return bytes
   }
   globalThis.window = globalThis
-  globalThis.ispx_host_metadata = metadata
   globalThis.ispx_host_interface = new Uint8Array([
     0, 97, 115, 109, 1, 0, 0, 0,
     0, ...leb(1 + name.length + metadata.length), name.length, ...name, ...metadata

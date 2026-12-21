@@ -22,7 +22,7 @@ spx_sha=$(cat "$here/spx-revision")
 test "$(git -C "$spx" rev-parse HEAD)" = "$spx_sha"
 test -z "$(git -C "$spx" status --porcelain)"
 export GO2WASM_SPX_DIR="$spx" SPX_WEB_VERSION=v4.0.4
-echo "SPX go-wyvern/spx@$spx_sha cmd/ispx/go2wasm, Web $SPX_WEB_VERSION"
+echo "SPX go-wyvern/spx@$spx_sha pkg/ispx (go2wasm), Web $SPX_WEB_VERSION"
 moddir=$(mktemp -d)
 mod="$moddir/ci.mod"
 sum="$moddir/ci.sum"
@@ -39,7 +39,7 @@ rm -rf "$out"
 mkdir -p "$out"
 
 # This is the only Host used by the original architecture. It embeds the
-# original SPX and scratchcompat packages plus the shared control package.
+# original SPX and scratchcompat packages plus the original pkg/ispx lifecycle.
 export GO2WASM_COMPILER_DIR="$compiler" GO2WASM_RUNNER_BENCH=1
 go test -tags go2wasm_wide ./native-original
 host_started=$(python3 -c 'import time; print(time.time_ns()//1000000)')
@@ -107,7 +107,7 @@ report['provenance'] = {
     'spxRepository': 'go-wyvern/spx',
     'spxSHA': git_sha(os.environ['GO2WASM_SPX_DIR']),
     'spxVersion': metadata['spxVersion'],
-    'hostBuildPath': 'cmd/ispx/go2wasm/build.sh',
+    'hostBuildPath': 'cmd/ispx/build.sh --go2wasm',
     'host': artifact(host),
     'hostCompileMS': float(host_ms),
     'hostBuildTags': metadata['hostBuildTags'],

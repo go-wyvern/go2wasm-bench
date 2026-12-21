@@ -20,7 +20,7 @@ ORIGINAL_ARCHITECTURE = "original-spx-host-guest-v1"
 ORIGINAL_HOST_PACKAGES = frozenset({
     "github.com/goplus/spx/v4",
     "github.com/goplus/spx/v4/pkg/scratchcompat",
-    "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control",
+    "github.com/go-wyvern/go2wasm/exec",
 })
 ORIGINAL_ARTIFACT_FILES = frozenset({
     "native.js", "javascript.js", "compiler.worker.js", "compare.js",
@@ -67,7 +67,7 @@ def original_provenance(compiled, build, bench_sha=None):
             or provenance.get("spxSHA") != SPX_REVISION
             or provenance.get("spxRepository") != "go-wyvern/spx"
             or provenance.get("spxVersion") != "v4.0.4"
-            or provenance.get("hostBuildPath") != "cmd/ispx/go2wasm/build.sh"
+            or provenance.get("hostBuildPath") != "cmd/ispx/build.sh --go2wasm"
             or set(provenance.get("hostPackages", [])) != ORIGINAL_HOST_PACKAGES
             or set(provenance.get("hostBuildTags", [])) != {"go2wasm_wide", "ispx_bench"}
             or not positive(provenance.get("hostCompileMS"))

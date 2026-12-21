@@ -11,9 +11,8 @@ import (
 	"time"
 
 	"github.com/go-wyvern/go2wasm/compiler"
+	"github.com/go-wyvern/go2wasm/exec"
 )
-
-const controlPath = "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control"
 
 func main() {
 	host := flag.String("host", "", "path to the go2wasm Host built by SPX")
@@ -80,6 +79,4 @@ func buildGuests(output, guestDir, one string) error {
 	return nil
 }
 
-func GuestEntry() []byte {
-	return []byte("package main\nimport control \"" + controlPath + "\"\nfunc Go2WasmStart(){ if err:=control.Start(main); err!=nil { panic(err) } }\n")
-}
+func GuestEntry() []byte { return []byte(exec.WebEntry) }

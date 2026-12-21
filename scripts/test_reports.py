@@ -105,11 +105,11 @@ class Reports(unittest.TestCase):
                 "spxRepository": "go-wyvern/spx",
                 "spxSHA": SPX_REVISION,
                 "spxVersion": "v4.0.4",
-                "hostBuildPath": "cmd/ispx/go2wasm/build.sh",
+                "hostBuildPath": "cmd/ispx/build.sh --go2wasm",
                 "host": digest(host),
                 "hostPackages": ["github.com/goplus/spx/v4",
                                  "github.com/goplus/spx/v4/pkg/scratchcompat",
-                                 "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control"],
+                                 "github.com/go-wyvern/go2wasm/exec"],
                 "hostBuildTags": ["go2wasm_wide", "ispx_bench"],
                 "hostCompileMS": 1.0,
                 "buildCommand": "games/ci-build.sh compiler work sha",
@@ -127,7 +127,9 @@ class Reports(unittest.TestCase):
             }
             self.assertEqual(original_provenance(compiled, build, "b" * 40), provenance)
             for field, value in (("spxSHA", "0" * 40), ("spxRepository", "goplus/spx"),
-                                 ("spxVersion", "dev"), ("hostBuildPath", "games/runner/build.sh")):
+                                 ("spxVersion", "dev"), ("hostBuildPath", "games/runner/build.sh"),
+                                 ("hostBuildTags", ["go2wasm_wide", "ispx_go2wasm", "ispx_bench"]),
+                                 ("hostPackages", provenance["hostPackages"][:-1])):
                 with patch.dict(provenance, {field: value}), self.assertRaises(ValueError):
                     original_provenance(compiled, build, "b" * 40)
             for name in ("1.wasm", "native.js", "ispx.wasm"):

@@ -326,7 +326,7 @@ async function launch() {
     $('message').textContent = t('Connecting host and guest…', '正在连接宿主和游戏模块…')
     await win.initGame(files)
     if (session !== run) return
-    // buildGuest verifies both imports before setting the guest counter.
+    // exec verifies shared memory and table identity before ispx sets the guest counter.
     if (win.ispx_guest_updates !== 0 || win.ispx_guest_error) throw Error('Guest initialization failed')
     linked(true)
     $('message').textContent = t('Waiting for the first frame…','正在等待首帧…')

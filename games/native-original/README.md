@@ -1,13 +1,26 @@
 # Original SPX Host and Guest builds
 
-The SPX runner, compiler callbacks, lifecycle control, browser loader and Host builder live in `cmd/ispx/go2wasm` in [go-wyvern/spx](https://github.com/go-wyvern/spx). The [pinned revision](../spx-revision) selects that code. This directory builds the XGo-generated games against the measured Host. The Guest entry calls `control.Start(main)` to schedule the game on the shared Host queue.
+The [pinned SPX checkout](../spx-revision) builds the original [pkg/ispx](https://github.com/go-wyvern/spx/tree/dev/pkg/ispx) through `cmd/ispx/build.sh --go2wasm`. This directory builds the XGo-generated games against that exact Host. The Guest registers its main function with `exec.Register`. The original `ispx.Run` calls it on the same goroutine used by the Web bridge.
 
-Run the following commands from the bench root with clean compiler and SPX checkouts. The work directory must contain the Favorite projects restored by `games/ci-inputs.sh`.
+For routine ispx changes, use Favorite 30746682 only. Run from the bench root with clean compiler and SPX checkouts. Set `work` to a directory containing `manifest.csv` and `xbp/30746682.xbp`. Use a fresh output directory for each build.
 
 ```sh
 export GO2WASM_COMPILER_DIR=/absolute/path/to/go2wasm
 export GO2WASM_SPX_DIR=/absolute/path/to/spx
 git -C "$GO2WASM_SPX_DIR" checkout --detach "$(cat games/spx-revision)"
+out="$(mktemp -d)"
+bash games/native-original/build-project.sh "$GO2WASM_COMPILER_DIR" "$work" "$out" 30746682 "$out/compile.json"
+```
+
+To check a staged player, run `node games/webcompiler/verify.cjs "$play" 30746682`. This exercises four builds in the same Worker, followed by source and precompiled loading. To measure input FPS, copy `ispx.wasm`, `native.js` and `javascript.js` into a separate copy of the v4.0.4 Web release at `$web`, then run
+
+```sh
+SPX_MANIFEST="$work/manifest.csv" node games/browser/measure.cjs "$web" "$work/xbp" "$out/replay.json" 30746682 --auto --hz 60 --native --guest-dir "$out"
+```
+
+For full acceptance, restore all Favorite projects with `games/ci-inputs.sh` and run
+
+```sh
 bash games/ci-build.sh "$GO2WASM_COMPILER_DIR" "$work" "$(git -C "$GO2WASM_COMPILER_DIR" rev-parse HEAD)"
 ```
 
