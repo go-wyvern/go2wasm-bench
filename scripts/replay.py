@@ -18,8 +18,8 @@ def verified(folder, sha):
     if downloaded.get("benchSHA") is not None:
         if not re.fullmatch("[0-9a-f]{40}", downloaded["benchSHA"]):
             raise ValueError("invalid bench SHA in summary")
-        downloaded = dict(downloaded)
-        downloaded.pop("benchSHA")
+        # The bench revision comes from the checkout and cannot be derived from the CSVs.
+        report["benchSHA"] = downloaded["benchSHA"]
     if report != downloaded:
         raise ValueError(f"{sha} does not match the raw reports")
     return report

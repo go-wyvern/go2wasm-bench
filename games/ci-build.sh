@@ -9,7 +9,6 @@ sha=${3:?compiler SHA}
 here=$(cd "$(dirname "$0")" && pwd)
 bench=$(cd "$here/.." && pwd)
 out="$work/payload/build"
-cd "$bench/games"
 cd "$here"
 
 export GOWORK=off GOTOOLCHAIN=go1.26.0
@@ -17,6 +16,13 @@ export GOWORK=off GOTOOLCHAIN=go1.26.0
 test "$(git -C "$compiler" rev-parse HEAD)" = "$sha"
 test -z "$(git -C "$compiler" status --porcelain)"
 
+spx=$(cd "${GO2WASM_SPX_DIR:?set GO2WASM_SPX_DIR to the go-wyvern/spx checkout}" && pwd)
+spx_sha=$(cat "$here/spx-revision")
+[[ "$spx_sha" =~ ^[a-f0-9]{40}$ ]]
+test "$(git -C "$spx" rev-parse HEAD)" = "$spx_sha"
+test -z "$(git -C "$spx" status --porcelain)"
+export GO2WASM_SPX_DIR="$spx" SPX_WEB_VERSION=v4.0.4
+echo "SPX go-wyvern/spx@$spx_sha cmd/ispx/go2wasm, Web $SPX_WEB_VERSION"
 moddir=$(mktemp -d)
 mod="$moddir/ci.mod"
 sum="$moddir/ci.sum"
@@ -35,12 +41,12 @@ mkdir -p "$out"
 # This is the only Host used by the original architecture. It embeds the
 # original SPX and scratchcompat packages plus the shared control package.
 export GO2WASM_COMPILER_DIR="$compiler" GO2WASM_RUNNER_BENCH=1
+go test -tags go2wasm_wide ./native-original
 host_started=$(python3 -c 'import time; print(time.time_ns()//1000000)')
 sh "$bench/games/native-original/build.sh" "$out"
 host_elapsed=$(($(python3 -c 'import time; print(time.time_ns()//1000000)')-host_started))
 test -s "$out/ispx.wasm"
-cp "$bench/games/native-original/player.js" "$out/native.js"
-cp "$compiler/web/javascript.js" "$out/javascript.js"
+test -s "$out/native.js" && test -s "$out/javascript.js"
 
 # Build the independent ixgo timing compiler and its wasm_exec glue.
 sh "$bench/games/ixcompiler/build.sh" "$out"
@@ -75,7 +81,7 @@ set -e
 test -s "$native_json"
 
 python3 - "$native_json" "$out" "$bench" "$compiler" "$host_elapsed" <<'PY'
-import hashlib, json, pathlib, subprocess, sys
+import hashlib, json, os, pathlib, subprocess, sys
 report_path, out, bench, compiler = map(pathlib.Path, sys.argv[1:5])
 host_ms = sys.argv[5]
 report = json.loads(report_path.read_text())
@@ -89,18 +95,24 @@ def commit_time(path, sha):
     return int(subprocess.check_output(['git','-C',str(path),'show','-s','--format=%ct',sha], text=True))
 required = ['native.js','javascript.js','compiler.worker.js','compare.js','compare.worker.js',
             'original-host.js','ixcompiler.wasm','compiler_exec.js']
-report['go2wasm'] = git_sha(pathlib.Path(compiler))
+metadata = json.loads((out / 'ispx.wasm.build.json').read_text())
+if metadata['spxVersion'] != os.environ['SPX_WEB_VERSION'] or metadata['spxVersion'] != report['spx']:
+    raise ValueError('SPX Host bindings and Web release must match')
+report['go2wasm'] = git_sha(compiler)
 report['compilerCommitTime'] = commit_time(pathlib.Path(compiler), report['go2wasm'])
 report['provenance'] = {
     'architecture': 'original-spx-host-guest-v1',
     'benchSHA': git_sha(pathlib.Path(bench)),
     'compilerSHA': report['go2wasm'],
+    'spxRepository': 'go-wyvern/spx',
+    'spxSHA': git_sha(os.environ['GO2WASM_SPX_DIR']),
+    'spxVersion': metadata['spxVersion'],
+    'hostBuildPath': 'cmd/ispx/go2wasm/build.sh',
     'host': artifact(host),
     'hostCompileMS': float(host_ms),
-    'hostBuildTags': ['go2wasm_wide', 'ispx_bench'],
-    'hostPackages': ['github.com/goplus/spx/v4', 'github.com/goplus/spx/v4/pkg/scratchcompat',
-                     'github.com/goplus/spx/v4/go2wasmrunneroriginal/control'],
-    'buildCommand': 'games/ci-build.sh <compiler-checkout> <work> <compiler-sha>',
+    'hostBuildTags': metadata['hostBuildTags'],
+    'hostPackages': metadata['hostPackages'],
+    'buildCommand': 'GO2WASM_SPX_DIR=<spx-checkout> bash games/ci-build.sh <compiler-checkout> <work> <compiler-sha>',
     'goVersion': report.get('go', ''),
     'compileTimingScope': 'XGo BuildFSDir, cold CompileGuest, PrepareGuests, prepared Guest compile, and ixgo LoadFile+NewInterp are recorded per isolated game; browser paired workers are acceptance timings.',
     'artifactFiles': {name: artifact(out / name) for name in required},

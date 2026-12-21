@@ -80,7 +80,7 @@ def zipped(report):
 
 class Reports(unittest.TestCase):
     def test_original_host_guest_provenance_rejects_old_or_tampered_artifacts(self):
-        from report import original_provenance
+        from report import SPX_REVISION, original_provenance
 
         with tempfile.TemporaryDirectory() as tmp:
             build = Path(tmp)
@@ -102,10 +102,14 @@ class Reports(unittest.TestCase):
                 "architecture": "original-spx-host-guest-v1",
                 "benchSHA": "b" * 40,
                 "compilerSHA": "a" * 40,
+                "spxRepository": "go-wyvern/spx",
+                "spxSHA": SPX_REVISION,
+                "spxVersion": "v4.0.4",
+                "hostBuildPath": "cmd/ispx/go2wasm/build.sh",
                 "host": digest(host),
                 "hostPackages": ["github.com/goplus/spx/v4",
                                  "github.com/goplus/spx/v4/pkg/scratchcompat",
-                                 "github.com/goplus/spx/v4/go2wasmrunneroriginal/control"],
+                                 "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control"],
                 "hostBuildTags": ["go2wasm_wide", "ispx_bench"],
                 "hostCompileMS": 1.0,
                 "buildCommand": "games/ci-build.sh compiler work sha",
@@ -122,6 +126,10 @@ class Reports(unittest.TestCase):
                 "provenance": provenance,
             }
             self.assertEqual(original_provenance(compiled, build, "b" * 40), provenance)
+            for field, value in (("spxSHA", "0" * 40), ("spxRepository", "goplus/spx"),
+                                 ("spxVersion", "dev"), ("hostBuildPath", "games/runner/build.sh")):
+                with patch.dict(provenance, {field: value}), self.assertRaises(ValueError):
+                    original_provenance(compiled, build, "b" * 40)
             for name in ("1.wasm", "native.js", "ispx.wasm"):
                 original = (build / name).read_bytes()
                 (build / name).write_bytes(original + b"tampered")
@@ -897,6 +905,9 @@ class Reports(unittest.TestCase):
             native = summarize(folder, LEGACY.name)
             (folder / "summary.json").write_text(json.dumps(native))
             self.assertEqual(replay.history_entry(folder), native)
+            with_revision = dict(native, benchSHA="f" * 40)
+            (folder / "summary.json").write_text(json.dumps(with_revision))
+            self.assertEqual(replay.history_entry(folder), with_revision)
 
     def test_exclusions_cannot_hide_a_regression(self):
         ref = next(p for p in collect.ROOT.iterdir() if (p / "summary.json").exists())

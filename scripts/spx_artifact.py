@@ -88,7 +88,11 @@ def download(selection, destination):
     matches = [item for item in artifacts if item.get("name") == name and not item.get("expired")]
     if len(matches) != 1:
         raise ValueError(f"expected one live {name} artifact in run {run}")
-    extract_safe(api(f"actions/artifacts/{int(matches[0]['id'])}/zip", binary=True), destination)
+    item = matches[0]
+    data = api(f"actions/artifacts/{int(item['id'])}/zip", binary=True)
+    if item.get("digest") != "sha256:" + hashlib.sha256(data).hexdigest():
+        raise ValueError("SPX build archive digest differs from GitHub Actions")
+    extract_safe(data, destination)
 
 
 def digest(path):
@@ -112,6 +116,11 @@ def verify(selection, build):
     if provenance.get("architecture") != ARCHITECTURE or report.get("go2wasm") != selected["compiler"]:
         raise ValueError("report is not the selected original-SPX build")
     build = Path(build)
+    compiled = json.loads((build / "compiled.json").read_text())
+    if (compiled.get("provenance") != provenance or compiled.get("go2wasm") != selected["compiler"]
+            or selected["bench"] != provenance.get("benchSHA")
+            or selected["run"] != report["runtimeConfig"]["runId"]):
+        raise ValueError("selected SPX build and browser measurement have different sources")
     host = build / "ispx.wasm"
     host_record = report.get("hosts", {}).get("go2wasm", {})
     if host_record.get("status") != "ok":

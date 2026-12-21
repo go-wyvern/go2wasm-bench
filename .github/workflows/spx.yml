@@ -32,18 +32,32 @@ jobs:
           ref: ${{ inputs.compiler }}
           path: compiler
           persist-credentials: false
+      - name: Read the pinned SPX runner revision
+        id: spx
+        run: |
+          revision=$(cat games/spx-revision)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/spx
+          ref: ${{ steps.spx.outputs.revision }}
+          path: spx
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version: '1.26.0'
           cache-dependency-path: |
             compiler/go.sum
             games/go.sum
-            games/runner-original/go.sum
+            spx/cmd/ispx/go2wasm/go.sum
       - name: Restore checksummed Favorite projects
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx"
       - name: Build original SPX Host, browser compilers and reference Guests
+        env:
+          GO2WASM_SPX_DIR: ${{ github.workspace }}/spx
         run: bash games/ci-build.sh compiler "$RUNNER_TEMP/spx" "$COMPILER_SHA"
       - name: Verify original SPX web release
         run: |

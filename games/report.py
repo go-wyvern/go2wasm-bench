@@ -15,11 +15,12 @@ from browser_builds import HEAP_FIELDS, check_heap, check_material_pixels, valid
 
 MANIFEST = Path(__file__).resolve().parents[1] / "corpus" / "manifest.csv"
 ORIGINAL = "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
+SPX_REVISION = Path(__file__).with_name("spx-revision").read_text().strip()
 ORIGINAL_ARCHITECTURE = "original-spx-host-guest-v1"
 ORIGINAL_HOST_PACKAGES = frozenset({
     "github.com/goplus/spx/v4",
     "github.com/goplus/spx/v4/pkg/scratchcompat",
-    "github.com/goplus/spx/v4/go2wasmrunneroriginal/control",
+    "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control",
 })
 ORIGINAL_ARTIFACT_FILES = frozenset({
     "native.js", "javascript.js", "compiler.worker.js", "compare.js",
@@ -62,6 +63,11 @@ def original_provenance(compiled, build, bench_sha=None):
             or provenance.get("compilerSHA") != compiled["go2wasm"]
             or not re.fullmatch("[a-f0-9]{40}", provenance.get("benchSHA", ""))
             or (bench_sha is not None and provenance["benchSHA"] != bench_sha)
+            or not re.fullmatch("[a-f0-9]{40}", SPX_REVISION)
+            or provenance.get("spxSHA") != SPX_REVISION
+            or provenance.get("spxRepository") != "go-wyvern/spx"
+            or provenance.get("spxVersion") != "v4.0.4"
+            or provenance.get("hostBuildPath") != "cmd/ispx/go2wasm/build.sh"
             or set(provenance.get("hostPackages", [])) != ORIGINAL_HOST_PACKAGES
             or set(provenance.get("hostBuildTags", [])) != {"go2wasm_wide", "ispx_bench"}
             or not positive(provenance.get("hostCompileMS"))

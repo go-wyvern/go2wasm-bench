@@ -115,6 +115,9 @@ def combine(folder, sha, run_id, attempt):
 def summarize(report):
     rows = report["browserCompile"]["games"]
     print("### SPX ·", report["go2wasm"])
+    source = report["provenance"]
+    print(f"\nHost from go-wyvern/spx@{source['spxSHA']} · Web {source['spxVersion']} · "
+          f"bench {source['benchSHA']} · Host SHA-256 `{source['host']['sha256']}`")
     print(f"\n{len(rows)} Favorite games · {report['browserCompile']['browser']} · maxFPS 90 "
           "· median of three full replays, with range\n")
     print("| Measurement | ixgo | go2wasm |")

@@ -149,7 +149,11 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
   let failure
   let phase = 'engine_error'
   const fail = status => { failure ||= status }
-  window.onGameError(() => fail('game_error'))
+  window.onGameError(message => {
+    // SPX_TRACE forwards the page console for local failure diagnosis.
+    console.error('SPX game error', String(message))
+    fail('game_error')
+  })
   window.onGameExit(() => fail('game_exit'))
   window.onEngineCrash(() => fail('engine_crash'))
   window.addEventListener('godot-wasm-crash', () => fail('engine_crash'))

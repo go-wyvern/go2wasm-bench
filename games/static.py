@@ -159,6 +159,10 @@ def player_catalog(player, commit, data):
         games.append(game)
     result = dict(commit=commit, hostBytes=len(host), games=games)
     if trusted:
+        source = report.get("provenance", {})
+        if source.get("spxSHA"):
+            result.update(spxSHA=source["spxSHA"], benchSHA=source["benchSHA"],
+                          runId=report["runtimeConfig"]["runId"])
         result["benchmark"] = {k: bench[k] for k in ("go2wasm", "browser", "ixgo", "runs")}
     return result
 

@@ -307,8 +307,11 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     ` 款来自 SPXBench 的 Favorite 游戏。测试环境为 ${sources[env]} · ${device}，历史趋势只对比同一环境下的提交。`)
   const renderer = env === 'runner' ? t(' Chrome uses SwiftShader for software rendering. Shared runner load can affect FPS.',
     ' Chrome 使用 SwiftShader 软件渲染，Runner 负载会影响帧率。') : ''
+  const spxSHA = report.provenance?.spxSHA
+  const spxSource = /^[a-f0-9]{40}$/.test(spxSHA) ?
+    `<a href="https://github.com/go-wyvern/spx/commit/${spxSHA}">ispx ${spxSHA.slice(0,7)}</a>` : ''
   root.innerHTML = intro(sub+renderer,
-    `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(compile?.ixgo ?? report.ixgo)}</span><span>SPX ${esc(report.spx)}</span><span>${esc(report.go)}</span>${compile ? `<span>${esc(compile.browser)}${compile.headless ? t(' (headless)','（无头模式）') : ''} · Web Worker</span>` : ''}${runLink(report)}`) +
+    `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(compile?.ixgo ?? report.ixgo)}</span><span>SPX Web ${esc(report.spx)}</span>${spxSource}<span>${esc(report.go)}</span>${compile ? `<span>${esc(compile.browser)}${compile.headless ? t(' (headless)','（无头模式）') : ''} · Web Worker</span>` : ''}${runLink(report)}`) +
     `<section class="panel" id="comparison">
       <div class="section-head"><h2>${t('Engine comparison','引擎对比')}</h2>${envPicker('environment')} ${modePicker('build-mode')} ${workloadPicker('workload')} ${ratePicker('hz')}
         <div class="links"><a href="#suite-history">${t('Suite history','总览趋势')} ↓</a><a href="#game-deltas">${t('Changes by game','各游戏变化对比')} ↓</a><a href="#game-history">${title} ↓</a><a href="${report.go2wasm===latest.go2wasm && env===environment(latest)?'api/games.json':'api/games-history.json'}">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>

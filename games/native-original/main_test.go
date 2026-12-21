@@ -2,13 +2,18 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/go-wyvern/go2wasm"
 )
 
 func TestOriginalGuestEntryUsesHostQueue(t *testing.T) {
-	source, err := os.ReadFile("../runner-original/control/control.go")
+	spx := os.Getenv("GO2WASM_SPX_DIR")
+	if spx == "" {
+		t.Fatal("set GO2WASM_SPX_DIR to the pinned go-wyvern/spx checkout")
+	}
+	source, err := os.ReadFile(filepath.Join(spx, "cmd/ispx/go2wasm/control/control.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -16,7 +21,7 @@ func TestOriginalGuestEntryUsesHostQueue(t *testing.T) {
 	e.IntBits = 64
 	e.Packages = map[string]map[string][]byte{controlPath: {"control.go": source}}
 	host, err := e.CompileHostPackages(map[string][]byte{"main.go": []byte(`package main
-import control "github.com/goplus/spx/v4/go2wasmrunneroriginal/control"
+import control "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control"
 var done bool
 var failed bool
 func Setup(){control.Initialize();control.OnDone=func(err error){done=true;failed=err!=nil}}
