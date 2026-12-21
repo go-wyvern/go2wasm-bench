@@ -131,7 +131,10 @@ def runtime(row, compiled, replacement):
         steps = row["updates"]
         if (not replay or steps != row["lastTick"] - row["firstDraw"]
                 or count > steps or len(samples) != steps or not all(map(positive, samples))
-                or (replacement and not count <= row["guestUpdates"] <= steps)
+                # The original Host dispatches two observable guest updates
+                # around an engine tick, so its diagnostic can legitimately
+                # report two guest updates per logical step.
+                or (replacement and not count <= row["guestUpdates"] <= steps * 2)
                 or not positive(duration) or not math.isclose(sum(samples), duration, abs_tol=0.01)
                 or not math.isclose(row["logicHz"], 1000 * steps / duration)
                 or not math.isclose(row["simulationSpeed"], row["logicHz"] * replay["fixedTimestep"])):

@@ -127,7 +127,9 @@ def check_gameplay(game, hz, *, repeated=False):
         elapsed = item.get("logicElapsedMs")
         if (not positive_number(elapsed) or not positive_number(item.get("logicHz"))
                 or not positive_number(item.get("simulationSpeed"))
-                or ("guestUpdates" in item and not item["frames"] <= item["guestUpdates"] <= span)
+                # The original Host exposes two Guest update callbacks per
+                # logical tick through gdspx_dispatch.
+                or ("guestUpdates" in item and not item["frames"] <= item["guestUpdates"] <= span * 2)
                 or not math.isclose(item["logicHz"], 1000 * span / elapsed)
                 or not math.isclose(item["simulationSpeed"], item["logicHz"] / hz)):
             raise ValueError(f"{game['id']}: invalid logic speed")

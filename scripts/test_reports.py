@@ -572,7 +572,7 @@ class Reports(unittest.TestCase):
         validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_gameplay"]
         case = dict(id="257", replay=source, runtime={"ixgo": measurement})
         convert(dict(dual, guestUpdates=3), "ok", True)
-        for invalid in (2, 5):
+        for invalid in (2, 9):
             with self.assertRaises(ValueError):
                 convert(dict(dual, guestUpdates=invalid), "ok", True)
         validate(case, 30)
