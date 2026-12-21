@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "games"), *sys.path]):
-    from ci_report import join, replay_medians
+    from ci_report import combine, join, replay_medians
     from report import runtime
 
 
@@ -63,6 +63,37 @@ class ReplayTests(unittest.TestCase):
         del game["runtime"]["go2wasm"]["gcCycles"]
         with self.assertRaises(ValueError):
             replay_medians(self.trials)
+
+    def test_combine_only_requires_60_hz_shards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "manifest.csv"
+            manifest.write_text("id,suite\n9,favorite\n")
+            build = root / "payload/build"
+            build.mkdir(parents=True)
+            sha = "a" * 40
+            (build / "compiled.json").write_text(json.dumps({"go2wasm": sha}))
+            shard = root / "parts" / f"spx-part-{sha}-60-0"
+            shard.mkdir(parents=True)
+            browser = dict(measuredAt="0", games=[{"id": "9"}], compilerSHA256="h", ixcompilerSHA256="h")
+            (shard / "browser.json").write_text(json.dumps(browser))
+            raw = dict(player="native", platform="linux", protocol="spx-input-replay-v1", headless=True,
+                       viewport=dict(width=480, height=360), games=[dict(id="9", input={"fixedTimestep": 1 / 60})])
+            for n, suffix in enumerate(("", "-2", "-3")):
+                for engine in ("ixgo", "go2wasm"):
+                    (shard / f"{engine}{suffix}.json").write_text(json.dumps(dict(raw, measuredAt=str(n))))
+            with patch("ci_report.MANIFEST", manifest), patch("ci_report.module", return_value={"sha256": "h"}), \
+                    patch("ci_report.merge", side_effect=self.trials) as merge:
+                result = combine(root, sha, 42, 1)
+                self.assertEqual(result["runtimeConfig"], dict(workload="gameplay-v3", repetitions=3,
+                                                               runner="github-actions", runId=42, attempt=1))
+                self.assertNotIn("runtime30", result["games"][0])
+                self.assertNotIn("replay30", result["games"][0])
+                self.assertEqual(merge.call_count, 3)
+                raw["games"][0]["input"]["fixedTimestep"] = 1 / 30
+                (shard / "ixgo.json").write_text(json.dumps(dict(raw, measuredAt="0")))
+                with self.assertRaisesRegex(ValueError, "mismatched 60 Hz"):
+                    combine(root, sha, 42, 1)
 
     def test_same_browser_launch_cannot_count_twice(self):
         with tempfile.TemporaryDirectory() as tmp:

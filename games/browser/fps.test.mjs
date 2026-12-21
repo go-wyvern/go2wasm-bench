@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
-import { atReplayRate, gameRows, suitePoint, suiteSizes } from '../../site/games.js'
+import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes } from '../../site/games.js'
 import { compareGame } from '../../site/compare-games.js'
 import { gameNames } from '../../site/game-names.js'
 import { monitorFrames } from '../player/fps.js'
@@ -319,6 +319,26 @@ test('switching replay rates keeps logic, simulation speed and drawings on the s
   assert.equal(rows(past,60).ixgoFps,null)
   assert.equal(rows(past,60).wasmBytes,100)
   assert.deepEqual(rows(latest,60),primary)
+})
+
+test('60 Hz history keeps the last 30 Hz measurement on its original revision', () => {
+  const replay = {fixedTimestep:1/60}
+  const old = {go2wasm:'old',runtimeConfig:{workload:'gameplay-v2'},
+    games:[{replay,replay30:{fixedTimestep:1/30},runtime30:{ixgo:{fps:37}}}]}
+  const current = {go2wasm:'current',runtimeConfig:{workload:'gameplay-v3'},
+    games:[{replay,runtime:{ixgo:{fps:58}}}]}
+  const primary = replayHistory([old,current])
+  assert.equal(primary.hz,60)
+  assert.equal(primary.has30,true)
+  assert.equal(primary.archive.at(-1).games[0].runtime.ixgo.fps,58)
+  const past = replayHistory([old,current],'30')
+  assert.equal(past.hz,30)
+  assert.equal(past.archive.at(-1).go2wasm,'old')
+  assert.equal(past.archive.at(-1).games[0].runtime.ixgo.fps,37)
+  assert.equal(atReplayRate(current,30).games[0].runtime,undefined)
+  const standalone = replayHistory([current],'30')
+  assert.equal(standalone.hz,60)
+  assert.equal(standalone.has30,false)
 })
 
 test('allocation and GC history preserves zeroes, rates and median trial identity', () => {

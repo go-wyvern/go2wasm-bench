@@ -70,15 +70,13 @@ def combine(folder, sha, run_id, attempt):
     if compiled["go2wasm"] != sha:
         raise ValueError("unexpected compiler revision")
 
-    def parts(hz):
-        paths = sorted((folder / "parts").glob(f"spx-part-{sha}-{hz}-*"))
-        if not paths:
-            raise ValueError(f"no {hz} Hz browser shards")
-        return paths
+    parts = sorted((folder / "parts").glob(f"spx-part-{sha}-60-*"))
+    if not parts:
+        raise ValueError("no 60 Hz browser shards")
 
     with MANIFEST.open(newline="") as f:
         ids = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
-    browser = join(parts(60), "browser", ids)
+    browser = join(parts, "browser", ids)
     for key, name in (("compiler", "ispx.wasm"), ("ixcompiler", "ixcompiler.wasm")):
         if module(build / name)["sha256"] != browser[key + "SHA256"]:
             raise ValueError(f"browser did not load the expected {key}")
@@ -92,8 +90,8 @@ def combine(folder, sha, run_id, attempt):
     if bench_sha is not None and (len(bench_sha) != 40 or any(c not in "0123456789abcdef" for c in bench_sha)):
         raise ValueError("invalid SPX_BENCH_SHA")
 
-    def measure(hz, suffix):
-        left, right = (join(parts(hz), name + suffix, ids, previous[name]) for name in ("ixgo", "go2wasm"))
+    def measure(suffix):
+        left, right = (join(parts, name + suffix, ids, previous[name]) for name in ("ixgo", "go2wasm"))
         if right["player"] != "native":
             raise ValueError("expected a direct SPX host")
         for player in (left, right):
@@ -103,23 +101,14 @@ def combine(folder, sha, run_id, attempt):
                 raise ValueError("unexpected SPX run configuration")
         for a, b in zip(left["games"], right["games"]):
             if (not a.get("input") or a["input"] != b.get("input")
-                    or a["input"]["fixedTimestep"] != 1 / hz):
-                raise ValueError(f"{a['id']}: missing or mismatched {hz} Hz replay")
+                    or a["input"]["fixedTimestep"] != 1 / 60):
+                raise ValueError(f"{a['id']}: missing or mismatched 60 Hz replay")
         return merge(compiled, left, right, payload / "web", build, browser, bench_sha)
 
     # Verify every raw trial before selecting medians, including both outliers.
-    report = replay_medians([measure(60, suffix) for suffix in ROUNDS])
-    base = replay_medians([measure(30, suffix) for suffix in ROUNDS])
-    for game, original in zip(report["games"], base["games"]):
-        base_input, new_input = original["replay"], game["replay"]
-        if (new_input["frames"] - 2 != 2 * (base_input["frames"] - 2)
-                or new_input["firstTick"] != base_input["firstTick"] * 2
-                or new_input.get("confirmTick", 0) != base_input.get("confirmTick", 0) * 2
-                or game["id"] != original["id"]):
-            raise ValueError("mismatched 30 and 60 Hz sampling windows")
-        game.update(replay30=original["replay"], runtime30=original["runtime"])
+    report = replay_medians([measure(suffix) for suffix in ROUNDS])
     report["runtimeConfig"].update(runner="github-actions", runId=run_id, attempt=attempt,
-                                   workload="gameplay-v2", measuredAt30=base["runtimeConfig"]["measuredAt"])
+                                   workload="gameplay-v3")
     return report
 
 
@@ -132,26 +121,27 @@ def summarize(report):
     print("| --- | ---: | ---: |")
     print("| Median browser build |", *(f"{median(g[k] for g in rows):.2f} ms |"
                                         for k in ("ixgoMs", "wasmMs")))
-    for hz, field in ((60, "runtime"), (30, "runtime30")):
-        group = [g[field] for g in report["games"]]
-        for engine in ("ixgo", "go2wasm"):
-            if not any(r[engine]["status"] == "ok" for r in group):
-                raise ValueError(f"no valid {hz} Hz {engine} samples")
-        print(f"| {hz} Hz replay · valid |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
-                                                 for k in ("ixgo", "go2wasm")))
+    group = [g["runtime"] for g in report["games"]]
+    for engine in ("ixgo", "go2wasm"):
+        if not any(r[engine]["status"] == "ok" for r in group):
+            raise ValueError(f"no valid 60 Hz {engine} samples")
+    print("| 60 Hz replay · valid |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
+                                      for k in ("ixgo", "go2wasm")))
+    passed = sum(r["go2wasm"]["status"] == r["ixgo"]["status"] == "ok"
+                 and r["go2wasm"]["fps"] >= max(55, r["ixgo"]["fps"]) for r in group)
+    print(f"\n60 Hz · go2wasm ≥ 55 FPS and ≥ ixgo: {passed}/{len(group)} games")
     print("\n| Game | Replay | Player | Median FPS (min–max) | SPX UPS | Speed | Activity/s |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
     for g in report["games"]:
-        for hz, field in ((60, "runtime"), (30, "runtime30")):
-            for engine, run in g[field].items():
-                if run["status"] != "ok":
-                    print(f"| {g['id']} | {hz} Hz | {engine} | {run['status']} | — | — | — |")
-                else:
-                    activity = f"{run['activityHz']:.2f}" if "activityHz" in run else "—"
-                    rates = run["fpsSamples"]
-                    print(f"| {g['id']} | {hz} Hz | {engine} | {run['fps']:.2f} "
-                          f"({min(rates):.2f}–{max(rates):.2f}) | {run['logicHz']:.2f} | "
-                          f"{run['simulationSpeed']:.2f}× | {activity} |")
+        for engine, run in g["runtime"].items():
+            if run["status"] != "ok":
+                print(f"| {g['id']} | 60 Hz | {engine} | {run['status']} | — | — | — |")
+            else:
+                activity = f"{run['activityHz']:.2f}" if "activityHz" in run else "—"
+                rates = run["fpsSamples"]
+                print(f"| {g['id']} | 60 Hz | {engine} | {run['fps']:.2f} "
+                      f"({min(rates):.2f}–{max(rates):.2f}) | {run['logicHz']:.2f} | "
+                      f"{run['simulationSpeed']:.2f}× | {activity} |")
 
 
 if __name__ == "__main__":

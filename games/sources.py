@@ -85,12 +85,6 @@ def install(archive, player):
     files['game.wasm'] = new Uint8Array(await guest.arrayBuffer())
     return files""")
     lab.write_text(js, encoding="utf-8")
-    # The release identifies the desktop benchmark. The live SDK can advance
-    # independently if the scene host and the emitted game still match.
-    mod = Path(__file__).with_name("go.mod").read_text(encoding="utf-8")
-    sdk = re.search(r"^\s*github.com/go-wyvern/go2wasm v\S+-([0-9a-f]{12})$", mod, re.M)
-    if not sdk:
-        raise ValueError("expected a pinned go2wasm pseudo-version")
     catalog_path = player / "catalog.json"
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     # Response streams expose decoded bytes, even when Pages compresses
@@ -120,7 +114,10 @@ def install(archive, player):
     runner.write_text(patch_runtime(code), encoding="utf-8")
     html = player / "runner.html"
     html.write_text(patch_runner(html.read_text(encoding="utf-8")), encoding="utf-8")
-    catalog["liveCommit"] = sdk[1]
+    # Both playback modes use the Host from the measured build artifact.
+    if catalog["runtime"]["ispx.wasm"] != catalog["runtime"]["ispx-lite.wasm"]:
+        raise ValueError("expected the same measured Host for precompiled and live playback")
+    catalog["liveCommit"] = catalog["commit"]
     catalog_path.write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Installed {len(keys)} Favorite games with separate scripts, assets and modules")
 

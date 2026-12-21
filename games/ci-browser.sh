@@ -4,7 +4,6 @@ work=$(cd "$1" && pwd)
 web="$work/payload/web"
 build="$work/payload/build"
 out="$work/results"
-hz=${3:?missing replay rate}
 mkdir "$out"
 export SPX_MANIFEST="$work/manifest.csv"
 python3 - "$work" <<'PY'
@@ -20,9 +19,7 @@ with open("corpus/manifest.csv", newline="") as src, (work / "manifest.csv").ope
         games = games[int(os.environ["SLICE"])::2]
     writer.writerows(games)
 PY
-if [[ "$hz" == 60 ]]; then
-    node games/browser/compile.cjs "$web" "$work/xbp" "$build" "$out/browser.json" "$2"
-fi
+node games/browser/compile.cjs "$web" "$work/xbp" "$build" "$out/browser.json" "$2"
 cp -R "$web" "$work/replacement"
 cp "$build/ispx.wasm" "$work/replacement/ispx.wasm"
 cp "$build/native.js" "$build/javascript.js" "$work/replacement/"
@@ -30,7 +27,7 @@ cp "$build/native.js" "$build/javascript.js" "$work/replacement/"
 # replays on this runner and reverse the order in round two.
 measure() {
     local player=$1 suffix=$2 runtime=$web
-    local options=(--auto --hz "$hz")
+    local options=(--auto --hz 60)
     if [[ "$player" == go2wasm ]]; then
         runtime="$work/replacement"
         options+=(--native --guest-dir "$build")

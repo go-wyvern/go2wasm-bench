@@ -92,7 +92,7 @@ def mirror(root, sha, run, item, validate):
         return
     if report["compilerCommitTime"] != commit_time(sha, run["head_sha"]):
         raise ValueError(f"{sha}: inconsistent compiler commit time")
-    if config.get("workload") in ("gameplay-v1", "gameplay-v2"):
+    if config.get("workload") in ("gameplay-v1", "gameplay-v2", "gameplay-v3"):
         recordings = json.loads((root / "games/browser/inputs.json").read_text())
     else:
         # Keep the original suite reproducible when collecting a delayed run.

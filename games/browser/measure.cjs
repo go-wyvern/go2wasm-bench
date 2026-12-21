@@ -23,7 +23,7 @@ if ([replayDir, values.idle, values.auto, values.pointer].filter(Boolean).length
 const captureDir = values['capture-dir']
 if (captureDir && !replayDir && !values.auto) throw Error('--capture-dir requires --replay-dir or --auto')
 const useReplay = !values.idle && !values.pointer
-const hz = Number(values.hz || 30)
+const hz = Number(values.hz || 60)
 if (![30,60].includes(hz) || (values.hz && !useReplay)) throw Error('--hz requires a 30 or 60 Hz replay')
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {

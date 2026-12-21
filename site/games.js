@@ -126,6 +126,19 @@ export function atReplayRate(report,hz) {
   })}
 }
 
+const has60Hz = report => ['gameplay-v2','gameplay-v3'].includes(report.runtimeConfig?.workload)
+
+export function replayHistory(snapshots,requested) {
+  const latest = snapshots.at(-1)
+  if (!has60Hz(latest)) return {archive:snapshots}
+  // A historical selection must link to the last measured run at that rate.
+  const last30 = snapshots.findLastIndex(r=>r.runtimeConfig?.workload==='gameplay-v2' ||
+    r.games.some(g=>g.replay?.fixedTimestep===1/30))
+  const hz = requested==='30' && last30>=0 ? 30 : 60
+  const history = hz===30 ? snapshots.slice(0,last30+1) : snapshots
+  return {hz,has30:last30>=0,archive:history.map(r=>atReplayRate(r,hz))}
+}
+
 const environment = report => report.runtimeConfig?.runner === 'github-actions' ? 'runner' : 'local'
 
 async function loadHistory(latest) {
@@ -157,9 +170,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const requested = pick.get('env')
   const env = available.has(requested) ? requested : available.has('runner') ? 'runner' : 'local'
   const snapshots = reports.filter(r=>environment(r)===env)
-  const dual = snapshots.at(-1).runtimeConfig?.workload==='gameplay-v2'
-  const hz = dual ? (pick.get('hz')==='30' ? 30 : 60) : undefined
-  const archive = dual ? snapshots.map(r=>atReplayRate(r,hz)) : snapshots
+  const {hz,has30,archive} = replayHistory(snapshots,pick.get('hz'))
   const report = archive.at(-1)
   const repeated = report.runtimeConfig?.repetitions===3
   const hasTrials = archive.some(r=>r.runtimeConfig?.repetitions===3)
@@ -175,10 +186,11 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const modePicker = id => `<label>${t('Build time','编译耗时')} <select id="${id}">
     ${Object.entries(modes).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}
   </select></label>`
-  const complete = dual || report.runtimeConfig?.workload==='gameplay-v1'
-  const ratePicker = id => dual ? `<label class="replay-picker">${t('Replay','回放')}
+  const complete = !!hz || report.runtimeConfig?.workload==='gameplay-v1'
+  const ratePicker = id => has30 ? `<label class="replay-picker">${t('Replay','回放')}
     <select id="${id}" data-hz>
-      ${[60,30].map(n=>`<option value="${n}"${n===hz?' selected':''}>${n} Hz</option>`).join('')}
+      <option value="60"${hz===60?' selected':''}>60 Hz</option>
+      <option value="30"${hz===30?' selected':''}>30 Hz${snapshots.at(-1).runtimeConfig.workload==='gameplay-v3' ? t(' (archive)','（历史）') : ''}</option>
     </select></label>` : ''
   const inputs = {auto:t('Replay if available','优先回放'),replay:t('SPX Replay','SPX 回放'),idle:t('No input','无输入')}
   const workload = complete ? 'replay' : Object.hasOwn(inputs,pick.get('workload')) ? pick.get('workload') : 'auto'
@@ -252,12 +264,12 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const fpsSummary = ['replay','idle'].map(input=>{
     const group = games.filter(g=>g.input===input)
     if (!group.length) return ''
-    const label = dual ? hz+' Hz' : inputs[input]
+    const label = hz ? hz+' Hz' : inputs[input]
     const paired = repeated ? t('Mean across paired games using the median FPS trial','取三轮中 FPS 居中的一轮，对配对游戏求均值') :
       t('Mean of paired games','仅统计双端有效的游戏')
     const draws = compare('fps',t('Draw rate','绘制帧率')+' · '+label,paired,
       ['ixgoFps','wasmFps'],['ixRun','wasmRun'],mean,rate,'FPS',group)
-    const logic = dual ? compare('logic',t('SPX logic','SPX 逻辑更新')+' · '+label,paired,
+    const logic = hz ? compare('logic',t('SPX logic','SPX 逻辑更新')+' · '+label,paired,
       ['ixgoUps','wasmUps'],['ixRun','wasmRun'],mean,v=>v.toFixed(2),'UPS',group) : ''
     return `<div class="compare" data-input="${input}">${draws}</div>` +
       (logic ? `<div class="compare">${logic}</div>` : '')
@@ -268,7 +280,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const options = {id:byID,xgoMs:'XGo → Go (ms)',goBytes:t('Go bytes','Go 字节'),ixgoMs:'ixgo Go → interp (ms)',wasmMs:'go2wasm Go → Wasm (ms)',
     ixgoFps:'ixgo '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
     wasmFps:'go2wasm '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
-    ...(dual ? {ixgoUps:'ixgo '+t('Logic UPS','逻辑 UPS'),wasmUps:'go2wasm '+t('Logic UPS','逻辑 UPS')} : {}),
+    ...(hz ? {ixgoUps:'ixgo '+t('Logic UPS','逻辑 UPS'),wasmUps:'go2wasm '+t('Logic UPS','逻辑 UPS')} : {}),
     ixgoP90:'ixgo P90 FPS',wasmP90:'go2wasm P90 FPS',wasmBytes:t('Guest size','Guest 体积'),
     sizeRatio:'Wasm / Go'}
   const fpsFilters = {
@@ -281,7 +293,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     'go2wasm-missing':['go2wasm · '+t('Unmeasured or failed','未测或失败'),g=>g.wasmFps==null]
   }
   const chosen = new URLSearchParams()
-  if (dual) chosen.set('hz',hz)
+  if (hz) chosen.set('hz',hz)
   if (!complete && workload!=='auto') chosen.set('workload',workload)
   if (available.has(requested)) chosen.set('env',env)
   for (const key of ['game','from','to','metric','view']) if (pick.has(key)) chosen.set(key,pick.get(key))
@@ -310,9 +322,9 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
         <p class="note">${t('Both timings exclude Web Worker startup and XGo → Go. “After setup” compares ixgo’s LoadFile + NewInterp with guest compilation. “Including dependencies” also counts ispx.NewContext and ispx.Init for ixgo and PrepareGuest for go2wasm.',
           '两种口径都不含 Web Worker 启动和 XGo → Go。「依赖就绪后」对比 ixgo 的 LoadFile + NewInterp 和游戏模块编译。「含依赖」另计 ixgo 的 ispx.NewContext 和 ispx.Init，以及 go2wasm 的 PrepareGuest。')}</p>
         ${workload!=='replay' && report.idleConfig?.reusedFrom ? `<p class="note">${t('Unchanged host and guest bytes. No-input FPS measurements from', '宿主与游戏模块逐字节一致，无输入帧率沿用')} ${revision(report.idleConfig.reusedFrom)} ${t('were retained.', '的浏览器实测。')}</p>` : ''}
-        <p class="note">${t('Both configurations use the official SPX 4.0.4 renderer. The go2wasm playback size includes the shared host. Precompiled runs use ispx-lite.wasm as ispx.wasm. Live compilation uses the full host. The Guest adapter and game scripts form a separate game.wasm.',
-          '两套配置都使用官方 SPX 4.0.4 渲染器。go2wasm 的播放体积包含共享宿主。预编译回放以 ispx-lite.wasm 替换原版 ispx.wasm，实时编译使用完整版。游戏脚本与适配层单独生成 game.wasm。')}</p>
-        <p class="note">${dual ? t(
+        <p class="note">${t('Both players use the official SPX 4.0.4 renderer. The current go2wasm player uses the same measured SPX host for live builds and precompiled games. Each game has its own game.wasm.',
+          '两套配置都使用官方 SPX 4.0.4 渲染器。当前 go2wasm 播放器的实时编译与预编译模式共用实测的 SPX 宿主，每款游戏独立加载对应的 game.wasm。')}</p>
+        <p class="note">${hz ? t(
           'FPS counts WebGL draws. UPS counts completed SPX engine updates per second. Simulation speed is UPS divided by the replay rate. At 1× one simulated second takes one real second. Script loops can span several updates.',
           'FPS 统计每秒绘制帧数，UPS 统计每秒完成的 SPX 引擎逻辑更新次数。模拟倍速等于 UPS 除以回放频率，1× 表示模拟时间与真实时间同步。一轮脚本可能跨多次更新。')
           : complete ? t(
@@ -472,7 +484,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
        <button type="button" data-history="${esc(g.id)}" aria-controls="game-history">${t('History','历史')}</button>`,
       timeOrDash(g.xgoMs),g.goBytes?.toLocaleString(lang) ?? '—',timeOrDash(g.ixgoMs),timeOrDash(g.wasmMs),
       g.input==='replay' ? inputName(g.replay,t) : inputs[g.input],fpsCell(g.ixgoFps,g.ixRun),fpsCell(g.wasmFps,g.wasmRun),
-      ...(dual ? [logicCell(g.ixgoUps,g.ixgoSpeed),logicCell(g.wasmUps,g.wasmSpeed)] : []),
+      ...(hz ? [logicCell(g.ixgoUps,g.ixgoSpeed),logicCell(g.wasmUps,g.wasmSpeed)] : []),
       fpsCell(g.ixgoP90,g.ixRun),fpsCell(g.wasmP90,g.wasmRun),bytes(g.wasmBytes),g.sizeRatio ? ratioText(g.sizeRatio) : '—',outcome(g)
     ])
     $('matches').textContent = list.length+' / '+n+(bin<0 ? '' : ' · '+range(bin)+' KiB')
@@ -813,7 +825,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     else {
       const name = inputName(input,t)+(hz ? ' · '+hz+' Hz' : '')
       $('history-context').append(' · '+name+(input ? ' · tick '+input.firstTick+'–'+(input.frames-2) : ''))
-      if (hz===60 && [a,b].some(i=>archive[i].runtimeConfig?.workload!=='gameplay-v2')) {
+      if (hz===60 && [a,b].some(i=>!has60Hz(archive[i]))) {
         $('history-context').append(t(' · Earlier runs used 30 Hz. Switch to 30 Hz to see their FPS.',
           ' · 早期录制只有 30 Hz，切换到 30 Hz 可查看历史帧率。'))
       }

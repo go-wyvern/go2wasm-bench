@@ -262,6 +262,31 @@ class Reports(unittest.TestCase):
             with patch.dict(obj, changes), self.assertRaises(ValueError):
                 validate(report, sha, runner=True)
 
+    def test_spx_runner_requires_the_declared_replay_rates(self):
+        validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["validate_games"]
+        sha = "b7823aa1d9528d61a554324fb80c8956320a2a45"
+        report = json.loads((collect.ROOT.parent / "data/runner-games" / (sha + ".json")).read_text())
+        validate(report, sha, runner=True)
+        config = report["runtimeConfig"]
+        del config["measuredAt30"]
+        for row in report["games"]:
+            del row["replay30"], row["runtime30"]
+        with self.assertRaises(ValueError):  # A dual-rate archive still needs both rates.
+            validate(report, sha, runner=True)
+        config["workload"] = "gameplay-v3"
+        validate(report, sha, runner=True)
+        row = report["games"][0]
+        for obj, change in ((config, {"repetitions": 2}), (config, {"measuredAt30": {}}),
+                            (row, {"replay30": row["replay"]}), (row, {"runtime30": row["runtime"]}),
+                            (row["replay"], {"fixedTimestep": 1 / 30}),
+                            (row["runtime"]["ixgo"], {"fpsSamples": [58, 60]}),
+                            (report, {"games": report["games"][:-1]})):
+            with self.subTest(keys=list(change)), patch.dict(obj, change), self.assertRaises(ValueError):
+                validate(report, sha, runner=True)
+        del config["repetitions"]
+        with self.assertRaises(ValueError):
+            validate(report, sha, runner=True)
+
     def test_spx_history_retains_both_platforms_and_prefers_latest_runner(self):
         site = runpy.run_path(str(Path(__file__).with_name("site.py")))["main"]
         with tempfile.TemporaryDirectory() as work:
@@ -327,7 +352,7 @@ class Reports(unittest.TestCase):
                 z.writestr("assets/index.json", "{}")
             (root / "lab").mkdir()
             (root / "lab/index.js").write_text("return fflate.unzipSync(new Uint8Array(zipped))")
-            (root / "catalog.json").write_text('{"games":[{"id":"72"}]}')
+            (root / "catalog.json").write_text(json.dumps(dict(commit="c" * 40, games=[{"id": "72"}])))
             for file in ("engine.zip", "engine.wasm", "ispx.wasm", "ispx-lite.wasm"):
                 (root / file).write_bytes(b"runtime")
             (root / "runner.html").write_text(
@@ -352,6 +377,7 @@ class Reports(unittest.TestCase):
             self.assertEqual(json.loads((assets / "72.json").read_text()), {"main.spx": "hello"})
             self.assertEqual((assets / "72.wasm").read_bytes(), b"module")
             catalog = json.loads((root / "catalog.json").read_text())
+            self.assertEqual(catalog["liveCommit"], catalog["commit"])
             self.assertEqual(catalog["engineBytes"], 3 * len(b"runtime"))
             self.assertEqual(catalog["runtime"]["ispx-lite.wasm"]["sha256"], hashlib.sha256(b"runtime").hexdigest())
             self.assertEqual(catalog["runtime"]["ispx.wasm"]["bytes"], len(b"runtime"))

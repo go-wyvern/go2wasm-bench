@@ -85,15 +85,14 @@ async function verify() {
     await worker.terminate()
   }
 
-  const {instantiateHost} = await import(pathToFileURL(file('javascript.js')))
+  const {initializeOriginalHost} = await import(pathToFileURL(file('original-host.js')))
   const {scripts, indexes, guest} = project('257')
   const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
   for (const module of [full, lite]) {
     delete global.ispx_build
-    global.ispx_host = (await instantiateHost(module, {javascript:true})).exports
+    await initializeOriginalHost(module)
     assert(global.ispx_host.memory instanceof WebAssembly.Memory)
     assert(global.ispx_host.__indirect_function_table instanceof WebAssembly.Table)
-    global.ispx_host.main()
     assert.equal(global.ispx_compile, undefined)
     const result = global.ispx_build({...source, ...indexes})
     assert.ifError(result)

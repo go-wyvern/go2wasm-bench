@@ -144,7 +144,10 @@ def check_gameplay(game, hz, *, repeated=False):
 def check_runner(report):
     config = report.get("runtimeConfig", {})
     repeated = "repetitions" in config
-    if repeated and (config.get("workload") != "gameplay-v2"
+    workload = config.get("workload")
+    if workload == "gameplay-v3" and (not repeated or "measuredAt30" in config):
+        raise ValueError("expected only repeated 60 Hz replays")
+    if repeated and (workload not in ("gameplay-v2", "gameplay-v3")
                      or type(config["repetitions"]) is not int or config["repetitions"] != 3):
         raise ValueError("expected three trials for each SPX replay rate")
     builds = report.get("browserCompile", {})
@@ -158,15 +161,16 @@ def check_runner(report):
             or not all(positive_int(config.get(k)) and config[k] < 2**53 for k in ("runId", "attempt"))
             or (report.get("spx"), report.get("ixgo")) != ("v4.0.4", "v1.2.6")):
         raise ValueError("invalid SPX Runner or browser metadata")
-    if config.get("workload") in ("gameplay-v1", "gameplay-v2"):
+    if workload in ("gameplay-v1", "gameplay-v2", "gameplay-v3"):
         if idle:
             raise ValueError("unexpected idle configuration for gameplay")
         for g in report["games"]:
             if not g.get("replay") or "idle" in g:
                 raise ValueError(f"{g['id']}: expected a gameplay input")
-            dual = config["workload"] == "gameplay-v2"
-            check_gameplay(g, 60 if dual else None, repeated=repeated)
-            if dual:
+            if workload == "gameplay-v3" and ("replay30" in g or "runtime30" in g):
+                raise ValueError(f"{g['id']}: unexpected 30 Hz data")
+            check_gameplay(g, None if workload == "gameplay-v1" else 60, repeated=repeated)
+            if workload == "gameplay-v2":
                 baseline = dict(g, replay=g.get("replay30"), runtime=g.get("runtime30", {}))
                 check_runtime(baseline, replay=True)
                 check_gameplay(baseline, 30, repeated=repeated)
