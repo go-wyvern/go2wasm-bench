@@ -434,6 +434,10 @@ test('per-game browser history keeps paired totals, setup and the exact compiler
   assert.match(html,/tag fail[^>]*>50\.0%/)
   assert.match(html,/57\.1%/)
   assert.equal(html.match(/tag fail/g).length,1)
+  first.publication = {withinTolerance:{'1':['total']}}
+  assert.match(view('ready'),/tag tolerance[^>]*>50\.0% · Within tolerance/)
+  assert.doesNotMatch(view('ready'),/tag fail/)
+  delete first.publication
   const row = first.browserCompile.games[0]
   row.ixgoTotalMs = 102.04
   assert.match(view('total'),/&lt;50%/)

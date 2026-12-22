@@ -445,12 +445,17 @@ function configure(data) {
   $('catalog').href = docs+'showcase.html?game='+game.id
   $('project').href = 'https://scratch.mit.edu/projects/'+game.id+'/'
   $('lab').href = 'lab.html?game='+game.id
-  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=ready#game-history'
+  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=total#game-history'
   const record = data.benchmark
+  const tolerance = data.publication?.withinTolerance?.[game.id] || []
+  const names = {total:t('first build','首次合计'),compile:t('compile only','纯编译'),fps:'FPS'}
+  const status = tolerance.length ?
+    t(' · Within CI tolerance · ',' · 云端容差内发布 · ')+tolerance.map(k=>names[k]).join(' / ') :
+    data.publication ? t(' · Strict targets met',' · 严格达标') : ''
   const scope = record?.protocol === 'paired-ispx-v1' ?
     t('First build · 3 fresh launches','首次编译 · 3 次独立启动') : t('Legacy · 3 runs','历史口径 · 3 轮')
   renderPair(game.comparison, record && game.comparison ?
-    record.browser+' · '+scope+' · go2wasm '+(game.compilerSHA || record.go2wasm).slice(0,7) :
+    record.browser+' · '+scope+' · go2wasm '+(game.compilerSHA || record.go2wasm).slice(0,7)+status :
     t('No matching browser record yet.','暂无匹配的浏览器记录。'))
   $('compareHere').onclick = () => compareHere(data.liveCommit)
   $('gameID').textContent = '#'+game.id

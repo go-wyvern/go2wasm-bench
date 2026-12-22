@@ -15,9 +15,28 @@ The pinned bench commit defines the automatic SPX test set. Keep the complete co
 | `realTimeInputOK`, `noRuntimeErrors` | Booleans confirming that gameplay responded to input, kept rendering and completed without errors |
 
 3. Check the planned list with `python3 -B scripts/ci_games.py /tmp/spx-reviewed.csv`. It prints the selected archives. Inspect the CSV and run `python3 -B -m unittest discover -s scripts`. Push bench first and update both reusable workflow references and revision inputs in the compiler to that bench commit. The automatic SPX workflow builds and measures only this list. A missing game, duplicate row or wrong archive fails the run.
-4. Pages rechecks cloud measurements and local review fingerprints before showing a game. A cloud regression hides the game but leaves it in CI for monitoring. Changes to generated Go, Guest, Host, ixgo, engine or replay invalidate the publication review. Recheck those binaries locally before updating the record. Once the run is archived use `python3 -B scripts/publication.py check <compiler-sha> <id>` to inspect publication eligibility. Historical reports retain their original coverage.
+4. Pages rechecks cloud measurements and local review fingerprints before showing a game. A result outside the cloud publication limits hides the game but leaves it in CI for monitoring. Changes to generated Go, Guest, Host, ixgo, engine or replay invalidate the publication review. Recheck those binaries locally before updating the record. Once the run is archived use `python3 -B scripts/publication.py check <compiler-sha> <id>` to inspect publication eligibility. Historical reports retain their original coverage.
 
 Existing CI entries that passed the former pure compilation limit can stay under observation with
 `monitoringFrom` set to an archived compiler SHA. Its explicit CI selection and all six fingerprints
 must match. These records are excluded from Pages and player installation. Replace the entire
 record after fresh local validation under the current limits.
+
+## Cloud publication
+
+First apply every strict local check above. Only the paired GitHub Actions results for
+those exact binaries can use a 10% relative allowance. Use the original three-run medians,
+before display rounding. The limits are inclusive.
+
+| Metric | Local review | Pages limit in CI |
+| --- | --- | --- |
+| First build including setup | < 50% of ixgo | ≤ 55% of ixgo |
+| Compile only | < 100% of ixgo | ≤ 110% of ixgo |
+| Gameplay FPS | ≥ 55 and ≥ ixgo | ≥ 55 and ≥ 90% of ixgo |
+
+Size, input, successful completion, fixed-clock correctness, and artifact fingerprints
+remain mandatory. A monitoring entry cannot publish. The API retains strict
+`publication.measured` for the whole CI set. The `publication.withinTolerance` map
+lists only published games that needed the allowance and names each affected metric
+(`total`, `compile`, or `fps`). The public strict count is `published` minus the number
+of entries in that map. The dashboard and player show the original timings and FPS.

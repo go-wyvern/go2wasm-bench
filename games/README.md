@@ -6,7 +6,7 @@ The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The ben
 
 ## Publishing individual games
 
-Automatic CI builds and measures only Favorites with a passing [local review](../data/game-reviews/README.md) in the pinned bench checkout. Pages exposes only games meeting the current cloud targets with a matching [local review](../data/game-reviews/README.md). The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
+Automatic CI builds and measures only Favorites with a passing [local review](../data/game-reviews/README.md) in the pinned bench checkout. Pages requires the same strict local evidence and matching artifacts. Its [CI publication limits](../data/game-reviews/README.md#cloud-publication) allow 10% relative variation in compilation and input FPS. The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
 
 ## GitHub-hosted runs
 

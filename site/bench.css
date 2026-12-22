@@ -35,6 +35,7 @@ p,.note{color:var(--mid)}
 #stdlib summary{font-size:15px;color:var(--blue);font-weight:550;cursor:pointer;width:fit-content;padding-top:16px}
 #stdlib .filters{margin:18px 0;justify-content:flex-start}
 #stdlib .scroll{max-height:400px}
+.tag.tolerance{background:#fff1ce;color:#754408}
 .tag.absent{background:var(--paper);color:var(--mid)}
 .stat,.panel{border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 4px 14px rgba(26,62,134,.035)}
 .stat{padding:20px 22px}

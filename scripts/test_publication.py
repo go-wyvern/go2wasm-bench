@@ -21,6 +21,7 @@ class PublicationTests(unittest.TestCase):
         self.host = {"sha256": "d"*64, "bytes": 120}
         self.games, self.builds = [], []
         self.report = dict(go2wasm=self.compiler, runtimeConfig=dict(maxFPS=90, targetFPS=60,
+                           runner="github-actions", repetitions=3,
                            runId=42, workload="gameplay-v3", engine=dict(sha256="e"*64)),
                            provenance=dict(architecture="original-spx-host-guest-v1",
                                            benchSHA="b"*40, spxSHA="a"*40, host=self.host),
@@ -32,7 +33,10 @@ class PublicationTests(unittest.TestCase):
                                    wasmSHA256=hashlib.sha256(k.encode()).hexdigest(),
                                    replay=dict(sha256="1"*64, firstTick=5, frames=11, fixedTimestep=1/60),
                                    runtime=dict(go2wasm=dict(status="ok", fps=55), ixgo=dict(status="ok", fps=55))))
-        self.review = dict(identity=pub.identity(self.report, self.games[0]), firstTick=5, lastTick=9,
+        local = dict(maxFPS=90, goBytes=10, guestBytes=50, wasmFPS=[55]*3, ixgoFPS=[55]*3,
+                     compileSamples=[dict(wasmMs=20, wasmPrepareMs=9, wasmTotalMs=29,
+                                          ixgoMs=42, ixgoPrepareMs=18, ixgoTotalMs=60)]*3)
+        self.review = dict(local=local, identity=pub.identity(self.report, self.games[0]), firstTick=5, lastTick=9,
                            matchingFrames=5, matchingStates=5, fixedHz=60, sameSeed=True,
                            realTimeInputOK=True, noRuntimeErrors=True, stateFields=["position"])
 
@@ -67,9 +71,58 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["runtime"]["go2wasm"]["fps"] = 54.99
         self.assertFalse(check()["fps"])
 
+    def test_page_tolerance_is_relative_inclusive_and_does_not_relabel_strict_results(self):
+        pub.write(self.reviews / "1.json", self.review)
+        build = self.builds[0]
+        runtime = self.games[0]["runtime"]
+        build.update(wasmTotalMs=55.055, ixgoTotalMs=100.1, wasmMs=33.11, ixgoMs=30.1)
+        runtime["ixgo"]["fps"] = 70
+        runtime["go2wasm"]["fps"] = 63
+        ids, counts = pub.select(self.report, self.reviews)
+        self.assertEqual(ids, {"1"})
+        self.assertEqual(counts["measured"], 1)  # only the unreviewed fixture is strict
+        self.assertEqual(counts["withinTolerance"], {"1": ["total", "compile", "fps"]})
+        for k in ("wasmTotalMs", "wasmMs"):
+            value = build[k]
+            build[k] = value + .001
+            self.assertFalse(pub.select(self.report, self.reviews)[0])
+            build[k] = value
+        runtime["go2wasm"]["fps"] = 62.999
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        runtime["ixgo"]["fps"] = 60
+        runtime["go2wasm"]["fps"] = 54.999
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        runtime["go2wasm"]["fps"] = 55
+        self.assertTrue(pub.select(self.report, self.reviews)[0])
+        runtime["ixgo"]["status"] = "error"
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        runtime["ixgo"]["status"] = "ok"
+        self.report["runtimeConfig"]["runner"] = "local"
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+
+    def test_page_tolerance_never_applies_to_local_measurements_or_other_checks(self):
+        path = self.reviews / "1.json"
+        self.builds[0]["wasmTotalMs"] = 31
+        pub.write(path, self.review)
+        self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
+        local = self.review["local"]
+        samples = [dict(s, wasmPrepareMs=10, wasmTotalMs=30) for s in local["compileSamples"]]
+        for change in (dict(compileSamples=samples), dict(ixgoFPS=[56]*3), dict(guestBytes=51)):
+            pub.write(path, dict(self.review, local=dict(local, **change)))
+            self.assertFalse(pub.select(self.report, self.reviews)[0])
+        for change in (dict(matchingFrames=4), dict(noRuntimeErrors=False), dict(monitoringFrom="e"*40)):
+            pub.write(path, dict(self.review, **change))
+            self.assertFalse(pub.select(self.report, self.reviews)[0])
+        pub.write(path, self.review)
+        self.games[0]["wasmBytes"] = 51
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        self.games[0]["wasmBytes"] = 50
+        self.report["runtimeConfig"]["targetFPS"] = 30
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+
     def test_missing_review_shows_empty_status_without_binaries(self):
         r = self.render()
-        self.assertEqual(r["publication"], dict(total=2, measured=2, published=0))
+        self.assertEqual(r["publication"], dict(total=2, measured=2, published=0, withinTolerance={}))
         self.assertEqual(r["games"], [])
         self.assertEqual(r["browserCompile"]["games"], [])
         self.assertEqual(pub.read(self.site / "play/catalog.json")["games"], [])
@@ -87,7 +140,7 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["replay"]["sha256"] = "1"*64
         self.builds[0]["wasmTotalMs"] = 80
         self.assertFalse(pub.select(self.report, self.reviews)[0])
-        self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=43)
+        self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=46.201)
         self.assertFalse(pub.select(self.report, self.reviews)[0])
 
     def test_incremental_release_filters_history_catalog_lab_and_assets(self):

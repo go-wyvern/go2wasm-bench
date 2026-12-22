@@ -1,5 +1,6 @@
 """Select public Favorite games after validating and archiving the CI selection."""
 import argparse
+from decimal import Decimal
 import hashlib
 import json
 from pathlib import Path
@@ -29,17 +30,27 @@ def compilation_passed(build):
             and build["wasmMs"] < build["ixgoMs"])
 
 
-def measured(report, game, build):
-    """Apply the per-game thresholds to validated three-run medians, before rounding."""
+def measured(report, game, build, *, cloud=False):
+    """Strict targets by default. Only Pages may allow relative CI timing noise."""
     cfg = report["runtimeConfig"]
     w, i = (game["runtime"][key] for key in ("go2wasm", "ixgo"))
     replay = (game.get("replay") and w["status"] == i["status"] == "ok"
               and cfg["maxFPS"] == 90 and cfg["targetFPS"] == 60
               and game["replay"]["fixedTimestep"] == 1 / 60)
+    timing = compilation_passed(build)
+    fps = replay and w["fps"] >= max(55, i["fps"])
+    if cloud and cfg.get("runner") == "github-actions" and cfg.get("repetitions") == 3:
+        # Inclusive cutoffs on the reported decimals, before UI rounding.
+        # 110% of the first-build target is 55% of the ixgo time.
+        total, reference, pure, baseline = (Decimal(str(build[k])) for k in
+            ("wasmTotalMs", "ixgoTotalMs", "wasmMs", "ixgoMs"))
+        timing = 20 * total <= 11 * reference and 10 * pure <= 11 * baseline
+        fps = (replay and w["fps"] >= 55
+               and 10 * Decimal(str(w["fps"])) >= 9 * Decimal(str(i["fps"])))
     return {
-        "compile": compilation_passed(build),
-        "size": game["wasmBytes"] <= 5 * game["goBytes"],
-        "fps": bool(replay and w["fps"] >= max(55, i["fps"])),
+        "compile": timing,
+        "size": 0 < game["wasmBytes"] <= 5 * game["goBytes"],
+        "fps": bool(fps),
     }
 
 
@@ -55,7 +66,14 @@ def reviewed(report, game, evidence):
     if "monitoringFrom" in evidence or evidence.get("identity") != identity(report, game):
         return False
     first, last = game["replay"]["firstTick"], game["replay"]["frames"] - 2
-    return replay_verified(evidence, first, last)
+    # Recheck the strict three-run review even when republishing an existing
+    # archive. Import here because the CI selector shares the strict rules above.
+    from ci_games import qualified
+    local = evidence.get("local", {})
+    return (replay_verified(evidence, first, last)
+            and local.get("guestBytes") == game["wasmBytes"]
+            and local.get("goBytes") == game["goBytes"]
+            and qualified(evidence, game["id"]))
 
 
 def replay_verified(evidence, first, last):
@@ -78,15 +96,29 @@ def select(report, reviews):
     builds = {r["id"]: r for r in report["browserCompile"]["games"]}
     ids = set()
     passed = 0
+    tolerated = {}
     for game in report["games"]:
         key = game["id"]
-        if not all(measured(report, game, builds[key]).values()):
-            continue
-        passed += 1
+        build = builds[key]
+        strict = measured(report, game, build)
+        passed += int(all(strict.values()))
         path = reviews / (key + ".json")
-        if path.exists() and reviewed(report, game, read(path)):
-            ids.add(key)
-    return ids, dict(total=len(report["games"]), measured=passed, published=len(ids))
+        if not path.exists() or not reviewed(report, game, read(path)):
+            continue
+        if not all(strict.values()):
+            if not all(measured(report, game, build, cloud=True).values()):
+                continue
+            reasons = []
+            if 2 * build["wasmTotalMs"] >= build["ixgoTotalMs"]:
+                reasons.append("total")
+            if build["wasmMs"] >= build["ixgoMs"]:
+                reasons.append("compile")
+            if not strict["fps"]:
+                reasons.append("fps")
+            tolerated[key] = reasons
+        ids.add(key)
+    return ids, dict(total=len(report["games"]), measured=passed, published=len(ids),
+                     withinTolerance=tolerated)
 
 
 def subset(report, ids):
@@ -187,9 +219,12 @@ def main():
         r = read(ROOT / "data/runner-games" / (args.compiler + ".json"))
         g = next(x for x in r["games"] if x["id"] == args.game)
         t = next(x for x in r["browserCompile"]["games"] if x["id"] == args.game)
+        ids, counts = select(r, REVIEWS)
         print(json.dumps(dict(identity=identity(r, g), targets=measured(r, g, t),
+                              published=args.game in ids,
+                              withinTolerance=counts["withinTolerance"].get(args.game, []),
                               firstTick=g["replay"]["firstTick"], lastTick=g["replay"]["frames"] - 2), indent=2))
-        if args.game not in select(r, REVIEWS)[0]:
+        if args.game not in ids:
             raise SystemExit("Not yet eligible for publication")
 
 

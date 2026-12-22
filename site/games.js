@@ -308,9 +308,13 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const title = t('Game history by commit','按提交查看游戏历史')
   const platform = report.runtimeConfig?.platform
   const device = platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : esc(platform || '')
+  const tolerated = Object.entries(latest.publication?.withinTolerance || {})
+  const metricNames = {total:t('first build','首次合计'),compile:t('compile only','纯编译'),fps:'FPS'}
+  const exceptions = tolerated.map(([id,fields])=>
+    `<a href="?lang=${lang}&game=${esc(id)}#game-history">#${esc(id)}</a> · ${fields.map(k=>metricNames[k]).join(' / ')}`)
   const sub = latest.publication ? t(
-    `${n} of ${latest.publication.total} Favorites passed local review and the current targets. Trends cover these games only. ${sources[env]} · ${device}.`,
-    `本次测试 ${latest.publication.total} 款游戏，${n} 款达到目标并通过本地验证。趋势图仅统计这些游戏。${sources[env]} · ${device}。`
+    `CI tested ${latest.publication.total} games. All ${n} published games passed strict local review. In CI, ${n-tolerated.length} met every target and ${tolerated.length} used the 10% tolerance. ${sources[env]} · ${device}.`,
+    `云端测试 ${latest.publication.total} 款，发布 ${n} 款，均通过本地严格验收。发布的游戏中，云端严格达标 ${n-tolerated.length} 款，容差内发布 ${tolerated.length} 款。${sources[env]} · ${device}。`
   ) : n + t(` Favorite games from SPXBench. ${sources[env]} · ${device}. Trends compare commits within this environment.`,
     ` 款来自 SPXBench 的 Favorite 游戏。测试环境为 ${sources[env]} · ${device}，历史趋势只对比同一环境下的提交。`)
   const renderer = env === 'runner' ? t(' Chrome uses SwiftShader for software rendering. Shared runner load can affect FPS.',
@@ -326,12 +330,15 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <div class="section-head"><h2>${t('Engine comparison','引擎对比')}</h2>${envPicker('environment')} ${modePicker('build-mode')} ${workloadPicker('workload')} ${ratePicker('hz')}
         <div class="links"><a href="#suite-history">${t('Suite history','总览趋势')} ↓</a><a href="#game-deltas">${t('Changes by game','各游戏变化对比')} ↓</a><a href="#game-history">${title} ↓</a><a href="${report.go2wasm===latest.go2wasm && env===environment(latest)?'api/games.json':'api/games-history.json'}">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>
       </div>
+      ${exceptions.length ? `<p class="note" id="cloud-tolerance"><span class="tag tolerance">${t('Within tolerance','容差内发布')}</span> ${exceptions.join(' · ')}</p>` : ''}
       <div class="compare" id="hosts">
         <div><h3>${t('Host size','宿主体积')}</h3><p class="note">${t('Raw bytes','原始字节数')}</p></div>
         ${hosts.join('')}</div>
       <div class="compare" id="builds"></div>
       <div id="fps">${fpsSummary}</div>
       <div class="scope">
+        ${latest.publication ? `<p class="note">${t('After strict local review, Pages allows up to 55% of ixgo for the first build and 110% for compilation alone in CI. FPS must reach both 55 and 90% of ixgo. Charts use the original measurements.',
+          '本地须严格达标。云端发布允许首次合计不超过 ixgo 的 55%，纯编译不超过 110%。帧率须同时达到 55 FPS 和 ixgo 的 90%。图表保留原始测量值。')}</p>` : ''}
         <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. The median of setup plus compilation must be below 50% of ixgo. Compilation alone must be faster than ixgo. Timings exclude Worker startup, module loading and XGo → Go.',
           '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。首次准备加编译的中位数须低于 ixgo 的 50%，纯编译中位数须低于 ixgo。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
           ${compile?.protocol==='paired-ispx-v1' ? t('Each pair uses a fresh Chrome process and two instrumented SPX Hosts. Setup includes context creation and dependency preparation for both backends.',
@@ -550,18 +557,22 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
   const rows = archive.map((report,i)=>{
     const point = points[i]
     const paired = report.browserCompile?.protocol==='paired-ispx-v1'
-    const ratio = (wasm, ixgo, limit) => {
+    const exceptions = report.publication?.withinTolerance?.[id] || []
+    const ratio = (wasm, ixgo, limit, field) => {
       if (!paired || !positive(wasm) || !positive(ixgo)) return '—'
       const pct = wasm / ixgo * 100
       const passes = wasm < limit * ixgo
       const label = passes && Number(pct.toFixed(1)) === limit*100 ? '&lt;'+limit*100 : pct.toFixed(1)
+      if (!passes && exceptions.includes(field)) {
+        return `<span class="tag tolerance">${label}% · ${t('Within tolerance','容差内')}</span>`
+      }
       return `<span class="tag${passes?'':' fail'}">${label}%</span>`
     }
     const replay = point.input==='replay' && point.ixRun && point.wasmRun ?
       (point.ixRun.status==='ok' && point.wasmRun.status==='ok' ? t('Completed','完成') : t('Incomplete','未完成')) : '—'
     return [revision(report.go2wasm),paired ? t('First build','首次编译') : report.browserCompile ? t('Legacy','历史') : '—',
       ms(point.xgoMs),...['wasm','ixgo'].flatMap(k=>['PrepareMs','CompileMs','TotalMs'].map(s=>ms(point[k+s]))),
-      ratio(point.wasmTotalMs,point.ixgoTotalMs,0.5), ratio(point.wasmCompileMs,point.ixgoCompileMs,1),
+      ratio(point.wasmTotalMs,point.ixgoTotalMs,0.5,'total'), ratio(point.wasmCompileMs,point.ixgoCompileMs,1,'compile'),
       replay+(runLink(report) ? `<small>${runLink(report)}</small>` : '')]
   }).reverse()
   return `<details open><summary>${t('Browser timings by commit','按提交查看浏览器耗时')} · #${id} · ms</summary>

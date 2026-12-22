@@ -186,11 +186,13 @@ async function gamePage() {
         'game.wasm 不超过生成的 Go 源码的 5 倍。')],
       [t('Gameplay','运行帧率'),t('At least 55 FPS and at least as fast as ixgo with 60 Hz input and a 90 FPS cap.',
         '60 Hz 输入、帧率上限 90，实测至少 55 FPS 且不低于 ixgo。')],
+      [t('Cloud tolerance','云端发布容差'),t('After strict local review, the CI limits are 55% of ixgo for the first build, 110% for compilation alone and at least 90% of ixgo FPS with a 55 FPS minimum.',
+        '本地严格达标后，云端首次合计上限为 ixgo 的 55%，纯编译上限为 110%，帧率至少为 ixgo 的 90% 且不低于 55 FPS。')],
       [t('Local verification','本地验证'),t('Matching frames and game state at every fixed tick, plus working real-time input.',
         '固定时钟下逐帧画面与游戏状态一致，实时输入有效且运行无错误。')]
     ]
-    root.innerHTML = intro(t('Only locally verified games that meet every target are published.',
-      '只展示通过本地验证且满足全部目标的游戏。'),meta) +
+    root.innerHTML = intro(t('Publication requires strict local review and passing the CI limits.',
+      '只展示本地严格达标且通过云端发布检查的游戏。'),meta) +
       `<section class="panel eligibility"><div class="section-head">
         <h2>${t('No games qualify yet','暂无达标游戏')}</h2><span class="tag">0 / ${total}</span></div>
         <p class="note">${t('Of '+total+' games tested, '+measured+' met all measured targets. Games are added individually after local review.',
