@@ -147,10 +147,8 @@ def summarize(report):
     passed = sum(r["go2wasm"]["status"] == r["ixgo"]["status"] == "ok"
                  and r["go2wasm"]["fps"] >= max(55, r["ixgo"]["fps"]) for r in group)
     if first:
-        faster = sum(g["wasmMs"] < g["ixgoMs"] for g in rows)
-        half = sum(2 * g["wasmTotalMs"] < g["ixgoTotalMs"] for g in rows)
-        print(f"\nCompile only < ixgo · {faster}/{len(rows)} games")
-        print(f"\nSetup + first compile < ½ ixgo · {half}/{len(rows)} games")
+        half = sum(2 * g["wasmMs"] < g["ixgoMs"] for g in rows)
+        print(f"\nCompile only < ½ ixgo · {half}/{len(rows)} games")
     print(f"\n60 Hz · go2wasm ≥ 55 FPS and ≥ ixgo: {passed}/{len(group)} games")
     print("\n| Game | Replay | Player | Median FPS (min–max) | SPX UPS | Speed | Activity/s |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: |")

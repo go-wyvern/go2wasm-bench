@@ -25,7 +25,7 @@ const trialList = a => a.map(n=>n.toFixed(2)).join(' · ')
 
 // Older reports store native timings on the game itself. Keep those out of
 // browser comparisons, even when one engine or a whole commit is missing.
-export function gameRows(report, ready, workload, reference = report) {
+export function gameRows(report, mode, workload, reference = report) {
   // Use one input per game for the whole chart. A missing or failed replay
   // leaves a gap, even when this commit also measured the startup screen.
   const identity = r => r && [r.sha256,r.firstTick,r.frames,r.fixedTimestep,r.confirmTick].join('/')
@@ -38,11 +38,12 @@ export function gameRows(report, ready, workload, reference = report) {
     let runs
     if (input === 'idle') runs = recorded ? g.idle : g.runtime
     else if (recorded && digest && identity(g.replay) === digest) runs = g.runtime
-    return game(g,builds.get(id),ready,runs,input)
+    return game(g,builds.get(id),mode,runs,input)
   })
 }
 
-function game(g, build, ready, runs, input) {
+function game(g, build, mode, runs, input) {
+  const suffix = mode === 'setup' ? 'PrepareMs' : mode === 'total' ? 'TotalMs' : 'Ms'
   const stage = name => ({status:g[name+'Status'], reason:g[name+'Reason']})
   const wasm = stage('wasm')
   const goBytes = size(build?.goBytes) ? build.goBytes : valid(stage('xgo'),g.goBytes,size)
@@ -57,7 +58,7 @@ function game(g, build, ready, runs, input) {
     ixgoCompileMs:time('ixgoMs'), wasmCompileMs:time('wasmMs'),
     ixgoTotalMs:time('ixgoTotalMs'), wasmTotalMs:time('wasmTotalMs'),
     xgoMs:time('xgoMs'), goBytes, wasmBytes, sizeRatio:wasmBytes && goBytes ? wasmBytes/goBytes : null,
-    ixgoMs:time(ready ? 'ixgoMs' : 'ixgoTotalMs'), wasmMs:time(ready ? 'wasmMs' : 'wasmTotalMs'),
+    ixgoMs:time('ixgo'+suffix), wasmMs:time('wasm'+suffix),
     ixgoFps:fps(ixRun), wasmFps:fps(wasmRun),
     ixgoUps:valid(ixRun,ixRun?.logicHz), wasmUps:valid(wasmRun,wasmRun?.logicHz),
     ixgoSpeed:valid(ixRun,ixRun?.simulationSpeed), wasmSpeed:valid(wasmRun,wasmRun?.simulationSpeed),
@@ -185,8 +186,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     return environment(r)==='runner' && size(id) ?
       `<a href="https://github.com/go-wyvern/go2wasm/actions/runs/${id}">${t('Run','运行')} #${id} ↗</a>` : ''
   }
-  const modes = {ready:t('Compile only','纯编译'), total:t('Setup + compile','准备 + 编译')}
-  const initialMode = pick.get('build') === 'ready' ? 'ready' : 'total'
+  const modes = {ready:t('Compile only','纯编译'), setup:t('Compiler setup','编译器准备'), total:t('Setup + compile','准备 + 编译')}
+  const initialMode = Object.hasOwn(modes,pick.get('build')) ? pick.get('build') : 'ready'
   const modePicker = id => `<label>${t('Build time','编译耗时')} <select id="${id}">
     ${Object.entries(modes).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}
   </select></label>`
@@ -201,7 +202,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const workloadPicker = id => complete ? '' : `<label>${t('FPS input','帧率场景')} <select id="${id}" data-workload>
     ${Object.entries(inputs).map(([value,label])=>`<option value="${value}"${workload===value?' selected':''}>${label}</option>`).join('')}
   </select></label>`
-  let games = gameRows(report,initialMode==='ready',workload)
+  let games = gameRows(report,initialMode,workload)
   const compile = report.browserCompile
   const n = games.length
   const samples = key => games.map(g=>g[key]).filter(positive)
@@ -252,7 +253,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
         note += `<span class="fps-counts"><b>≥ 55 FPS · ${hits} / ${values.length}</b>
           ${t('Below','未达标')} ${values.length-hits} · ${t('Unmeasured or failed','未测或失败')} ${group.length-values.length}</span>`
       }
-      const labels = id === 'builds' ? ['ixgo · Go → interp','go2wasm · Go → Wasm'] : ['ixgo','go2wasm']
+      const labels = ['ixgo','go2wasm']
       if (id === 'logic') {
         const speed = mean(paired.map(g=>g[i ? 'wasmSpeed' : 'ixgoSpeed']).filter(positive))
         if (speed != null) note += `<span class="sim-speed">${t('Simulation','模拟倍速')} · ${speed.toFixed(2)}×</span>`
@@ -281,7 +282,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const sizes = samples('wasmBytes')
   const counts = limits.map((_,i)=>sizes.filter(v=>binOf(v)===i).length)
   const byID = t('Game ID','游戏编号')
-  const options = {id:byID,xgoMs:'XGo → Go (ms)',goBytes:t('Go bytes','Go 字节'),ixgoMs:'ixgo Go → interp (ms)',wasmMs:'go2wasm Go → Wasm (ms)',
+  const options = {id:byID,xgoMs:'XGo → Go (ms)',goBytes:t('Go bytes','Go 字节'),ixgoMs:'ixgo (ms)',wasmMs:'go2wasm (ms)',
     ixgoFps:'ixgo '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
     wasmFps:'go2wasm '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
     ...(hz ? {ixgoUps:'ixgo '+t('Logic UPS','逻辑 UPS'),wasmUps:'go2wasm '+t('Logic UPS','逻辑 UPS')} : {}),
@@ -331,8 +332,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <div class="compare" id="builds"></div>
       <div id="fps">${fpsSummary}</div>
       <div class="scope">
-        <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. Both scopes exclude Worker startup, module loading and XGo → Go.',
-          '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。两种口径都不含 Worker 启动、模块加载和 XGo → Go。')}
+        <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. The compile median must be under 50% of ixgo. Setup is separate. Timings exclude Worker startup, module loading and XGo → Go.',
+          '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。纯编译中位数须低于 ixgo 的 50%，准备单列。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
           ${compile?.protocol==='paired-ispx-v1' ? t('Each pair uses a fresh Chrome process and two instrumented SPX Hosts. Setup includes context creation and dependency preparation for both backends.',
           '每轮独立启动 Chrome，使用两份加了计时的 ispx.wasm。两端的准备耗时都包含创建上下文和准备依赖。') : t('Legacy results use the original setup and sampling windows.', '历史数据沿用当时的准备和采样口径。')}</p>
         ${workload!=='replay' && report.idleConfig?.reusedFrom ? `<p class="note">${t('Unchanged host and guest bytes. No-input FPS measurements from', '宿主与游戏模块逐字节一致，无输入帧率沿用')} ${revision(report.idleConfig.reusedFrom)} ${t('were retained.', '的浏览器实测。')}</p>` : ''}
@@ -429,7 +430,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     if (g.input==='replay' && g.ixRun?.status === 'no_replay' && g.wasmRun?.status === 'no_replay' &&
         g.ixgoMs && g.wasmMs && g.wasmBytes) return `<span class="tag absent">${t('No replay','缺少回放')}</span>`
     const errors = [
-      ['XGo → Go',null,g.xgoMs],['Go → interp',null,g.ixgoMs],['Go → Wasm',null,g.wasmMs],['game.wasm',g.wasm,g.wasmBytes],
+      ['XGo → Go',null,g.xgoMs],['ixgo',null,g.ixgoMs],['go2wasm',null,g.wasmMs],['game.wasm',g.wasm,g.wasmBytes],
       ['ixgo FPS',g.ixRun,g.ixgoFps],['go2wasm FPS',g.wasmRun,g.wasmFps],
       ['ixgo P90',null,g.ixgoFps==null || g.ixgoP90],['go2wasm P90',null,g.wasmFps==null || g.wasmP90]
     ].filter(([,r,value])=>value == null)
@@ -533,7 +534,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   }
   updateMode(initialMode)
   for (const control of controls) control.onchange = ()=>{
-    games = gameRows(report,control.value==='ready',workload)
+    games = gameRows(report,control.value,workload)
     updateMode(control.value)
   }
   if (n) gameHistory(report, { $, lang, t, esc, revision, issue, selection, chosen, share, docs, mode, controls, modes, workload, inputs, hz, archive, offline, runLink, control, table, median, bench })
@@ -545,11 +546,11 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
   const ms = value => positive(value) ? value.toFixed(2) : '—'
   const headings = [t('Commit','提交'),t('Protocol','口径'),'XGo → Go',
     ...['go2wasm','ixgo'].flatMap(name=>[t('Setup','准备'),t('Compile','纯编译'),t('Total','合计')].map(stage=>name+'<br>'+stage)),
-    t('Total / ixgo','合计 / ixgo'), t('Replay','回放')]
+    t('Compile / ixgo','纯编译 / ixgo'), t('Replay','回放')]
   const rows = archive.map((report,i)=>{
     const point = points[i]
     const paired = report.browserCompile?.protocol==='paired-ispx-v1'
-    const ratio = paired && point.wasmTotalMs && point.ixgoTotalMs ? point.wasmTotalMs / point.ixgoTotalMs : null
+    const ratio = paired && point.wasmCompileMs && point.ixgoCompileMs ? point.wasmCompileMs / point.ixgoCompileMs : null
     const replay = point.input==='replay' && point.ixRun && point.wasmRun ?
       (point.ixRun.status==='ok' && point.wasmRun.status==='ok' ? t('Completed','完成') : t('Incomplete','未完成')) : '—'
     return [revision(report.go2wasm),paired ? t('First build','首次编译') : report.browserCompile ? t('Legacy','历史') : '—',
@@ -558,8 +559,8 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
       replay+(runLink(report) ? `<small>${runLink(report)}</small>` : '')]
   }).reverse()
   return `<details open><summary>${t('Browser timings by commit','按提交查看浏览器耗时')} · #${id} · ms</summary>
-    <p class="note">${t('Newest first. Total is the median of setup plus first compile. Target under 50% of ixgo. Legacy protocols are shown separately. Replay completion does not verify matching frames.',
-      '最新提交在前。合计取每轮准备加首次编译的中位数，目标低于 ixgo 的 50%。历史口径单独标记。回放完成仅说明运行结束，逐帧一致性需另行验证。')}</p>
+    <p class="note">${t('Newest first. The compile median must be under 50% of ixgo. Setup and the median of per-run totals are shown separately. Legacy protocols are shown separately. Replay completion does not verify matching frames.',
+      '最新提交在前。纯编译中位数须严格低于 ixgo 的 50%。准备时间和每轮合计的中位数单列。历史口径单独标记。回放完成仅说明运行结束，逐帧一致性需另行验证。')}</p>
     ${table(headings,rows)}</details>`
 }
 
@@ -590,7 +591,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
   function index() {
     const selected = archive[to.selectedIndex]
     reference = hz && selected.games.some(g=>g.replay) ? selected : current
-    return archive.map(report=>new Map(gameRows(report,mode.value==='ready',workload,reference).map(g=>[g.id,g])))
+    return archive.map(report=>new Map(gameRows(report,mode.value,workload,reference).map(g=>[g.id,g])))
   }
   let rows = index()
   const roster = [...rows[last].keys()]

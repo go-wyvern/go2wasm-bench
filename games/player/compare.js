@@ -10,9 +10,8 @@ export async function loadCompilers(signal) {
   return {go2wasm, ixgo}
 }
 
-function build(module, stage, input, signal) {
+function build(worker, module, stage, input, signal) {
   signal?.throwIfAborted()
-  const worker = new Worker(new URL('compare.worker.js', import.meta.url))
   let timer, cancel
   return new Promise((resolve, reject) => {
     cancel = () => reject(signal.reason)
@@ -24,7 +23,7 @@ function build(module, stage, input, signal) {
   }).finally(() => {
     signal?.removeEventListener('abort', cancel)
     clearTimeout(timer)
-    worker.terminate()
+    worker.onerror = worker.onmessage = null
   })
 }
 
@@ -35,15 +34,32 @@ async function digest(bytes) {
 
 const round = ms => Math.round(ms * 1000) / 1000
 export async function comparePair(modules, {scripts, indexes}, {signal, progress, offset=0} = {}) {
-  progress?.('XGo → Go')
-  const {bytes:source, ms} = await build(modules.go2wasm, 'xgo', {scripts}, signal)
-  if (!source?.byteLength) throw Error('XGo emitted no Go source')
+  // Each backend gets a fresh worker. Measure Init on the first host
+  // before transpilation, then reuse that instance as the editor does.
+  const worker = () => new Worker(new URL('compare.worker.js', import.meta.url))
+  const host = worker()
+  let reference, source, ms
   const pair = {}
-  // Alternate who goes first. There is no concurrent compilation or gameplay.
-  for (const stage of offset%2 ? ['go2wasm','ixgo'] : ['ixgo','go2wasm']) {
-    progress?.(stage === 'ixgo' ? 'Go → interp' : 'Go → Wasm')
-    const input = stage === 'ixgo' ? {source} : {source,indexes}
-    pair[stage] = await build(modules[stage], stage, input, signal)
+  try {
+    progress?.('XGo → Go')
+    const generated = await build(host, modules.go2wasm, 'xgo', {scripts}, signal)
+    source = generated.bytes
+    ms = generated.ms
+    if (!source?.byteLength) throw Error('XGo emitted no Go source')
+    // Alternate the two Go compilation stages. Neither overlaps the other.
+    for (const stage of offset%2 ? ['go2wasm','ixgo'] : ['ixgo','go2wasm']) {
+      progress?.(stage === 'ixgo' ? 'Go → interp' : 'Go → Wasm')
+      if (stage === 'ixgo') {
+        reference = worker()
+        pair.ixgo = await build(reference, modules.ixgo, stage, {source}, signal)
+      } else {
+        pair.go2wasm = await build(host, null, stage, {source,indexes}, signal)
+        pair.go2wasm.setup = generated.setup
+      }
+    }
+  } finally {
+    host.terminate()
+    reference?.terminate()
   }
   const {ixgo, go2wasm: wasm} = pair
   if (!WebAssembly.validate(wasm.bytes)) throw Error('Invalid game.wasm')

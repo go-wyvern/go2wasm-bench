@@ -27,7 +27,7 @@ class PublicationTests(unittest.TestCase):
                            hosts=dict(go2wasm=self.host, ixgo=dict(sha256="f"*64)),
                            games=self.games, browserCompile=dict(protocol="paired-ispx-v1", games=self.builds))
         for k in ("1", "2"):
-            self.builds.append(dict(id=k, wasmMs=20, ixgoMs=21, wasmTotalMs=29, ixgoTotalMs=60))
+            self.builds.append(dict(id=k, wasmMs=20, ixgoMs=42, wasmTotalMs=29, ixgoTotalMs=60))
             self.games.append(dict(id=k, wasmBytes=50, goBytes=10, goSHA256="0"*64,
                                    wasmSHA256=hashlib.sha256(k.encode()).hexdigest(),
                                    replay=dict(sha256="1"*64, firstTick=5, frames=11, fixedTimestep=1/60),
@@ -54,7 +54,8 @@ class PublicationTests(unittest.TestCase):
         def check():
             return pub.measured(self.report, self.games[0], self.builds[0])
         self.assertTrue(all(check().values()))
-        self.builds[0].update(wasmTotalMs=30, wasmMs=21)
+        # Equality fails even if the combined time is below half.
+        self.builds[0].update(wasmMs=21)
         self.games[0]["runtime"]["ixgo"]["fps"] = 55.01
         self.games[0]["wasmBytes"] = 51
         self.assertFalse(any(check().values()))
@@ -80,7 +81,10 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["replay"]["sha256"] = "2"*64
         self.assertEqual(pub.select(self.report, self.reviews)[0], set())
         self.games[0]["replay"]["sha256"] = "1"*64
-        self.builds[0]["wasmTotalMs"] = 31
+        # Setup cost is reported separately and cannot fail the compile target.
+        self.builds[0]["wasmTotalMs"] = 80
+        self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
+        self.builds[0]["wasmMs"] = 22
         self.assertFalse(pub.select(self.report, self.reviews)[0])
 
     def test_incremental_release_filters_history_catalog_lab_and_assets(self):

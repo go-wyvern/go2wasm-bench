@@ -263,7 +263,7 @@ test('commit size ratios use generated Go and keep a fixed roster across replay 
   const report = {games, browserCompile:{games:[{id:'1',goBytes:100}]}}
   const roster = ['1','2']
   for (const mode of ['replay','idle','auto']) {
-    const rows = new Map(gameRows(report,true,mode).map(g=>[g.id,g]))
+    const rows = new Map(gameRows(report,'ready',mode).map(g=>[g.id,g]))
     assert.equal(rows.get('1').sizeRatio,10)
     assert.equal(rows.get('2').sizeRatio,2.5)
     assert.deepEqual(suiteSizes(rows,roster),{goBytes:500,wasmBytes:2000,ratio:4})
@@ -271,7 +271,7 @@ test('commit size ratios use generated Go and keep a fixed roster across replay 
     assert.equal(suiteSizes(rows,roster),null)
   }
   for (const invalid of [{goBytes:0},{goBytes:undefined},{xgoStatus:'not_run'},{wasmStatus:'failed'},{wasmBytes:0}]) {
-    const [row] = gameRows({games:[{...sample,id:'1',...invalid}]},false,'auto')
+    const [row] = gameRows({games:[{...sample,id:'1',...invalid}]},'total','auto')
     assert.equal(row.sizeRatio,null)
     assert.equal(suiteSizes(new Map([['1',row]]),['1']),null)
   }
@@ -285,11 +285,11 @@ test('commit FPS requires the same sampling window and native prompt, not just t
   ]}
   for (const patch of [{firstTick:30},{frames:145},{confirmTick:20},{fixedTimestep:1/60},{sha256:'def'}]) {
     const reference = {games:[{id:'1',replay:{...replay,...patch}}]}
-    const [row] = gameRows(report,true,'auto',reference)
+    const [row] = gameRows(report,'ready','auto',reference)
     assert.equal(row.ixgoFps,null)
     assert.equal(row.wasmFps,null)
   }
-  assert.equal(gameRows(report,true,'auto')[0].wasmFps,44)
+  assert.equal(gameRows(report,'ready','auto')[0].wasmFps,44)
 })
 
 test('switching replay rates keeps logic, simulation speed and drawings on the same input', () => {
@@ -303,7 +303,7 @@ test('switching replay rates keeps logic, simulation speed and drawings on the s
     replay:{sha256:'60hz',firstTick:60,frames:182,fixedTimestep:1/60},
     runtime:{ixgo:{...run,fps:55,logicHz:54,simulationSpeed:0.9},go2wasm:{...run,logicHz:48,simulationSpeed:0.8}}}
   const latest = {runtimeConfig:{...runtimeConfig,workload:'gameplay-v2'},games:[game]}
-  const rows = (snapshot,hz) => gameRows(atReplayRate(snapshot,hz),true,'replay',atReplayRate(latest,hz))[0]
+  const rows = (snapshot,hz) => gameRows(atReplayRate(snapshot,hz),'ready','replay',atReplayRate(latest,hz))[0]
   const primary = rows(latest,60), legacy = rows(latest,30)
   assert.equal(primary.ixgoFps,55)
   assert.equal(primary.ixgoUps,54)
@@ -347,7 +347,7 @@ test('allocation and GC history preserves zeroes, rates and median trial identit
     replay30:{sha256:'slow',fixedTimestep:1/30},
     runtime30:{go2wasm:{...trial,allocsPerFrame:0,allocBytesPerFrame:0,gcCycles:0,gcMs:0,gcMsPerFrame:0}}}
   const at = (hz, changes={}) => atReplayRate({runtimeConfig,games:[{...game,...changes}]},hz)
-  const row = (hz, changes) => gameRows(at(hz,changes),true,'replay',at(hz))[0]
+  const row = (hz, changes) => gameRows(at(hz,changes),'ready','replay',at(hz))[0]
   const fast = row(60)
   assert.equal(fast.wasmFps,50)
   assert.deepEqual(fast.wasmRun.fpsSamples,[60,40,50])
@@ -420,12 +420,21 @@ test('per-game browser history keeps paired totals, setup and the exact compiler
       ixgoMs:70,ixgoPrepareMs:35,ixgoTotalMs:102,xgoMs:12}]
   }}
   const reports = [archived,first]
-  const view = (ready) => timingHistory(reports,reports.map(r=>gameRows(r,ready,'replay')[0]),'1',
+  const view = mode => timingHistory(reports,reports.map(r=>gameRows(r,mode,'replay')[0]),'1',
     {t:en=>en,revision:sha=>sha,runLink:()=>'',table:(_,rows)=>JSON.stringify(rows)})
-  const html = view(true)
-  assert.equal(view(false),html)
+  const html = view('ready')
+  assert.equal(view('total'),html)
+  assert.equal(view('setup'),html)
+  assert.equal(gameRows(first,'setup','replay')[0].wasmMs,10)
+  assert.equal(gameRows(first,'ready','replay')[0].wasmMs,40)
+  assert.equal(gameRows(first,'total','replay')[0].wasmMs,51)
   assert.ok(html.indexOf(first.go2wasm)<html.indexOf(archived.go2wasm))
   assert.match(html,/"10.00","40.00","51.00","35.00","70.00","102.00"/)
-  assert.match(html,/tag fail.*50.0%/)
+  assert.match(html,/tag fail.*57\.1%/)
+  first.browserCompile.games[0].ixgoMs = 80
+  assert.match(view('setup'),/tag fail.*50\.0%/)
+  first.browserCompile.games[0].ixgoMs = 81
+  assert.match(view('total'),/49\.4%/)
+  assert.doesNotMatch(view('total'),/tag fail/)
   assert.doesNotMatch(html,/9999/)
 })

@@ -445,7 +445,7 @@ function configure(data) {
   $('catalog').href = docs+'showcase.html?game='+game.id
   $('project').href = 'https://scratch.mit.edu/projects/'+game.id+'/'
   $('lab').href = 'lab.html?game='+game.id
-  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=total#game-history'
+  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=ready#game-history'
   const record = data.benchmark
   const scope = record?.protocol === 'paired-ispx-v1' ?
     t('First build · 3 fresh launches','首次编译 · 3 次独立启动') : t('Legacy · 3 runs','历史口径 · 3 轮')

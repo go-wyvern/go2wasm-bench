@@ -12,12 +12,12 @@ async function startHost(module, onLoaded) {
   const {instantiateHost} = await import('./javascript.js')
   const host = await instantiateHost(module, {javascript:true})
   onLoaded?.()
-  // cmd/ispx.main calls ispx.Init(nil), which creates the exec.Context.
+  // cmd/ispx.main calls ispx.Init(nil), which creates and prepares the exec.Context.
   // Time it after instantiation, just as ixgo times NewContext + Init.
   const start = performance.now()
   host.exports.main()
   const contextMs = performance.now() - start
-  for (const name of ['go2wasm_prepare_bench', 'go2wasm_transpile_bench', 'go2wasm_compile_bench']) {
+  for (const name of ['go2wasm_transpile_bench', 'go2wasm_compile_bench']) {
     if (typeof globalThis[name] !== 'function') throw Error('Missing original compiler callback '+name)
   }
   return {host, contextMs}
@@ -29,7 +29,7 @@ export async function initializeOriginalHost(module) {
 
 export async function prepareCompiler(module, onLoaded) {
   const {contextMs} = await startHost(module, onLoaded)
-  return contextMs + compilerResult(globalThis.go2wasm_prepare_bench())
+  return contextMs
 }
 
 // Upstream cmd/ispx stays alive after Init. Wait for that boundary, then

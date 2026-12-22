@@ -33,16 +33,6 @@ func init() {
 		}
 		return map[string]any{"source": copyBytesToJS(source), "elapsedMS": elapsed}
 	}))
-	js.Global().Set("go2wasm_prepare_bench", js.FuncOf(func(js.Value, []js.Value) any {
-		clock := js.Global().Get("performance")
-		start := clock.Call("now").Float()
-		err := activeContext.Prepare()
-		elapsed := clock.Call("now").Float() - start
-		if err != nil {
-			return js.Global().Get("Error").New(err.Error())
-		}
-		return elapsed
-	}))
 	js.Global().Set("go2wasm_compile_bench", js.FuncOf(func(_ js.Value, args []js.Value) any {
 		if len(args) != 1 {
 			return js.Global().Get("Error").New("expected generated Go bytes")

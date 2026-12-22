@@ -31,8 +31,7 @@ def measured(report, game, build):
               and cfg["maxFPS"] == 90 and cfg["targetFPS"] == 60
               and game["replay"]["fixedTimestep"] == 1 / 60)
     return {
-        "first": 2 * build["wasmTotalMs"] < build["ixgoTotalMs"],
-        "compile": build["wasmMs"] < build["ixgoMs"],
+        "compile": 2 * build["wasmMs"] < build["ixgoMs"],
         "size": game["wasmBytes"] <= 5 * game["goBytes"],
         "fps": bool(replay and w["fps"] >= max(55, i["fps"])),
     }

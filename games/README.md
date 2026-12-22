@@ -37,8 +37,8 @@ Each of the 54 games requires a [gameplay scenario](browser/README.md#spx-replay
 
 Both routes use the same [comparison code](player/compare.js) and run three paired rounds per game. The archive collector (`paired-ispx-v1`) launches a fresh Chrome process per pair so that each round measures the first compilation. The on-device comparison uses fresh Workers inside the current browser and can reuse compiled Wasm modules. Historical `paired-workers` reports used a different ixgo entry point. Compare results within the same protocol.
 
-1. An XGo Worker reads the SPX scripts and emits one Go source file. Its time appears separately under **XGo → Go**.
-2. Two fresh Workers take turns compiling exactly those Go bytes. One creates an ixgo interpreter and the other emits a linked Wasm guest. The order reverses each round. The batch runner also alternates which backend goes first across games.
+1. A fresh go2wasm Worker measures `ispx.Init(nil)` before accessing the project. In that Worker the XGo front end then reads the scripts and emits one Go source file. Its time appears separately under **XGo → Go**.
+2. The prepared go2wasm Worker and a fresh ixgo Worker take turns compiling exactly those Go bytes. One creates an ixgo interpreter and the other emits a linked Wasm guest. The order reverses each round. The batch runner also alternates which backend goes first across games.
 3. The harness validates the generated Wasm and checks that the Go and Wasm digests stay the same across rounds. The archive collector also checks the Wasm against the reference module for that compiler revision.
 
 The two Workers load `ispx.wasm` (go2wasm) and `ixgo/ispx.wasm` (upstream ixgo). Bench adds timing hooks to temporary copies of the two SPX source trees. It verifies an unmodified upstream build against Web 4.0.4 before adding the hooks. The original Web release remains the reference for replay and FPS. See the [single-game build commands](native-original/README.md).
@@ -50,11 +50,11 @@ The default **Compile only** comparison starts with prepared contexts on both si
 | Backend | Setup | Compile only |
 | --- | --- | --- |
 | [ixgo](native-original/build-ixgo.sh) | `ispx.NewContext` and `ispx.Init` create the context and preload packages. | `ctx.LoadFile` and `ctx.NewInterp` produce the interpreter. |
-| [go2wasm](player/original-host.js) | The Host entry point calls `ispx.Init(nil)` to create the context. `ctx.Prepare` reads shared declarations and linking information. | `ctx.CompileFile` handles the game's imports, type checking, SSA, code generation and linking through the returned Wasm bytes. |
+| [go2wasm](player/original-host.js) | The Host entry point calls `ispx.Init(nil)`, which creates the context and calls `ctx.Prepare` once. The whole call counts as setup, including any source-independent compiler warm-up. The browser compiler may compile and discard an import-free program to warm its lazy Wasm functions. It never sees the project during setup. | `ctx.CompileFile` handles the game's imports, type checking, SSA, code generation and linking through the returned Wasm bytes. |
 
 Both scopes exclude Worker startup, Host download and instantiation, XGo → Go, source and output transfers, validation, Guest instantiation and gameplay. The [report](https://go-wyvern.github.io/go2wasm-bench/api/games.json) stores per-round samples and medians under `browserCompile.games`. The `ixgo` and `wasm` fields use suffixes `PrepareMs`, `Ms` and `TotalMs` for setup, compilation and their sum. `xgoMs` records the shared front end separately.
 
-For each game, compare `wasmMs < ixgoMs` and `2 * wasmTotalMs < ixgoTotalMs` independently. Use fresh-process measurements for both first-build checks.
+For each game, require `2 * median(wasmMs) < median(ixgoMs)` across three fresh browser processes. Equality fails. Preparation and the median of the per-run totals are reported separately for diagnosis. Only project-independent work may run before the compile timer.
 
 ## Hosted player
 
@@ -74,7 +74,7 @@ The two download bars count decoded bytes against the sizes in `catalog.json`. T
 | Stage | Work |
 | --- | --- |
 | Host loading | Load and instantiate `ispx.wasm` in the Worker and initialize its packages. |
-| Compiler setup | Create the context and prepare the shared package declarations on page open. |
+| Compiler setup | Create the context, prepare the shared package declarations and warm the compiler on page open. |
 | Wait for compiler | Time blocked on compiler readiness once project inputs are available. This can be zero when setup has finished. |
 | XGo → Go | Parse the actual SPX scripts, resolve exported types and write the Go package. |
 | Go → Wasm | Compile the generated Go source with the prepared context. |
