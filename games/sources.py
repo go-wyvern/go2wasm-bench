@@ -90,7 +90,7 @@ def install(archive, player):
     # Response streams expose decoded bytes, even when Pages compresses
     # the HTTP response. Record final sizes after separating the bundles.
     catalog["runtime"] = {}
-    for name in ("engine.zip", "engine.wasm", "ispx.wasm", "ispx-lite.wasm"):
+    for name in ("engine.zip", "engine.wasm", "ispx.wasm"):
         path = player / name
         with path.open("rb") as f:
             digest = hashlib.file_digest(f, "sha256").hexdigest()
@@ -115,8 +115,6 @@ def install(archive, player):
     html = player / "runner.html"
     html.write_text(patch_runner(html.read_text(encoding="utf-8")), encoding="utf-8")
     # Both playback modes use the Host from the measured build artifact.
-    if catalog["runtime"]["ispx.wasm"] != catalog["runtime"]["ispx-lite.wasm"]:
-        raise ValueError("expected the same measured Host for precompiled and live playback")
     catalog["liveCommit"] = catalog["commit"]
     catalog_path.write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
     print(f"Installed {len(keys)} Favorite games with separate scripts, assets and modules")

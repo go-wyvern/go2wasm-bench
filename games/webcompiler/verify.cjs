@@ -1,4 +1,4 @@
-// Exercise the actual published Worker and both runtime variants. Compare
+// Exercise the actual published Worker and both input modes. Compare
 // module bytes rather than timing a browser pipeline in Node.
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -32,18 +32,16 @@ function project(id) {
 
 async function verify() {
   const full = await WebAssembly.compile(read('ispx.wasm'))
-  const lite = await WebAssembly.compile(read('ispx-lite.wasm'))
   const contract = mod => {
     const sections = WebAssembly.Module.customSections(mod, 'go2wasm.link')
     assert.equal(sections.length, 1)
     return JSON.parse(new TextDecoder().decode(sections[0]))
   }
-  const host = contract(lite)
+  const host = contract(full)
   assert.equal(host.kind, 'host')
   assert.equal(host.path, 'github.com/goplus/spx/v4')
-  assert.deepEqual(contract(full), host, 'Both application hosts must expose the same guest ABI')
-  for (const module of [full, lite]) {
-    const modules = new Set(WebAssembly.Module.imports(module).map(i => i.module))
+  {
+    const modules = new Set(WebAssembly.Module.imports(full).map(i => i.module))
     const expected = new Set([
       'go2wasm.js', 'go2wasm.random', 'go2wasm.clock', 'go2wasm.fs',
       'go2wasm.root', 'go2wasm.extern', 'go2wasm.json'
@@ -51,6 +49,9 @@ async function verify() {
     for (const name of expected) modules.delete(name)
     assert.deepEqual([...modules], [], 'Unexpected host imports')
   }
+  const ids = JSON.parse(read('catalog.json')).games.map(game => game.id)
+  assert(ids.length && (!one || ids.includes(one)), 'Expected a published Favorite game')
+  const first = one || ids[0]
   const worker = new Worker(__filename, {argv:[play]})
   const messages = on(worker, 'message')
   async function receive(id, step) {
@@ -67,9 +68,8 @@ async function verify() {
     // A failed project must not poison the next one in a reusable Worker.
     worker.postMessage({id:'invalid', scripts:'{', indexes:{}})
     assert((await receive('invalid')).error)
-    // The layer count in 976295365 exceeds int32. Verify the 64-bit host
-    // and the desktop compiler produce identical guests.
-    for (const id of one ? Array(4).fill(one) : ['257','30746682','976295365','257']) {
+    // Verify every published Guest and a repeated build in the same Worker.
+    for (const id of one ? Array(4).fill(first) : [...ids, first]) {
       const {scripts, indexes, guest} = project(id)
       worker.postMessage({id, scripts, indexes})
       for (const step of ['xgo','scene','wasm']) await receive(id, step)
@@ -91,11 +91,11 @@ async function verify() {
   }
 
   const {initializeOriginalHost} = await import(pathToFileURL(file('original-host.js')))
-  const {scripts, indexes, guest} = project(one || '257')
+  const {scripts, indexes, guest} = project(first)
   const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
-  for (const module of [full, lite]) {
+  {
     delete global.ispx_build
-    const {exports} = await initializeOriginalHost(module)
+    const {exports} = await initializeOriginalHost(full)
     assert(exports.memory instanceof WebAssembly.Memory)
     assert(exports.__indirect_function_table instanceof WebAssembly.Table)
     assert.equal(global.ispx_compile, undefined)
@@ -104,5 +104,5 @@ async function verify() {
     // Bundled Wasm takes priority, even when project sources are invalid.
     assert.ifError(global.ispx_build({...indexes, 'main.spx': Buffer.from('?'), 'game.wasm': guest}))
   }
-  console.log('Verified direct source build and full/lite guest loading')
+  console.log('Verified direct source build and precompiled guest loading')
 }

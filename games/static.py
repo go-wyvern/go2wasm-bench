@@ -137,8 +137,7 @@ def player_catalog(player, commit, data):
     if not path.is_file():
         path = data / "games.json"
     report = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    lite = player / "ispx-lite.wasm"
-    host = (lite if lite.is_file() else player / "ispx.wasm").read_bytes()
+    host = (player / "ispx.wasm").read_bytes()
     recorded = report.get("hosts", {}).get("go2wasm", {})
     bench = report.get("browserCompile") or {}
     trusted = (recorded.get("status") == "ok" and recorded.get("bytes") == len(host)
@@ -195,10 +194,8 @@ def install_player(player, commit, build=None):
             if source.is_file():
                 (player / name).parent.mkdir(exist_ok=True)
                 shutil.copyfile(source, player / name)
-        # The original Host is also valid for the precompiled player. Keep the
-        # historical URL so existing pages and bookmarks continue to work.
-        lite = build / "ispx-lite.wasm"
-        shutil.copyfile(lite if lite.is_file() else build / "ispx.wasm", player / "ispx-lite.wasm")
+        # Old releases shipped a second host. Both modes use the measured Host.
+        (player / "ispx-lite.wasm").unlink(missing_ok=True)
     catalog = player_catalog(player, commit, here.parent / "data")
     if not (player / "lab.html").exists():
         shutil.copyfile(player / "index.html", player / "lab.html")

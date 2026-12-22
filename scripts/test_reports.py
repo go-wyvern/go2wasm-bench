@@ -370,7 +370,7 @@ class Reports(unittest.TestCase):
             (root / "lab").mkdir()
             (root / "lab/index.js").write_text("return fflate.unzipSync(new Uint8Array(zipped))")
             (root / "catalog.json").write_text(json.dumps(dict(commit="c" * 40, games=[{"id": "72"}])))
-            for file in ("engine.zip", "engine.wasm", "ispx.wasm", "ispx-lite.wasm"):
+            for file in ("engine.zip", "engine.wasm", "ispx.wasm"):
                 (root / file).write_bytes(b"runtime")
             (root / "runner.html").write_text(
                 '<script src="go.wasm.exec.js"></script><script src="game.js"></script>'
@@ -397,7 +397,8 @@ class Reports(unittest.TestCase):
             catalog = json.loads((root / "catalog.json").read_text())
             self.assertEqual(catalog["liveCommit"], catalog["commit"])
             self.assertEqual(catalog["engineBytes"], 3 * len(b"runtime"))
-            self.assertEqual(catalog["runtime"]["ispx-lite.wasm"]["sha256"], hashlib.sha256(b"runtime").hexdigest())
+            self.assertNotIn("ispx-lite.wasm", catalog["runtime"])
+            self.assertEqual(catalog["runtime"]["ispx.wasm"]["sha256"], hashlib.sha256(b"runtime").hexdigest())
             self.assertEqual(catalog["runtime"]["ispx.wasm"]["bytes"], len(b"runtime"))
             self.assertEqual(catalog["games"][0]["assetBytes"], (assets / "72.zip").stat().st_size)
             self.assertEqual(catalog["games"][0]["scriptBytes"], (assets / "72.json").stat().st_size)
@@ -494,7 +495,8 @@ class Reports(unittest.TestCase):
             with patch.dict(install.__globals__, MANIFEST=manifest, __file__=root / "games/static.py"):
                 install(player, commit, build)
             updated = json.loads((player / "catalog.json").read_text())
-            self.assertEqual(updated["hostBytes"], len(b"new host"))
+            self.assertFalse((player / "ispx-lite.wasm").exists())
+            self.assertEqual(updated["hostBytes"], len(b"full host with compiler"))
             self.assertEqual((player / "ispx.wasm").read_bytes(), b"full host with compiler")
             self.assertEqual((player / "ixgo/ispx.wasm").read_bytes(), b"measured ixgo")
             self.assertEqual((player / "ixgo/wasm_exec.js").read_text(), "ixgo/wasm_exec.js")

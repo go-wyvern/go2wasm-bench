@@ -3,6 +3,7 @@ import { preloadRuntime, preloadGame, compiler } from './loader.js'
 import { monitorFrames } from './fps.js'
 
 const $ = id => document.getElementById(id)
+const hostFile = 'ispx.wasm'
 const params = new URLSearchParams(location.search)
 const embedded = window.parent !== window && params.get('embed') === '1'
 if (embedded) {
@@ -195,29 +196,29 @@ function releaseResources() {
 // Start network requests as soon as the selection is known. Keep downloads
 // independent of the Start/Stop lifecycle, but never retain all 54 projects.
 function preload() {
-  const host = live ? 'ispx.wasm' : 'ispx-lite.wasm'
-  if (runtime?.host !== host) releaseResources()
   if (!runtime) {
     const controller = new AbortController()
     const {signal} = controller
-    const config = preloadRuntime(manifest, host, signal, downloadProgress('spx',signal))
-    const current = runtime = {host, controller, config, uses:0}
+    const config = preloadRuntime(manifest, hostFile, signal, downloadProgress('spx',signal))
+    const current = runtime = {controller, config, uses:0}
     config.ready.catch(() => { current.failed = true })
-    if (live) {
-      $('readyTime').textContent = $('depsTime').textContent = '—'
-      current.worker = compiler(config.wasmModule, (step,ms) => {
-        if (signal.aborted) return
-        $(step === 'ready' ? 'readyTime' : 'depsTime').textContent = duration(ms)
-      })
-      current.worker.ready.catch(() => { current.failed = true })
-    }
   }
-  if (game.id !== project?.id) {
+  // The host stays the same when switching between source and bundled input.
+  if (live && !runtime.worker) {
+    const current = runtime
+    $('readyTime').textContent = $('depsTime').textContent = '—'
+    current.worker = compiler(current.config.wasmModule, (step,ms) => {
+      if (current.controller.signal.aborted) return
+      $(step === 'ready' ? 'readyTime' : 'depsTime').textContent = duration(ms)
+    })
+    current.worker.ready.catch(() => { current.failed = true })
+  }
+  if (game.id !== project?.id || live !== project.live) {
     project?.controller.abort()
     const controller = new AbortController()
     const {signal} = controller
     const data = preloadGame(game, live, signal, downloadProgress('game',signal))
-    const pending = project = {id:game.id,controller,data}
+    const pending = project = {id:game.id,live,controller,data}
     data.catch(() => { pending.failed = true })
   }
 }
@@ -229,7 +230,7 @@ async function assembleProject(run, input, host) {
   const contents = fflate.unzipSync(new Uint8Array(raw))
   if (!contents['assets/index.json']) throw Error('Missing SPX scene')
   let guest = source
-  if (host.worker) {
+  if (input.live) {
     stage('compile', t('Preparing compiler','准备编译器'))
     const waitStart = performance.now()
     const deps = await host.worker.ready
@@ -268,8 +269,8 @@ async function assembleProject(run, input, host) {
 function initialize(run, path, host) {
   const ready = t('✓ Ready','✓ 就绪')
   return engine.acquire(run, {
-    key: host.host,
-    urls: {'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':host.host,'game.zip':path},
+    key: hostFile,
+    urls: {'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':hostFile,'game.zip':path},
     config: {wasmModule:host.config.wasmModule, fetchAsset:host.config.fetchAsset},
     onError: error => fail(run,error),
     onExit(code) {
@@ -480,9 +481,8 @@ function configure(data) {
     dispose()
     comparison?.abort()
     live = source
-    const host = live ? 'ispx.wasm' : 'ispx-lite.wasm'
-    $('hostFile').href = $('hostFile').textContent = host
-    size('hostSize',manifest[host].bytes)
+    $('hostFile').href = $('hostFile').textContent = hostFile
+    size('hostSize',manifest[hostFile].bytes)
     const revision = live ? data.liveCommit : data.commit
     $('commit').href = 'https://github.com/go-wyvern/go2wasm/commit/'+revision
     $('commit').textContent = revision.slice(0,7)

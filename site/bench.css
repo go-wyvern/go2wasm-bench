@@ -327,3 +327,11 @@ footer{padding:15px 0 40px}
 #game-timings td small{display:block}
 .history-options label[hidden],.diagnostics[hidden]{display:none}
 @media(max-width:820px){#games .filters label select{display:block;width:100%;margin-top:5px}}
+
+.eligibility dl{margin:22px 0}
+.eligibility dl div{display:grid;grid-template-columns: minmax(125px,18%) 1fr;gap:12px;border-top:1px solid var(--line);padding:15px 0}
+.eligibility dt{font-weight:650}
+.eligibility dd{margin:0;color:var(--mid)}
+.eligibility .tag{font-size:14px;color:var(--mid);background:var(--paper)}
+.games-page footer[hidden]{display:none}
+@media(max-width:560px){.eligibility dl div{grid-template-columns:1fr;gap:4px}}

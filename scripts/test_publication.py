@@ -1,0 +1,113 @@
+"""Local review and paired measurements must both authorize each public game."""
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+
+import publication as pub
+
+
+class PublicationTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.site = self.root / "public"
+        self.api = self.site / "api"
+        self.api.mkdir(parents=True)
+        self.reviews = self.root / "reviews"
+        self.reviews.mkdir()
+        self.compiler = "c"*40
+        self.host = {"sha256": "d"*64, "bytes": 120}
+        self.games, self.builds = [], []
+        self.report = dict(go2wasm=self.compiler, runtimeConfig=dict(maxFPS=90, targetFPS=60,
+                           runId=42, workload="gameplay-v3", engine=dict(sha256="e"*64)),
+                           provenance=dict(architecture="original-spx-host-guest-v1",
+                                           benchSHA="b"*40, spxSHA="a"*40, host=self.host),
+                           hosts=dict(go2wasm=self.host, ixgo=dict(sha256="f"*64)),
+                           games=self.games, browserCompile=dict(protocol="paired-ispx-v1", games=self.builds))
+        for k in ("1", "2"):
+            self.builds.append(dict(id=k, wasmMs=20, ixgoMs=21, wasmTotalMs=29, ixgoTotalMs=60))
+            self.games.append(dict(id=k, wasmBytes=50, goBytes=10, goSHA256="0"*64,
+                                   wasmSHA256=hashlib.sha256(k.encode()).hexdigest(),
+                                   replay=dict(sha256="1"*64, firstTick=5, frames=11, fixedTimestep=1/60),
+                                   runtime=dict(go2wasm=dict(status="ok", fps=55), ixgo=dict(status="ok", fps=55))))
+        self.review = dict(identity=pub.identity(self.report, self.games[0]), firstTick=5, lastTick=9,
+                           matchingFrames=5, matchingStates=5, fixedHz=60, sameSeed=True,
+                           realTimeInputOK=True, noRuntimeErrors=True, stateFields=["position"])
+
+    def render(self):
+        pub.write(self.api / "latest.json", dict(sha=self.compiler))
+        pub.write(self.api / "games.json", self.report)
+        old = dict(self.report, go2wasm="3"*40)
+        legacy = dict(old, browserCompile=dict(protocol="paired-workers-v1", games=self.builds))
+        old["runtimeConfig"] = dict(old["runtimeConfig"], runner="github-actions")
+        pub.write(self.api / "games-history.json", dict(history=[legacy, old, self.report]))
+        pub.write(self.api / "sand-water.json", {"id": "2"})
+        (self.site / "game-names.js").write_text('export const gameNames = {"1":["one"],"2":["two"]}')
+        (self.site / "games.html").write_text("<head></head>")
+        pub.stage(self.site, self.reviews)
+        self.assertFalse((self.api / "sand-water.json").exists())
+        return pub.read(self.api / "games.json")
+
+    def test_strict_timing_and_inclusive_fps_and_bytes(self):
+        def check():
+            return pub.measured(self.report, self.games[0], self.builds[0])
+        self.assertTrue(all(check().values()))
+        self.builds[0].update(wasmTotalMs=30, wasmMs=21)
+        self.games[0]["runtime"]["ixgo"]["fps"] = 55.01
+        self.games[0]["wasmBytes"] = 51
+        self.assertFalse(any(check().values()))
+        self.games[0]["runtime"]["ixgo"]["fps"] = 50
+        self.games[0]["runtime"]["go2wasm"]["fps"] = 54.99
+        self.assertFalse(check()["fps"])
+
+    def test_missing_review_shows_empty_status_without_binaries(self):
+        r = self.render()
+        self.assertEqual(r["publication"], dict(total=2, measured=2, published=0))
+        self.assertEqual(r["games"], [])
+        self.assertEqual(r["browserCompile"]["games"], [])
+        self.assertEqual(pub.read(self.site / "play/catalog.json")["games"], [])
+        self.assertEqual(pub.read(self.api / "games-history.json")["history"], [r])
+        self.assertEqual(len(self.games), 2)
+
+    def test_stale_input_incomplete_frames_or_failed_performance_prevent_release(self):
+        for bad in [dict(matchingStates=4), dict(matchingFrames=4), dict(firstTick=4),
+                    dict(realTimeInputOK=False), dict(sameSeed=False), dict(stateFields=[])]:
+            self.assertFalse(pub.reviewed(self.report, self.games[0], dict(self.review, **bad)))
+        pub.write(self.reviews / "1.json", self.review)
+        self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
+        self.games[0]["replay"]["sha256"] = "2"*64
+        self.assertEqual(pub.select(self.report, self.reviews)[0], set())
+        self.games[0]["replay"]["sha256"] = "1"*64
+        self.builds[0]["wasmTotalMs"] = 31
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+
+    def test_incremental_release_filters_history_catalog_lab_and_assets(self):
+        pub.write(self.reviews / "1.json", self.review)
+        r = self.render()
+        self.assertEqual(r["publication"]["published"], 1)
+        history = pub.read(self.api / "games-history.json")["history"]
+        self.assertEqual(len(history), 2)
+        for row in history:
+            self.assertEqual(row["games"], self.games[:1])
+            self.assertEqual(row["browserCompile"]["games"], self.builds[:1])
+        self.assertNotIn("two", pub.load(self.site / "game-names.js"))
+        src = self.root / "release"
+        (src / "games").mkdir(parents=True)
+        (src / "lab").mkdir()
+        (src / "lab/index.js").write_text('const favoriteIDs = ["1", "2"]\n')
+        (src / "ispx-lite.wasm").write_bytes(b"legacy")
+        pub.write(src / "catalog.json", dict(commit=self.compiler, runId=42, runtime={"ispx.wasm":self.host},
+                  games=[dict(g, compilerSHA=self.compiler) for g in self.games]))
+        for k in ("1", "2"):
+            for ext in (".json", ".zip", ".wasm"):
+                (src / "games" / (k + ext)).write_text(k)
+        pub.install(self.site, src)
+        dest = self.site / "play"
+        self.assertEqual(sorted(p.name for p in (dest / "games").iterdir()), ["1.json", "1.wasm", "1.zip"])
+        self.assertFalse((dest / "ispx-lite.wasm").exists())
+        self.assertEqual(pub.load(dest / "lab/index.js").strip(), 'const favoriteIDs = ["1"]')
+        self.assertEqual([g["id"] for g in pub.read(dest / "catalog.json")["games"]], ["1"])
+        pub.write(self.reviews / "2.json", dict(self.review, identity=pub.identity(self.report, self.games[1])))
+        self.assertEqual(pub.select(self.report, self.reviews)[0], {"1", "2"})

@@ -166,7 +166,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const pick = new URL(location.href).searchParams
   const [{history:reports, offline},control] = await Promise.all([
     loadHistory(latest),
-    fetch('api/sand-water.json').then(r => r.ok ? r.json() : null).catch(() => null)
+    latest.publication ? null : fetch('api/sand-water.json').then(r => r.ok ? r.json() : null).catch(() => null)
   ])
   const sources = {runner:'GitHub Runner',local:t('Local Chrome','本地 Chrome')}
   const available = new Set(reports.map(environment))
@@ -307,7 +307,10 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const title = t('Game history by commit','按提交查看游戏历史')
   const platform = report.runtimeConfig?.platform
   const device = platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : esc(platform || '')
-  const sub = n + t(` Favorite games from SPXBench. ${sources[env]} · ${device}. Trends compare commits within this environment.`,
+  const sub = latest.publication ? t(
+    `${n} of ${latest.publication.total} Favorites passed local review and the current targets. Trends cover these games only. ${sources[env]} · ${device}.`,
+    `本次测试 ${latest.publication.total} 款游戏，${n} 款达到目标并通过本地验证。趋势图仅统计这些游戏。${sources[env]} · ${device}。`
+  ) : n + t(` Favorite games from SPXBench. ${sources[env]} · ${device}. Trends compare commits within this environment.`,
     ` 款来自 SPXBench 的 Favorite 游戏。测试环境为 ${sources[env]} · ${device}，历史趋势只对比同一环境下的提交。`)
   const renderer = env === 'runner' ? t(' Chrome uses SwiftShader for software rendering. Shared runner load can affect FPS.',
     ' Chrome 使用 SwiftShader 软件渲染，Runner 负载会影响帧率。') : ''
@@ -343,8 +346,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
           '每款游戏的两端使用相同操作和采样区间。每次更新推进 1/30 秒的回放时间。FPS 统计绘制帧，一轮脚本可能跨多帧，试玩时两次逻辑更新之间也能绘制新帧。游戏内随机事件可能不同。测试失败留空。')
           : workload==='auto' ? t('Games with recordings use SPX Replay. Others use a 3 s sample without input after a 1 s warm-up. The two groups have separate averages. A failed replay leaves a gap.',
           '有录制的游戏使用 SPX 回放。其余游戏预热 1 秒后，采集 3 秒无输入画面。两组分别统计均值，回放失败留空。') : workload==='idle' ? t('No input · 1 s warm-up, 3 s sample. This may measure only the menu.','无输入 · 预热 1 秒，采集 3 秒。可能只测到菜单画面。') :
-          t('SPX Replay · Both players receive the same input. FPS uses real draw intervals during replay. Missing recordings are excluded. #30746682 replays sand and water.',
-            'SPX 回放 · 两端使用相同的输入，按回放期间的实际绘制间隔计算 FPS。缺少回放的游戏不计入统计。#30746682 使用沙水混合场景。')} maxFPS 90.</p>
+          t('SPX Replay · Both players receive the same input. FPS uses real draw intervals during replay. Missing recordings are excluded.',
+            'SPX 回放 · 两端使用相同的输入，按回放期间的实际绘制间隔计算 FPS。缺少回放的游戏不计入统计。')} maxFPS 90.</p>
       </div>
       <p class="note">XGo → Go · P50 ${duration(median(samples('xgoMs')))} · ${t('Paired results include only games with valid samples on both engines.', '配对值只统计两边都有有效测量的游戏。')}</p>
     </section>

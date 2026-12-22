@@ -10,6 +10,10 @@ const {once} = require('node:events')
 
 if (!process.argv[2]) throw Error('Usage: node games/browser/player.cjs public/play')
 const root = path.resolve(process.argv[2])
+const ids = JSON.parse(fs.readFileSync(path.join(root,'catalog.json'))).games.map(g=>g.id)
+assert(ids.length, 'Expected a nonempty player catalog')
+const first = ids.includes('30746682') ? '30746682' : ids[0]
+const next = ids.find(id=>id!==first)
 // SPX_LIVE_DIR saves verified Worker output for measure.cjs --guest-dir.
 const liveDir = process.env.SPX_LIVE_DIR
 const headless = process.env.SPX_HEADED !== '1'
@@ -99,7 +103,7 @@ async function check(browser, live) {
   const page = await browser.newPage({viewport:{width:1400,height:1000}})
   if (live && liveDir) await page.addInitScript(observeCompiler)
   const mode = live ? 'live' : 'precompiled'
-  const host = live ? 'ispx.wasm' : 'ispx-lite.wasm'
+  const host = 'ispx.wasm'
   const runtime = ['engine.wasm','engine.zip',host]
   const errors = [], requests = [], workers = []
   page.on('pageerror', e => errors.push(e.message))
@@ -110,11 +114,10 @@ async function check(browser, live) {
   page.on('worker', w => workers.push(new URL(w.url()).pathname))
   const count = file => requests.filter(u => u.pathname === '/play/'+file).length
   const base = 'http://127.0.0.1:'+server.address().port+'/play/'
-  const first = '30746682'
-  const next = '257'
   await page.goto(base+'?game='+first+'&lang=en'+(live?'&mode=source':''), {waitUntil:'domcontentloaded'})
   let session
-  for (const [step,game] of [['cold',first],['switch',next],['back',first],['reload',first]]) {
+  const switches = next ? [['switch',next],['back',first]] : []
+  for (const [step,game] of [['cold',first],...switches,['reload',first]]) {
     if (step === 'reload') {
       // Cache writes finish asynchronously after the response has been read.
       await page.waitForFunction(async urls => (await Promise.all(urls.map(url=>caches.match(url)))).every(Boolean),
@@ -171,11 +174,27 @@ async function check(browser, live) {
       assert.equal(count(name),1,name+' must load once, including reload')
       assert.match(requests.find(u=>u.pathname==='/play/'+name).searchParams.get('v'),/^[a-f0-9]{64}$/)
     }
-    for (const name of ['go.wasm.exec.js','compiler.wasm','ixgo/wasm_exec.js','ixgo/ispx.wasm',live?'ispx-lite.wasm':'ispx.wasm']) assert.equal(count(name),0,name)
+    for (const name of ['go.wasm.exec.js','compiler.wasm','ixgo/wasm_exec.js','ixgo/ispx.wasm','ispx-lite.wasm']) assert.equal(count(name),0,name)
     assert(count('games/'+game+'.zip')>0)
     assert(count('games/'+game+(live?'.json':'.wasm'))>0)
     assert.equal(count('games/'+game+(live?'.wasm':'.json')),0)
     if (live && liveDir) await saveGuest(page, game)
+  }
+  if (!live) {
+    for (const button of ['sourceMode','prebuiltMode']) {
+      await page.locator('#'+button).click()
+      assert.equal(await page.locator('#hostFile').textContent(),host)
+      await page.locator('#startGameBtn').click()
+      await page.waitForFunction(() => {
+        const state = document.querySelector('#player').dataset.state
+        if (state==='error') throw Error(document.querySelector('#message').textContent)
+        return state==='playing'
+      }, undefined, {timeout:90000})
+      await waitForPlayback(page, '#screen iframe')
+      assert.equal(count(host),1)
+      assert.equal(count('ispx-lite.wasm'),0)
+    }
+    assert.deepEqual(errors,[])
   }
   await page.close()
 }
@@ -184,7 +203,7 @@ async function checkLab(browser) {
   const page = await browser.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.goto('http://127.0.0.1:'+server.address().port+'/play/lab.html?game=30746682')
+  await page.goto('http://127.0.0.1:'+server.address().port+'/play/lab.html?game='+first)
   await page.locator('#startGameBtn').click({timeout:60000})
   await waitForPlayback(page, '#runnerFrame')
   assert.deepEqual(errors,[])

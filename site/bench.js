@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id)
 const root = $('root')
 const url = new URL(location.href)
-const games = url.pathname.endsWith('/games.html')
+const games = document.body.classList.contains('games-page')
 const lang = url.searchParams.get('lang') === 'zh' || (!url.searchParams.has('lang') && navigator.language.startsWith('zh')) ? 'zh' : 'en'
 const t = (en, zh) => lang === 'zh' ? zh : en
 const bench = 'https://github.com/go-wyvern/go2wasm-bench'
@@ -173,7 +173,45 @@ async function overview() {
 }
 
 async function gamePage() {
-  const [{ renderGames }, report] = await Promise.all([import('./games.js'), data('games')])
+  const report = await data('games')
+  if (report.publication && !report.games.length) {
+    const {total, measured} = report.publication
+    const run = report.runtimeConfig.runId
+    const meta = `<span>go2wasm ${revision(report.go2wasm)}</span>
+      <a href="${compiler}/actions/runs/${run}" target="_top">${t('Run','运行')} #${run} ↗</a>`
+    const checks = [
+      [t('First build','首次编译'),t('Setup plus compilation below 50% of ixgo. Compilation alone must also beat ixgo.',
+        '准备加编译低于 ixgo 的 50%，且纯编译也快于 ixgo。')],
+      [t('Guest size','Guest 体积'),t('game.wasm at most 5× the generated Go source.',
+        'game.wasm 不超过生成的 Go 源码的 5 倍。')],
+      [t('Gameplay','运行帧率'),t('At least 55 FPS and at least as fast as ixgo with 60 Hz input and a 90 FPS cap.',
+        '60 Hz 输入、帧率上限 90，实测至少 55 FPS 且不低于 ixgo。')],
+      [t('Local verification','本地验证'),t('Matching frames and game state at every fixed tick, plus working real-time input.',
+        '固定时钟下逐帧画面与游戏状态一致，实时输入有效且运行无错误。')]
+    ]
+    root.innerHTML = intro(t('Only locally verified games that meet every target are published.',
+      '只展示通过本地验证且满足全部目标的游戏。'),meta) +
+      `<section class="panel eligibility"><div class="section-head">
+        <h2>${t('No games qualify yet','暂无达标游戏')}</h2><span class="tag">0 / ${total}</span></div>
+        <p class="note">${t('Of '+total+' games tested, '+measured+' met all measured targets. Games are added individually after local review.',
+          '本次测试 '+total+' 个游戏，其中 '+measured+' 个同时满足耗时、体积和帧率要求。完成本地验证后可逐个上线。')}</p>
+        <dl>${checks.map(([name,rule])=>`<div><dt>${name}</dt><dd>${rule}</dd></div>`).join('')}</dl>
+        <a target="_top" href="${home}">${t('Go compatibility overview','查看 Go 兼容性总览')} →</a>
+      </section>`
+    const frame = window.frameElement
+    if (frame?.id === 'spx-player' && url.searchParams.get('embed') === '1') {
+      // The same-origin docs normally dismiss their loader on game selection.
+      // There is no game to select or announce when this list is empty.
+      frame.ownerDocument.getElementById('player-status')?.setAttribute('hidden','')
+      document.querySelector('header').hidden = true
+      $('foot').hidden = true
+      new ResizeObserver(() => {
+        frame.style.height = Math.ceil(document.body.getBoundingClientRect().height + 24)+'px'
+      }).observe(document.body)
+    }
+    return
+  }
+  const { renderGames } = await import('./games.js')
   return renderGames(report, { $, root, lang, t, intro, revision, esc, median, duration, bytes, table, bench, docs })
 }
 try {

@@ -1,8 +1,12 @@
 # Favorite game benchmarks
 
-[Compare a game across commits](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) · [Play online](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682) · [FPS measurement](browser/README.md)
+[Compare a game across commits](https://go-wyvern.github.io/go2wasm-bench/games.html#game-history) · [Play online](https://go-wyvern.github.io/go2wasm/showcase.html) · [FPS measurement](browser/README.md)
 
 The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. The go2wasm run replaces the logic module and adds two JavaScript loaders. Both runs use the same engine and canvas. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
+
+## Publishing individual games
+
+CI measures the full Favorite corpus. Pages exposes only games meeting the current cloud targets with a matching [local review](../data/game-reviews/README.md). The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
 
 ## GitHub-hosted runs
 
@@ -12,7 +16,7 @@ The manual single-game comparison and sand and water controls use the same pinne
 
 Each engine runs each game three times at 60 Hz, with a fresh browser for each pass and the order reversed in the middle pass. All three runs must succeed. The published FPS is the middle draw rate, with all three values saved in execution order. UPS, percentiles, activity and heap data come from that same trial. A median near 60 FPS alone does not show whether individual frames met their deadline.
 
-[Suite history](https://go-wyvern.github.io/go2wasm-bench/games.html?env=runner#suite-history) uses one point per compiler commit. Build time is the median across games for each engine. Draw rate, UPS, simulation speed and P90 FPS are means across games with valid paired readings. The 60 FPS count uses each engine's own valid measurements. Each game contributes equally to mean allocation and GC measurements. A missing sample leaves a gap. The total guest size and the Wasm to Go size ratio require a complete roster.
+[Suite history](https://go-wyvern.github.io/go2wasm-bench/games.html?env=runner#suite-history) compares the currently published games across compatible paired Host measurements. The charts show Host size, median browser build time, replay FPS and total Guest bytes divided by generated Go bytes. Per-game charts show Guest size in place of Host size. Historical measurements from the scene adapter remain in the archive.
 
 [Changes by game](https://go-wyvern.github.io/go2wasm-bench/games.html?env=runner#game-deltas) shares selections A and B with the charts. The top line shows B and the muted line shows A. The gap is go2wasm minus ixgo at the same commit. Change is go2wasm at B minus go2wasm at A. Groups and differences use unrounded measurements. Green means faster, so a negative build-time difference is green. Game names are short labels for the numeric project IDs.
 
@@ -23,13 +27,13 @@ The [compiler workflow](https://github.com/go-wyvern/go2wasm/actions/workflows/s
 1. [Restore](restore.py) the Favorite scripts and assets from the checksummed [release](https://github.com/go-wyvern/go2wasm-bench/releases/tag/spx-favorite-ad57f77). Drop the old `game.wasm` from every input. Build the exact compiler checkout, both Worker compilers, the replacement host and reference guests.
 2. Run nine Ubuntu jobs at 60 Hz. [Each shard](ci-browser.sh) runs both compile paths, checks the guest digest, then runs both players sequentially in sandboxed headless Chrome. SwiftShader renders WebGL in software. Shared runners and browser updates can affect timings.
 3. [Merge](ci_report.py) the results in manifest order. Check the compiler SHA, player and guest hashes, replay identity and raw frame intervals. The final `spx-<sha>` artifact contains `games.json`. Raw shards expire after one day and compact reports after 30 days.
-4. [Pages](../scripts/spx_collect.py) checks completed main workflows every half hour and on demand. It keeps the newest validated run of each SHA in `data/runner-games/`. The [latest report](https://go-wyvern.github.io/go2wasm-bench/api/games.json) selects the newest measured Runner commit. The [history API](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) also retains local Chrome snapshots. Compare measurements within the same environment and input recording.
+4. [Pages](../scripts/spx_collect.py) collects completed main workflows on a schedule and on demand. It keeps each full validated report under `data/runner-games/`. The [current games](https://go-wyvern.github.io/go2wasm-bench/api/games.json) and [history](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) cover only the published selection. The Overview uses the full Go suites.
 
 Each of the 54 games requires a [gameplay scenario](browser/README.md#spx-replay). Three rounds per game on two players give 324 replays per compiler commit. The chart uses matching input hashes, sample windows and browser prompt timing. The frame breakdown separates synchronous SPX updates from the remainder of the frame. The latter includes rendering, scheduling and waiting for the next refresh. The [control experiment](browser/README.md#sand-and-water-controls) compares normal input with fixed playback independently.
 
 ## Browser compilation benchmark
 
-[Compare ixgo and go2wasm](https://go-wyvern.github.io/go2wasm-bench/games.html?game=30746682#game-history) for one game across compiler commits. The archived measurements come from [headless Chrome](browser/compile.cjs). To measure your own browser, open the [player](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) and select **Compare in this browser** below the game. This runs both backends on the selected game. Results stay in the browser and do not update the public archive.
+[Compare ixgo and go2wasm](https://go-wyvern.github.io/go2wasm-bench/games.html#game-history) for one game across compiler commits. The archived measurements come from [headless Chrome](browser/compile.cjs). To measure your own browser, open the [player](https://go-wyvern.github.io/go2wasm-bench/play/?lang=en) and select **Compare in this browser** below the game. This runs both backends on the selected game. Results stay in the browser and do not update the public archive.
 
 Both routes use the same [comparison code](player/compare.js) and run three paired rounds per game. The archive collector (`paired-ispx-v1`) launches a fresh Chrome process per pair so that each round measures the first compilation. The on-device comparison uses fresh Workers inside the current browser and can reuse compiled Wasm modules. Historical `paired-workers` reports used a different ixgo entry point. Compare results within the same protocol.
 
@@ -54,10 +58,10 @@ For each game, compare `wasmMs < ixgoMs` and `2 * wasmTotalMs < ixgoTotalMs` ind
 
 ## Hosted player
 
-[Choose a Favorite](https://go-wyvern.github.io/go2wasm/showcase.html?game=30746682). Both modes share the SPX 4.0.4 renderer and assets. The player preloads the selected project and runtime on page open. A SHA-256 revision on each runtime URL lets the browser reuse unchanged binaries across visits through Cache Storage. If storage is unavailable, playback still works over HTTP.
+[Choose a Favorite](https://go-wyvern.github.io/go2wasm/showcase.html). Both modes share the SPX 4.0.4 renderer and assets. The player preloads the selected project and runtime on page open. A SHA-256 revision on each runtime URL lets the browser reuse unchanged binaries across visits through Cache Storage. If storage is unavailable, playback still works over HTTP.
 
-- [Precompiled](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&lang=en) loads `games/<id>.wasm` and `ispx-lite.wasm`. Both playback modes serve the same measured Host under their respective filenames. The catalog records both digests and the compiler revision used for both modes.
-- [Compile live](https://go-wyvern.github.io/go2wasm-bench/play/?game=30746682&mode=source&lang=en) loads `games/<id>.json` and the full `ispx.wasm`. The player compiles the host module once and instantiates it independently in the SPX player and a compiler Worker. The Worker prepares its context and shared declarations once on page open. **Compile & play** waits for any unfinished setup and tracks this wait separately. It then runs XGo → Go and Go → Wasm while SPX initializes. The player links the guest once both are ready. go2wasm compiles the SPX driver, scene, XGo frontend and the go2wasm compiler into this one host. It embeds the public type and link metadata extracted from the lite build. The builder rejects mismatched interfaces. Only the separate ixgo comparison needs the Go toolchain’s JS bridge.
+- [Precompiled](https://go-wyvern.github.io/go2wasm-bench/play/?lang=en) loads `games/<id>.wasm` and `ispx.wasm`. Both modes use the same measured Host and compiler revision.
+- [Compile live](https://go-wyvern.github.io/go2wasm-bench/play/?mode=source&lang=en) loads `games/<id>.json` and `ispx.wasm`. The player compiles the host module once and instantiates it independently in the SPX player and a compiler Worker. The Worker prepares its context and shared declarations once on page open. **Compile & play** waits for any unfinished setup and tracks this wait separately. It then runs XGo → Go and Go → Wasm while SPX initializes. The player links the guest once both are ready. go2wasm compiles the SPX driver, scene, XGo frontend and the go2wasm compiler into this one host. Only the separate ixgo comparison needs the Go toolchain’s JS bridge.
 
 Switching games reuses the engine and the compiled WebAssembly module. Both modes create a new playback instance for each game to reset memory, JS handles and scene state. Live mode keeps its compiler Worker across games. Changing modes or recovering from an engine failure may require a new session.
 
