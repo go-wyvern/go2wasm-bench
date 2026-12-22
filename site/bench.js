@@ -186,8 +186,8 @@ async function gamePage() {
         'game.wasm 不超过生成的 Go 源码的 5 倍。')],
       [t('Gameplay','运行帧率'),t('With 60 Hz input and a 90 FPS cap, reach 55 FPS and match ixgo, or exceed 58 FPS.',
         '60 Hz 输入、上限 90 FPS。至少 55 FPS，超过 58 FPS 可免与 ixgo 比较。55 至 58 FPS 须不低于 ixgo。')],
-      [t('First release','首次上线'),t('In CI, both relative time limits are 110% of ixgo. At 55–58 FPS, reach at least 90% of ixgo. Absolute thresholds stay unchanged.',
-        '云端首次合计和纯编译相对上限均为 ixgo 的 110%。55 至 58 FPS 须达到 ixgo 的 90%。绝对阈值不变。')],
+      [t('First release','首次上线'),t('CI allows 110% of ixgo for both relative time limits. FPS misses are flagged and do not prevent play.',
+        '云端首次合计和纯编译相对上限均为 ixgo 的 110%。帧率未达标会标注，仍可试玩。')],
       [t('Correctness','正确性'),t('Matching frames and game state at every fixed tick, plus working real-time input.',
         '固定时钟下逐帧画面与游戏状态一致，实时输入有效且运行无错误。')]
     ]

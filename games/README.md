@@ -6,7 +6,7 @@ The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The ben
 
 ## Publishing individual games
 
-Automatic CI builds and measures only Favorites with a passing [local review](../data/game-reviews/README.md) in the pinned bench checkout. Pages requires the same strict local evidence and matching artifacts. Its [CI publication limits](../data/game-reviews/README.md#cloud-publication) allow 10% relative variation in compilation and input FPS. The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
+Automatic CI builds and measures the Favorites listed in the pinned [review directory](../data/game-reviews/README.md). A recorded replay mismatch stays in CI for diagnosis and cannot enter the player. First publication requires matching correctness evidence, a valid gameplay measurement, the size limit and the [CI compilation limits](../data/game-reviews/README.md#cloud-publication). FPS misses appear on the page. The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
 
 ## GitHub-hosted runs
 
@@ -164,6 +164,7 @@ Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:1874
 * **Average FPS** measures real WebGL frame intervals during SPX replay in headless Chrome at 480 × 360. Both engines consume the same input. The average weights each measured game equally. The **No input** filter selects startup measurements separately.
 * **Logic UPS** counts completed `OnEngineUpdate` intervals per wall second. The simulation multiplier is UPS times the SPX timestep. A script can suspend during an update, so this rate alone cannot tell how often a script finished a loop.
 * **Activity** for #257 counts updates where a visible number moved down by five pixels. For #30746682 it counts completed board redraws. Both probes read existing SPX commands. They run only in the benchmark.
+* **Time per logic update** uses the same replay ticks for both players. Multiply the mean SPX callback time per draw interval by the interval count and divide by completed updates. Take the median of the three per-update costs for each engine. Historical archives retain only the FPS-median trial. Compare like samples using `100 × (1 − go2wasm / ixgo)`. Positive values indicate less time spent on updates. Host calls and scheduler waits are included. A high FPS can hide these differences when both engines reach the refresh rate.
 * **P90 FPS** uses the 90th percentile of instantaneous FPS between consecutive valid draws. The separate `frameTimeP90Ms` measures the slower end of the frame-time distribution. The report builder recalculates both from local intervals. A high FPS percentile does not establish a 60 FPS minimum. The replacement also requires guest dispatch to keep advancing. Replay completion checks input consumption. Visual equivalence still requires separate checks.
 
 ## Historical scene adapter and limitations

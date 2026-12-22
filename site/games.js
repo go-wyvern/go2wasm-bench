@@ -46,6 +46,19 @@ export function gameRows(report, mode, workload, reference = report) {
   })
 }
 
+// updateMeanMs sums the synchronous update callbacks per draw interval.
+// Divide the window total by completed logic steps, even when draws coalesce.
+function updateCost(run, replay) {
+  if (!replay || run?.status !== 'ok' || !positive(run.updateMeanMs) ||
+      !size(run.frames) || !size(run.updates) || run.firstDraw !== replay.firstTick ||
+      run.lastTick !== replay.frames - 2 || run.updates !== run.lastTick - run.firstDraw) return null
+  if (run.updateMsSamples != null) {
+    const a = run.updateMsSamples
+    return Array.isArray(a) && a.length === 3 && a.every(positive) ? [...a].sort((x,y)=>x-y)[1] : null
+  }
+  return run.updateMeanMs * run.frames / run.updates
+}
+
 function game(g, build, mode, runs, input) {
   const suffix = mode === 'setup' ? 'PrepareMs' : mode === 'total' ? 'TotalMs' : 'Ms'
   const stage = name => ({status:g[name+'Status'], reason:g[name+'Reason']})
@@ -54,6 +67,10 @@ function game(g, build, mode, runs, input) {
   const wasmBytes = valid(wasm,g.wasmBytes,size)
   const time = key => positive(build?.[key]) ? build[key] : null
   const ixRun = runs?.ixgo, wasmRun = runs?.go2wasm
+  const replay = input === 'replay' ? g.replay : null
+  const ixgoUpdate = updateCost(ixRun, replay), wasmUpdate = updateCost(wasmRun, replay)
+  const sameMethod = !!ixRun?.updateMsSamples === !!wasmRun?.updateMsSamples
+  const updateSavings = sameMethod && ixgoUpdate && wasmUpdate ? 100 * (1 - wasmUpdate / ixgoUpdate) : null
   const fps = r => size(r?.frames) && positive(r.elapsedMs) ? valid(r,r.fps) : null
   const heap = key => valid(wasmRun, wasmRun?.[key], nonnegative)
   return {
@@ -64,6 +81,7 @@ function game(g, build, mode, runs, input) {
     xgoMs:time('xgoMs'), goBytes, wasmBytes, sizeRatio:wasmBytes && goBytes ? wasmBytes/goBytes : null,
     ixgoMs:time('ixgo'+suffix), wasmMs:time('wasm'+suffix),
     ixgoFps:fps(ixRun), wasmFps:fps(wasmRun),
+    ixgoUpdate, wasmUpdate, updateSavings,
     ixgoUps:valid(ixRun,ixRun?.logicHz), wasmUps:valid(wasmRun,wasmRun?.logicHz),
     ixgoSpeed:valid(ixRun,ixRun?.simulationSpeed), wasmSpeed:valid(wasmRun,wasmRun?.simulationSpeed),
     ixgoP90:valid(ixRun,ixRun?.p90Fps), wasmP90:valid(wasmRun,wasmRun?.p90Fps),
@@ -190,8 +208,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     return environment(r)==='runner' && size(id) ?
       `<a href="https://github.com/go-wyvern/go2wasm/actions/runs/${id}">${t('Run','运行')} #${id} ↗</a>` : ''
   }
-  const modes = {ready:t('Compile only','纯编译'), setup:t('Compiler setup','编译器准备'), total:t('Setup + compile','准备 + 编译')}
-  const initialMode = Object.hasOwn(modes,pick.get('build')) ? pick.get('build') : 'total'
+  const modes = {ready:t('Compile only','纯编译'), total:t('First build','首次合计')}
+  const initialMode = Object.hasOwn(modes,pick.get('build')) ? pick.get('build') : 'ready'
   const modePicker = id => `<label>${t('Build time','编译耗时')} <select id="${id}">
     ${Object.entries(modes).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}
   </select></label>`
@@ -289,7 +307,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const options = {id:byID,xgoMs:'XGo → Go (ms)',goBytes:t('Go bytes','Go 字节'),ixgoMs:'ixgo (ms)',wasmMs:'go2wasm (ms)',
     ixgoFps:'ixgo '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
     wasmFps:'go2wasm '+(repeated ? t('Median FPS','中位 FPS') : t('Avg FPS','平均 FPS')),
-    ...(hz ? {ixgoUps:'ixgo '+t('Logic UPS','逻辑 UPS'),wasmUps:'go2wasm '+t('Logic UPS','逻辑 UPS')} : {}),
+    ...(hz ? {updateSavings:t('Update time saved','逻辑更新耗时降幅'),ixgoUps:'ixgo '+t('Logic UPS','逻辑 UPS'),wasmUps:'go2wasm '+t('Logic UPS','逻辑 UPS')} : {}),
     ixgoP90:'ixgo P90 FPS',wasmP90:'go2wasm P90 FPS',wasmBytes:t('Guest size','Guest 体积'),
     sizeRatio:'Wasm / Go'}
   const fpsFilters = {
@@ -312,7 +330,16 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const title = t('Game history by commit','按提交查看游戏历史')
   const platform = report.runtimeConfig?.platform
   const device = platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : esc(platform || '')
-  const {withinTolerance={}, belowTarget={}} = latest.publication || {}
+  const {withinTolerance={}, belowTarget={}, replayPending=[]} = latest.publication || {}
+  const pairedBuilds = games.filter(g=>positive(g.wasmCompileMs) && positive(g.ixgoCompileMs))
+  const half = pairedBuilds.filter(g=>2*g.wasmCompileMs <= g.ixgoCompileMs).length
+  const savings = games.map(g=>g.updateSavings).filter(Number.isFinite)
+  const reduced = savings.filter(v=>v>0).length
+  const updateMethod = games.some(g=>g.updateSavings != null && g.wasmRun.updateMsSamples)
+    ? t('Median update time across three runs.', '更新耗时单独取三轮中位数。')
+    : t('This archive retains the median FPS trial.', '此归档只保留 FPS 居中轮次的更新耗时。')
+  const savingsLabel = v => v.toFixed(2)+'%'
+  const pending = replayPending.map(g=>`#${esc(g.id)} · go2wasm ${g.wasmFPS.toFixed(2)} / ixgo ${g.ixgoFPS.toFixed(2)} FPS`)
   const metricNames = {total:t('First build','首次合计'),compile:t('Compile only','纯编译'),fps:'FPS',size:t('Guest size','Guest 体积')}
   const metricList = fields => fields.map(k=>metricNames[k]).join(' / ')
   const links = group => Object.entries(group).map(([id,fields])=>
@@ -340,14 +367,23 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       </div>
       ${misses.length ? `<p class="note" id="cloud-misses"><span class="tag fail">${t('Missed targets','未达标')}</span> ${misses.join(' · ')}</p>` : ''}
       ${exceptions.length ? `<p class="note" id="cloud-tolerance"><span class="tag tolerance">${t('Within tolerance','容差内')}</span> ${exceptions.join(' · ')}</p>` : ''}
+      ${pending.length ? `<p class="note" id="replay-pending"><span class="tag fail">${t('Replay pending · play unavailable','回放待核验 · 暂停试玩')}</span> ${pending.join(' · ')}</p>` : ''}
       <div class="compare" id="hosts">
         <div><h3>${t('Host size','宿主体积')}</h3><p class="note">${t('Raw bytes','原始字节数')}</p></div>
         ${hosts.join('')}</div>
       <div class="compare" id="builds"></div>
+      ${compile?.protocol==='paired-ispx-v1' && pairedBuilds.length ? `<p class="note" id="compile-goal">${t(
+        `Compile goal · ${half} of ${pairedBuilds.length} games took at most half the ixgo time. Admission requires faster compilation.`,
+        `纯编译优化目标 · ${pairedBuilds.length} 款中有 ${half} 款耗时不超过 ixgo 的一半。验收仍以快于 ixgo 为准。`)}</p>` : ''}
       <div id="fps">${fpsSummary}</div>
+      ${hz && savings.length ? `<p id="update-summary"><strong>${t('Time per logic update','单次逻辑更新耗时')}</strong> · ${t(
+        `go2wasm took less time in ${reduced} of ${savings.length} games. The median reduction was ${savingsLabel(median(savings))}.`,
+        `${savings.length} 款中，go2wasm 有 ${reduced} 款耗时更低。逐款降幅的中位数为 ${savingsLabel(median(savings))}。`)}
+        </p><p class="note">${updateMethod} ${t('Divide total SPX callback time by completed updates in the same replay window. This includes host calls and scheduler waits. Negative savings mean slower updates.',
+        '相同回放区间内，SPX 更新回调总耗时除以逻辑更新次数，包含宿主调用与调度等待。降幅为负表示耗时增加。')}</p>` : ''}
       <div class="scope">
-        ${latest.publication ? `<p class="note">${t('Reach at least 55 FPS. From 55 through 58 FPS, match ixgo. Above 58 FPS there is no relative requirement. For first publication, CI allows up to 110% of ixgo for both time ratios and at least 90% of ixgo for the FPS ratio. The 300 ms exception and 55 FPS minimum stay unchanged. Published games stay visible with missed targets marked while correctness checks pass.',
-          '帧率至少 55 FPS，55 至 58 FPS 须不低于 ixgo，超过 58 FPS 即达标。首次上线时，云端两项耗时的相对上限均为 ixgo 的 110%，帧率相对下限为 ixgo 的 90%。300 ms 例外和 55 FPS 下限不变。已上线游戏通过正确性检查后继续展示，并标注未达标项。')}</p>` : ''}
+        ${latest.publication ? `<p class="note">${t('Reach at least 55 FPS. From 55 through 58 FPS, match ixgo. Above 58 FPS there is no relative requirement. CI flags missed FPS targets without blocking play. First publication still requires matching replay checks, size limits and both time limits with 10% relative tolerance. The 300 ms exception applies to the first build.',
+          '帧率至少 55 FPS，55 至 58 FPS 须不低于 ixgo，超过 58 FPS 即达标。云端帧率未达标会标注，仍可试玩。首次上线须通过回放、体积和编译检查，两项耗时允许 10% 相对波动，首次合计另有低于 300 ms 的例外。')}</p>` : ''}
         <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. Setup plus compilation must take no longer than ixgo or less than 300 ms. Compilation alone must beat ixgo. Timings exclude Worker startup, module loading and XGo → Go.',
           '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。首次合计中位数须不超过 ixgo 或小于 300 ms，纯编译中位数须低于 ixgo。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
           ${compile?.protocol==='paired-ispx-v1' ? t('Each pair uses a fresh Chrome process and two instrumented SPX Hosts. Setup includes context creation and dependency preparation for both backends.',
@@ -466,6 +502,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     const range = values ? `<small title="${trialList(values)} FPS">${fpsRange(values)}</small>` : ''
     return `<span title="${r.frames} ${t('frames','帧')} / ${duration(r.elapsedMs)}">${rate(fps)}</span>${range}`
   }
+  const updateCell = g => g.updateSavings == null ? '—' :
+    `<strong>${savingsLabel(g.updateSavings)}</strong><small>ixgo ${g.ixgoUpdate.toFixed(2)} → go2wasm ${g.wasmUpdate.toFixed(2)} ms</small>`
   const logicCell = (ups,speed) => ups == null ? '—' :
     `${ups.toFixed(2)}<small>${speed == null ? '—' : speed.toFixed(2)+'×'}</small>`
   const search = $('search'), sort = $('sort'), fpsFilter = $('fps-filter')
@@ -510,13 +548,13 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     const key = sort.value
     const passes = fpsFilters[fpsFilter.value][1]
     const list = games.filter(g=>passes(g) && g.id.includes(search.value) && (bin < 0 || binOf(g.wasmBytes) === bin))
-    list.sort((a,b)=>(key === 'id' ? 0 : (b[key]??-1)-(a[key]??-1)) || Number(a.id)-Number(b.id))
+    list.sort((a,b)=>(key === 'id' ? 0 : (b[key]??-Infinity)-(a[key]??-Infinity)) || Number(a.id)-Number(b.id))
     const rows = list.map(g=>[
       `<a href="${docs}showcase.html?game=${encodeURIComponent(g.id)}">${esc(g.id)} ↗</a>
        <button type="button" data-history="${esc(g.id)}" aria-controls="game-history">${t('History','历史')}</button>`,
       timeOrDash(g.xgoMs),g.goBytes?.toLocaleString(lang) ?? '—',timeOrDash(g.ixgoMs),timeOrDash(g.wasmMs),
       g.input==='replay' ? inputName(g.replay,t) : inputs[g.input],fpsCell(g.ixgoFps,g.ixRun),fpsCell(g.wasmFps,g.wasmRun),
-      ...(hz ? [logicCell(g.ixgoUps,g.ixgoSpeed),logicCell(g.wasmUps,g.wasmSpeed)] : []),
+      ...(hz ? [updateCell(g),logicCell(g.ixgoUps,g.ixgoSpeed),logicCell(g.wasmUps,g.wasmSpeed)] : []),
       fpsCell(g.ixgoP90,g.ixRun),fpsCell(g.wasmP90,g.wasmRun),bytes(g.wasmBytes),g.sizeRatio ? ratioText(g.sizeRatio) : '—',outcome(g)
     ])
     $('matches').textContent = list.length+' / '+n+(bin<0 ? '' : ' · '+range(bin)+' KiB')
@@ -563,7 +601,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
 export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
   const ms = value => positive(value) ? value.toFixed(2) : '—'
   const headings = [t('Commit','提交'),t('Protocol','口径'),'XGo → Go',
-    ...['go2wasm','ixgo'].flatMap(name=>[t('Setup','准备'),t('Compile','纯编译'),t('Total','合计')].map(stage=>name+'<br>'+stage)),
+    ...['go2wasm','ixgo'].flatMap(name=>[t('Compile','纯编译'),t('Total','合计')].map(stage=>name+'<br>'+stage)),
     t('Total / ixgo','合计 / ixgo'), t('Compile / ixgo','纯编译 / ixgo'), t('Replay','回放')]
   const rows = archive.map((report,i)=>{
     const point = points[i]
@@ -584,7 +622,7 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
     const replay = point.input==='replay' && point.ixRun && point.wasmRun ?
       (point.ixRun.status==='ok' && point.wasmRun.status==='ok' ? t('Completed','完成') : t('Incomplete','未完成')) : '—'
     return [revision(report.go2wasm),paired ? t('First build','首次编译') : report.browserCompile ? t('Legacy','历史') : '—',
-      ms(point.xgoMs),...['wasm','ixgo'].flatMap(k=>['PrepareMs','CompileMs','TotalMs'].map(s=>ms(point[k+s]))),
+      ms(point.xgoMs),...['wasm','ixgo'].flatMap(k=>['CompileMs','TotalMs'].map(s=>ms(point[k+s]))),
       ratio(point.wasmTotalMs,point.ixgoTotalMs,'total'), ratio(point.wasmCompileMs,point.ixgoCompileMs,'compile'),
       replay+(runLink(report) ? `<small>${runLink(report)}</small>` : '')]
   }).reverse()
@@ -991,7 +1029,7 @@ function frameCost(row,sha,t,esc) {
       <div class="frame-total"><strong>${ms(frame)}</strong><span>${r.fps.toFixed(2)} FPS</span></div></div>`
   }).join('')
   return `<div class="frame-cost"><div class="frame-heading"><h3>${t('Mean frame time','平均帧耗时')} · ${sha}</h3>
-    <span class="note" title="${esc(device.renderer)}">${device.renderer.includes('SwiftShader')?'SwiftShader · ':''}${device.buffer.join(' × ')} · ${t('55 FPS budget','55 FPS 预算')} 16.67 ms</span></div>
+    <span class="note" title="${esc(device.renderer)}">${device.renderer.includes('SwiftShader')?'SwiftShader · ':''}${device.buffer.join(' × ')} · ${t('55 FPS budget','55 FPS 预算')} ${ms(1000/55)}</span></div>
     ${bars}
     <p class="note">${t('The dark segment adds all SPX update callbacks between consecutive draws. The rest includes rendering, browser scheduling and waiting for refresh. P90 is the 90th percentile of frame times.',
       '深色为每个绘制帧间隔内 SPX 更新回调的总耗时。其余时间包括渲染、浏览器调度和等待刷新。P90 表示帧耗时的第 90 百分位。')}</p></div>`

@@ -102,11 +102,15 @@ class PublicationTests(unittest.TestCase):
             build[k] = value + .001
             self.assertFalse(pub.select(self.report, self.reviews)[0])
             build[k] = value
-        runtime["go2wasm"]["fps"] = 55.799
-        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        for fps in (55.799, 54.999, 32):
+            runtime["go2wasm"]["fps"] = fps
+            ids, counts = pub.select(self.report, self.reviews)
+            self.assertEqual(ids, {"1"})
+            self.assertEqual(counts["belowTarget"], {"1": ["total", "compile", "fps"]})
+        for fps in (None, 0, -1, float("inf"), float("nan")):
+            runtime["go2wasm"]["fps"] = fps
+            self.assertFalse(pub.select(self.report, self.reviews)[0])
         runtime["ixgo"]["fps"] = 60
-        runtime["go2wasm"]["fps"] = 54.999
-        self.assertFalse(pub.select(self.report, self.reviews)[0])
         runtime["go2wasm"]["fps"] = 55
         self.assertTrue(pub.select(self.report, self.reviews)[0])
         runtime["ixgo"]["status"] = "error"
@@ -134,6 +138,16 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["wasmBytes"] = 50
         self.report["runtimeConfig"]["targetFPS"] = 30
         self.assertFalse(pub.select(self.report, self.reviews)[0])
+
+    def test_replay_mismatch_exposes_only_cloud_diagnostics(self):
+        review = dict(self.review, replayMismatch=True, matchingFrames=4,
+                      observedFrames=5, observedStates=5)
+        pub.write(self.reviews / "1.json", review)
+        r = self.render()
+        self.assertEqual(r["games"], [])
+        self.assertEqual(r["publication"]["replayPending"], [dict(id="1", wasmFPS=55, ixgoFPS=55)])
+        self.assertEqual(pub.plan(self.report, self.reviews)["games"], [])
+        self.assertFalse(pub.reviewed(self.report, self.games[0], review, published=True))
 
     def test_missing_review_shows_empty_status_without_binaries(self):
         r = self.render()

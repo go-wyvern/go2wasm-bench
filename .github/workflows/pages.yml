@@ -19,7 +19,8 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A Host change can require two full correctness replays per published game.
+    timeout-minutes: 60
     permissions:
       contents: write
     outputs:

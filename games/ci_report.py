@@ -54,8 +54,11 @@ def replay_medians(reports):
                 # Never report the best remaining sample after a failed replay.
                 chosen = next(r for r in runs if r["status"] != "ok")
             else:
+                # FPS and update time can rank the three runs differently.
+                # Keep the frame breakdown intact and normalize each trial separately.
                 chosen = dict(sorted(runs, key=lambda r: r["fps"])[1],
-                              fpsSamples=[r["fps"] for r in runs])
+                              fpsSamples=[r["fps"] for r in runs],
+                              updateMsSamples=[r["updateMeanMs"] * r["frames"] / r["updates"] for r in runs])
             game["runtime"][engine] = chosen
     config = dict(reports[0]["runtimeConfig"], repetitions=len(ROUNDS))
     return dict(reports[0], games=games, runtimeConfig=config)

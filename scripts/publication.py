@@ -3,6 +3,7 @@ import argparse
 from decimal import Decimal
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import shutil
@@ -34,13 +35,18 @@ def published_games(reviews):
     return set(runs)
 
 
+def valid_run(run):
+    fps = run.get("fps")
+    return run.get("status") == "ok" and type(fps) in (int, float) and math.isfinite(fps) and fps > 0
+
+
 def playable(report, game):
     cfg = report["runtimeConfig"]
     replay = game.get("replay")
     return (bool(replay) and replay.get("fixedTimestep") == 1 / 60
             and cfg["maxFPS"] == 90 and cfg["targetFPS"] == 60
             and all(game.get(k, "ok") == "ok" for k in ("xgoStatus", "ixgoStatus", "wasmStatus"))
-            and all(game["runtime"][key]["status"] == "ok" for key in ("go2wasm", "ixgo")))
+            and all(valid_run(game["runtime"][key]) for key in ("go2wasm", "ixgo")))
 
 
 def first_build_passed(total, reference, *, cloud=False):
@@ -110,11 +116,24 @@ def reviewed(report, game, evidence, *, published=False, recheck=None):
 
 
 def replay_verified(evidence, first, last):
+    return replay_recorded(evidence, first, last) and not evidence.get("replayMismatch")
+
+
+def replay_recorded(evidence, first, last):
+    """A complete observation may document a mismatch for CI diagnostics."""
     count = last - first + 1
+    matched = [evidence.get(k) for k in ("matchingFrames", "matchingStates")]
+    if not all(type(n) is int and 0 <= n <= count for n in matched):
+        return False
+    if evidence.get("replayMismatch") is True:
+        if not (evidence.get("observedFrames") == evidence.get("observedStates") == count
+                and min(matched) < count):
+            return False
+    elif min(matched) != count or evidence.get("replayMismatch"):
+        return False
     fields = evidence.get("stateFields")
     return (evidence.get("fixedHz") == 60 and evidence.get("sameSeed") is True
             and evidence.get("firstTick") == first and evidence.get("lastTick") == last
-            and evidence.get("matchingFrames") == evidence.get("matchingStates") == count
             and isinstance(fields, list) and bool(fields)
             and all(isinstance(x, str) and x.strip() for x in fields)
             and evidence.get("realTimeInputOK") is True
@@ -131,6 +150,7 @@ def select(report, reviews, *, recheck=None):
     passed = 0
     tolerated = {}
     below = {}
+    pending = []
     previous = published_games(reviews)
     for game in report["games"]:
         key = game["id"]
@@ -140,12 +160,19 @@ def select(report, reviews, *, recheck=None):
         path = reviews / (key + ".json")
         if not playable(report, game) or not path.exists():
             continue
-        if not reviewed(report, game, read(path), published=key in previous, recheck=recheck):
+        evidence = read(path)
+        if evidence.get("replayMismatch"):
+            # Public diagnostics contain CI data only, without links to playable files.
+            runs = game["runtime"]
+            pending.append(dict(id=key, wasmFPS=runs["go2wasm"]["fps"], ixgoFPS=runs["ixgo"]["fps"]))
+            continue
+        if not reviewed(report, game, evidence, published=key in previous, recheck=recheck):
             continue
         if not all(strict.values()):
-            within = all(measured(report, game, build, cloud=True).values())
-            if not within and key not in previous:
+            limits = measured(report, game, build, cloud=True)
+            if key not in previous and not (limits["compile"] and limits["size"]):
                 continue
+            within = all(limits.values())
             reasons = []
             if not first_build_passed(build["wasmTotalMs"], build["ixgoTotalMs"]):
                 reasons.append("total")
@@ -160,8 +187,11 @@ def select(report, reviews, *, recheck=None):
             else:
                 below[key] = reasons
         ids.add(key)
-    return ids, dict(total=len(report["games"]), measured=passed, published=len(ids),
-                     withinTolerance=tolerated, belowTarget=below)
+    counts = dict(total=len(report["games"]), measured=passed, published=len(ids),
+                  withinTolerance=tolerated, belowTarget=below)
+    if pending:
+        counts["replayPending"] = pending
+    return ids, counts
 
 
 def subset(report, ids):

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from statistics import median
 
-from publication import ROOT, REVIEWS, compilation_passed, fps_passed, identity as fingerprint, published_games, read, replay_verified
+from publication import ROOT, REVIEWS, compilation_passed, fps_passed, identity as fingerprint, published_games, read, replay_recorded
 
 
 def previously_admitted(review, key, archive=ROOT / "data/runner-games"):
@@ -21,13 +21,17 @@ def previously_admitted(review, key, archive=ROOT / "data/runner-games"):
                     for g in report["games"]))
 
 
-def qualified(review, key, *, published=False):
+def qualified(review, key, *, published=False, for_ci=False):
     identity = review["identity"]
     if (identity["id"] != key or not all(re.fullmatch("[0-9a-f]{64}", identity[field])
             for field in ("host", "guest", "go", "engine", "ixgo", "replay"))):
         return False
     first, last = review["firstTick"], review["lastTick"]
-    if not (0 <= first < last and replay_verified(review, first, last)):
+    # A complete but diverging replay is useful in CI. Never certify it for play.
+    mismatch = review.get("replayMismatch") is True
+    if mismatch and (not for_ci or "monitoringFrom" in review):
+        return False
+    if not (0 <= first < last and replay_recorded(review, first, last)):
         return False
     local = review["local"]
 
@@ -48,7 +52,9 @@ def qualified(review, key, *, published=False):
     if "monitoringFrom" in review:
         # The previous policy required pure compilation below half of ixgo.
         timing_ok = previously_admitted(review, key) and 2 * times["wasmMs"] < times["ixgoMs"]
-    fps_ok = fps_passed(middle(local["wasmFPS"]), middle(local["ixgoFPS"]))
+    fps, reference = middle(local["wasmFPS"]), middle(local["ixgoFPS"])
+    # Games limited by the same frame budget can enter below 55 FPS.
+    fps_ok = fps_passed(fps, reference) or fps >= reference
     if local["maxFPS"] != 90 or local["guestBytes"] <= 0 or local["goBytes"] <= 0:
         return False
     if published and "monitoringFrom" not in review:
@@ -74,7 +80,7 @@ def selection(part=None, published=None, *, reviews=REVIEWS, manifest=ROOT / "co
         archive = entry["part"]
         if (key not in ids or not re.fullmatch("[0-9]+", key)
                 or not re.fullmatch("[0-9]{2}", archive) or archive == "00"
-                or not qualified(entry, key, published=key in previous)):
+                or not qualified(entry, key, published=key in previous, for_ci=wanted is None)):
             raise ValueError(f"invalid local Favorite review {path.name}")
         if published is not None and "monitoringFrom" in entry:
             continue

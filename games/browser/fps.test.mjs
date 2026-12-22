@@ -257,6 +257,33 @@ test('an explicit local replay overrides the synthetic run and can steer by mous
   assert.throws(() => inputFor(dir,id,false,60), /30 or 60 Hz/)
 })
 
+test('update savings normalize coalesced draws and require identical replay windows', () => {
+  const replay = {sha256:'same',firstTick:10,frames:16,fixedTimestep:1/60}
+  const ixgo = {status:'ok',firstDraw:10,lastTick:14,updates:4,frames:2,updateMeanMs:10}
+  const row = override => gameRows({runtimeConfig:{protocol:'spx-input-replay-v1'},games:[{
+    id:'1',replay,runtime:{ixgo,go2wasm:{...ixgo,frames:4,updateMeanMs:3,...override}}
+  }]},'ready','replay')[0]
+  assert.equal(row().ixgoUpdate,5)
+  assert.equal(row().wasmUpdate,3)
+  assert.equal(row().updateSavings,40)
+  assert.equal(row({updateMeanMs:10}).updateSavings,-100)
+  assert.equal(row({updateMeanMs:5}).updateSavings,0)
+  for (const change of [{status:'error'},{frames:0},{updates:3},{firstDraw:11},{lastTick:13},{updateMeanMs:0}])
+    assert.equal(row(change).updateSavings,null)
+})
+
+test('logic cost uses its own median and never mixes sampling methods', () => {
+  const replay = {sha256:'same',firstTick:10,frames:16,fixedTimestep:1/60}
+  const run = {status:'ok',firstDraw:10,lastTick:14,updates:4,frames:4,updateMeanMs:2}
+  const ixgo = {...run,updateMsSamples:[5,10,2]}
+  const row = go2wasm => gameRows({runtimeConfig:{protocol:'spx-input-replay-v1'},games:[
+    {id:'1',replay,runtime:{ixgo,go2wasm}}]},'ready','replay')[0]
+  assert.equal(row(run).updateSavings,null)
+  assert.equal(row({...run,updateMsSamples:[3,4,2]}).updateSavings,40)
+  assert.equal(row({...run,updateMsSamples:[3,2]}).updateSavings,null)
+  assert.deepEqual(ixgo.updateMsSamples,[5,10,2])
+})
+
 test('commit size ratios use generated Go and keep a fixed roster across replay filters', () => {
   const sample = {xgoStatus:'ok', wasmStatus:'ok', sourceBytes:200, goBytes:100, wasmBytes:1000}
   const games = [{...sample,id:'1'}, {...sample,id:'2',goBytes:400}]
@@ -413,7 +440,7 @@ test('per-game differences keep both engine gaps separate from compiler changes'
 })
 
 
-test('per-game browser history keeps paired totals, setup and the exact compiler commit', () => {
+test('per-game history highlights pure compilation and keeps paired totals and commit identity', () => {
   const archived = {go2wasm:'a'.repeat(40),games:[{id:'1', wasmMs:9999}]}
   const first = {go2wasm:'b'.repeat(40),games:[{id:'1'}],browserCompile:{
     protocol:'paired-ispx-v1',games:[{id:'1',wasmMs:40,wasmPrepareMs:10,wasmTotalMs:51,
@@ -429,7 +456,8 @@ test('per-game browser history keeps paired totals, setup and the exact compiler
   assert.equal(gameRows(first,'ready','replay')[0].wasmMs,40)
   assert.equal(gameRows(first,'total','replay')[0].wasmMs,51)
   assert.ok(html.indexOf(first.go2wasm)<html.indexOf(archived.go2wasm))
-  assert.match(html,/"10.00","40.00","51.00","35.00","70.00","102.00"/)
+  assert.match(html,/"40.00","51.00","70.00","102.00"/)
+  assert.doesNotMatch(html,/"10.00"|"35.00"/)
   assert.match(html,/50\.0%/)
   assert.match(html,/57\.1%/)
   assert.doesNotMatch(html,/tag fail/)

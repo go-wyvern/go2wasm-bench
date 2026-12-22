@@ -86,6 +86,29 @@ class ReviewedGamesTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.select()
 
+    def test_below_target_can_match_or_beat_reference(self):
+        self.evidence["local"].update(wasmFPS=[39, 40, 41], ixgoFPS=[38, 39, 40])
+        self.admit("9")
+        self.assertEqual(self.select()[0], ["9"])
+        self.evidence["local"]["ixgoFPS"] = [40] * 3
+        self.admit("9")
+        self.assertEqual(self.select()[0], ["9"])
+
+    def test_replay_mismatch_can_only_be_monitored(self):
+        entry = dict(self.evidence, replayMismatch=True, observedFrames=11, observedStates=11,
+                     matchingFrames=9, matchingStates=10)
+        self.admit("9", evidence=entry)
+        self.assertEqual(self.select()[0], ["9"])
+        staged = self.reviews.parent / "games.json"
+        staged.write_text('{"games":[{"id":"9"}]}')
+        with self.assertRaises(ValueError):
+            self.select(published=staged)
+        for change in (dict(observedFrames=10), dict(matchingFrames=-1), dict(noRuntimeErrors=False),
+                       dict(matchingFrames=11, matchingStates=11)):
+            self.admit("9", evidence=dict(entry, **change))
+            with self.assertRaises(ValueError):
+                self.select()
+
     def test_missing_or_failing_local_checks_cannot_expand_coverage(self):
         for field, value in (("compileSamples", [dict(wasmMs=50, ixgoMs=100)]*3),
                              ("wasmFPS", [54]*3), ("ixgoFPS", [56]*3), ("maxFPS", 60),

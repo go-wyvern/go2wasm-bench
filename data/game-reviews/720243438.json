@@ -2,8 +2,8 @@
   "part": "09",
   "identity": {
     "id": "720243438",
-    "host": "76f59b925d2e800fc0f5ae2e963f7c44057138675545c0bc14ee1d1ab66fe9f2",
-    "guest": "cf8d65025201b2b8d0d5d77a4435e887834917d665e06b6d43d8fe56756f475b",
+    "host": "61a7b9ef7a00fd34b352383671bd756cae751497514e7fcd79b45abec91f7030",
+    "guest": "70024a07adb9bc751974e91a16f8bd08b9e31bd21720dcc7f34163b81df53bc3",
     "go": "42877a0755524d3f2ba9fd68cb98b9f81d37cd29381b4f42e8a8ba1351ac1910",
     "ixgo": "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f",
     "engine": "f9cf8153109c97af35ee456232419edf8ffe87d822398bf633a89028744e26cf",
@@ -25,9 +25,9 @@
   "realTimeInputOK": true,
   "noRuntimeErrors": true,
   "local": {
-    "compiler": "59f7a62f419a3b490c3fbffc579a3c6bbf0aa6e7",
-    "bench": "4d5f38f4bf4b98d921e3935e1431772bb972263f",
-    "spx": "e64e8a60785e5568bd545398cec74df92d35dcaf",
+    "compiler": "58d5a6a5adbbb38f980bab10f5b89c1ff4087f15",
+    "bench": "449c1c474ea0e3eb31f3daf2fdf0eb7cc3215c65",
+    "spx": "3c7a60a001fa9975390c004e4dea5eb851035775",
     "chrome": "159.0.8154.113",
     "platform": "darwin",
     "viewport": {
@@ -36,45 +36,45 @@
     },
     "seed": 1,
     "goBytes": 48045,
-    "guestBytes": 158679,
+    "guestBytes": 159698,
     "maxFPS": 90,
     "wasmFPS": [
-      59.99144239483199,
-      59.993030221825485,
-      60.00264717308603
+      59.998852962095384,
+      59.989281329799375,
+      59.98892851291928
     ],
     "ixgoFPS": [
-      59.704768698897,
-      59.703283460426455,
-      59.72714357081691
+      59.701099421418085,
+      59.713725372072275,
+      59.70267191189706
     ],
     "compileSamples": [
       {
-        "xgoMs": 202.4,
-        "ixgoPrepareMs": 140.7,
-        "ixgoMs": 295.1,
-        "ixgoTotalMs": 435.8,
-        "wasmPrepareMs": 5.6,
-        "wasmMs": 257.8,
-        "wasmTotalMs": 263.4
+        "xgoMs": 192.6,
+        "ixgoPrepareMs": 165.7,
+        "ixgoMs": 301,
+        "ixgoTotalMs": 466.7,
+        "wasmPrepareMs": 5.5,
+        "wasmMs": 248.4,
+        "wasmTotalMs": 253.9
       },
       {
-        "xgoMs": 202.5,
-        "ixgoPrepareMs": 138.6,
-        "ixgoMs": 289.6,
-        "ixgoTotalMs": 428.2,
-        "wasmPrepareMs": 5.7,
-        "wasmMs": 257,
-        "wasmTotalMs": 262.7
+        "xgoMs": 191.3,
+        "ixgoPrepareMs": 141.2,
+        "ixgoMs": 301,
+        "ixgoTotalMs": 442.2,
+        "wasmPrepareMs": 5.5,
+        "wasmMs": 246.7,
+        "wasmTotalMs": 252.2
       },
       {
-        "xgoMs": 194.7,
-        "ixgoPrepareMs": 148.1,
-        "ixgoMs": 315.9,
-        "ixgoTotalMs": 464,
-        "wasmPrepareMs": 5.4,
-        "wasmMs": 256.5,
-        "wasmTotalMs": 261.9
+        "xgoMs": 191.9,
+        "ixgoPrepareMs": 142.4,
+        "ixgoMs": 315.4,
+        "ixgoTotalMs": 457.8,
+        "wasmPrepareMs": 5.1,
+        "wasmMs": 255.1,
+        "wasmTotalMs": 260.2
       }
     ],
     "digestMethod": "SHA-256 of concatenated binary SHA-256 digests in inclusive tick order",

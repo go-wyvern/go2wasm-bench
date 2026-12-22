@@ -96,6 +96,8 @@ def check_gameplay(game, hz, *, repeated=False):
     if not source or (hz and source["fixedTimestep"] != 1 / hz):
         raise ValueError(f"{game['id']}: unexpected replay timestep")
     span = source["frames"] - 2 - source["firstTick"]
+    runs = [r for r in game["runtime"].values() if r["status"] == "ok"]
+    has_costs = any("updateMsSamples" in r for r in runs)
     for engine, item in game["runtime"].items():
         label = f"{game['id']} {engine} {hz} Hz"
         if repeated and item["status"] == "ok":
@@ -103,11 +105,18 @@ def check_gameplay(game, hz, *, repeated=False):
             if (not isinstance(samples, list) or len(samples) != 3
                     or not all(map(positive_number, samples)) or item["fps"] != sorted(samples)[1]):
                 raise ValueError(f"{label}: expected median FPS from three replays")
+            if has_costs:
+                costs = item.get("updateMsSamples")
+                center = sorted(range(3), key=samples.__getitem__)[1]
+                if (not isinstance(costs, list) or len(costs) != 3
+                        or not all(map(positive_number, costs)) or item["updates"] != span
+                        or not math.isclose(costs[center] * span, item["updateMeanMs"] * item["frames"])):
+                    raise ValueError(f"{label}: inconsistent per-update times")
             if engine == "go2wasm":
                 check_heap(label, item)
             elif HEAP_FIELDS.intersection(item):
                 raise ValueError(f"{label}: unexpected heap data for ixgo")
-        elif "fpsSamples" in item or HEAP_FIELDS.intersection(item):
+        elif "fpsSamples" in item or "updateMsSamples" in item or HEAP_FIELDS.intersection(item):
             raise ValueError(f"{label}: unexpected trial or heap data")
         if item["status"] != "ok":
             if {"logicHz", "simulationSpeed", "activityHz"}.intersection(item):

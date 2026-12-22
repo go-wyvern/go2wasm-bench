@@ -35,6 +35,13 @@ class ReplayTests(unittest.TestCase):
     def setUp(self):
         self.trials = [replay(12, 60, 2), replay(25, 41, 3), replay(33, 55, 1)]
 
+    def test_update_cost_keeps_every_round_in_input_order(self):
+        for report, cost in zip(self.trials, [1, 6, 3]):
+            report["games"][0]["runtime"]["go2wasm"].update(frames=2, updateMeanMs=cost)
+        runs = replay_medians(self.trials)["games"][0]["runtime"]
+        self.assertEqual(runs["go2wasm"]["updateMsSamples"], [2/3, 4, 2])
+        self.assertEqual(runs["ixgo"]["updateMsSamples"], [2, 2, 2])
+
     def test_median_preserves_corresponding_timing_and_heap_data(self):
         result = replay_medians(self.trials)
         self.assertEqual(result["runtimeConfig"]["repetitions"], 3)

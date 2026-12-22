@@ -297,6 +297,8 @@ class Reports(unittest.TestCase):
                             (row, {"replay30": row["replay"]}), (row, {"runtime30": row["runtime"]}),
                             (row["replay"], {"fixedTimestep": 1 / 30}),
                             (row["runtime"]["ixgo"], {"fpsSamples": [58, 60]}),
+                            (row["runtime"]["ixgo"], {"updateMsSamples": [1, 2]}),
+                            (row["runtime"]["ixgo"], {"updateMsSamples": [1, -1, 2]}),
                             (report, {"games": report["games"][:-1]})):
             with self.subTest(keys=list(change)), patch.dict(obj, change), self.assertRaises(ValueError):
                 validate(report, sha, runner=True)
