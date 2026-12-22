@@ -24,7 +24,9 @@ class ReviewedGamesTest(unittest.TestCase):
             identity=dict.fromkeys(("go", "guest", "engine", "replay", "host", "ixgo"), "a"*64),
             fixedHz=60, sameSeed=True, firstTick=10, lastTick=20, matchingFrames=11, matchingStates=11,
             stateFields=["position"], noRuntimeErrors=True, realTimeInputOK=True,
-            local=dict(compileSamples=[dict(wasmMs=n, ixgoMs=100) for n in (51, 48, 49)],
+            local=dict(compileSamples=[dict(wasmMs=n, wasmPrepareMs=9, wasmTotalMs=n+9,
+                                            ixgoMs=100, ixgoPrepareMs=40, ixgoTotalMs=140)
+                                       for n in (61, 59, 60)],
                        maxFPS=90, wasmFPS=[54, 56, 55], ixgoFPS=[55]*3, guestBytes=50, goBytes=10))
 
     def admit(self, key, part="02", evidence=None):
@@ -54,6 +56,26 @@ class ReviewedGamesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.select(published=staged)
 
+    def test_medians_and_strict_limits(self):
+        samples = self.evidence["local"]["compileSamples"]
+        for sample, setup, ms in zip(samples, (60, 5, 30), (8, 60, 45)):
+            sample.update(wasmMs=ms, wasmPrepareMs=setup, wasmTotalMs=ms+setup)
+        self.admit("9")
+        # median(68,65,75) passes, while median(setup) + median(compile) would fail.
+        self.assertEqual(self.select()[0], ["9"])
+        for ms, setup, ixgo, ixsetup in ((60, 10, 100, 40), (60, 9, 60, 100)):
+            for s in samples:
+                s.update(wasmMs=ms, wasmPrepareMs=setup, wasmTotalMs=ms+setup,
+                         ixgoMs=ixgo, ixgoPrepareMs=ixsetup, ixgoTotalMs=ixgo+ixsetup)
+            self.admit("9")
+            with self.assertRaises(ValueError):
+                self.select()
+        for s in samples:
+            s.update(wasmMs=40, wasmTotalMs=41)  # inconsistent with setup
+        self.admit("9")
+        with self.assertRaises(ValueError):
+            self.select()
+
     def test_missing_or_failing_local_checks_cannot_expand_coverage(self):
         for field, value in (("compileSamples", [dict(wasmMs=50, ixgoMs=100)]*3),
                              ("wasmFPS", [54]*3), ("ixgoFPS", [56]*3), ("maxFPS", 60),
@@ -73,6 +95,21 @@ class ReviewedGamesTest(unittest.TestCase):
         self.admit("1")
         with self.assertRaises(ValueError):
             self.select()
+
+    def test_monitoring_is_bound_to_an_archived_ci_review_and_never_published(self):
+        from publication import reviewed
+        entry = ci.read(ci.REVIEWS / "376411458.json")
+        sha = "24d2946d11fb28e4b235d5cb8e2c9ae297185934"
+        report = ci.read(ci.ROOT / "data/runner-games" / (sha + ".json"))
+        game, = report["games"]
+        key = game["id"]
+        evidence = dict(entry, identity=ci.fingerprint(report, game), monitoringFrom=sha)
+        self.assertTrue(ci.previously_admitted(evidence, key))
+        self.assertFalse(reviewed(report, game, evidence))
+        self.assertFalse(ci.previously_admitted(evidence, "9"))
+        evidence["identity"]["guest"] = "b" * 64
+        self.assertFalse(ci.previously_admitted(evidence, key))
+        self.assertFalse(ci.previously_admitted(dict(evidence, monitoringFrom="../foo"), key))
 
     def test_archive_expects_only_the_pinned_replays(self):
         validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["validate_games"]

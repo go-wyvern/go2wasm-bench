@@ -180,8 +180,8 @@ async function gamePage() {
     const meta = `<span>go2wasm ${revision(report.go2wasm)}</span>
       <a href="${compiler}/actions/runs/${run}" target="_top">${t('Run','运行')} #${run} ↗</a>`
     const checks = [
-      [t('Compile only','纯编译'),t('The first compile median must be under 50% of ixgo. Compiler setup is reported separately.',
-        '准备完成后，首次纯编译中位数须严格低于 ixgo 的 50%。准备耗时单列。')],
+      [t('First build','首次编译'),t('The median of setup plus compilation must be below 50% of ixgo. Compilation alone must be faster than ixgo.',
+        '首次准备加编译的中位数须低于 ixgo 的 50%，纯编译中位数须低于 ixgo。')],
       [t('Guest size','Guest 体积'),t('game.wasm at most 5× the generated Go source.',
         'game.wasm 不超过生成的 Go 源码的 5 倍。')],
       [t('Gameplay','运行帧率'),t('At least 55 FPS and at least as fast as ixgo with 60 Hz input and a 90 FPS cap.',

@@ -7,7 +7,18 @@ from pathlib import Path
 import re
 from statistics import median
 
-from publication import ROOT, REVIEWS, read, replay_verified
+from publication import ROOT, REVIEWS, compilation_passed, identity as fingerprint, read, replay_verified
+
+
+def previously_admitted(review, key, archive=ROOT / "data/runner-games"):
+    """Keep an existing CI regression under observation, never expand the set."""
+    sha = review.get("monitoringFrom")
+    if not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha):
+        return False
+    report = read(archive / (sha + ".json"))
+    return (report["go2wasm"] == sha and key in report["provenance"].get("ciGames", [])
+            and any(g["id"] == key and fingerprint(report, g) == review["identity"]
+                    for g in report["games"]))
 
 
 def qualified(review, key):
@@ -26,8 +37,19 @@ def qualified(review, key):
         return median(values)
 
     samples = local["compileSamples"]
+    fields = ("wasmMs", "ixgoMs", "wasmTotalMs", "ixgoTotalMs", "wasmPrepareMs", "ixgoPrepareMs")
+    times = {k: middle([s.get(k) for s in samples]) for k in fields}
+    for sample in samples:
+        for engine in ("wasm", "ixgo"):
+            total = sample[engine + "Ms"] + sample[engine + "PrepareMs"]
+            if abs(total - sample[engine + "TotalMs"]) > 0.001001:
+                return False
+    timing_ok = compilation_passed(times)
+    if "monitoringFrom" in review:
+        # The previous policy required pure compilation below half of ixgo.
+        timing_ok = previously_admitted(review, key) and 2 * times["wasmMs"] < times["ixgoMs"]
     return (local["maxFPS"] == 90 and 0 < local["guestBytes"] <= 5 * local["goBytes"]
-            and 2 * middle([s["wasmMs"] for s in samples]) < middle([s["ixgoMs"] for s in samples])
+            and timing_ok
             and middle(local["wasmFPS"]) >= max(55, middle(local["ixgoFPS"])))
 
 
@@ -47,6 +69,8 @@ def selection(part=None, published=None, *, reviews=REVIEWS, manifest=ROOT / "co
                 or not re.fullmatch("[0-9]{2}", archive) or archive == "00"
                 or not qualified(entry, key)):
             raise ValueError(f"invalid local Favorite review {path.name}")
+        if published is not None and "monitoringFrom" in entry:
+            continue
         if part is None or archive == part:
             selected[key] = archive
     if published is not None:

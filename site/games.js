@@ -187,7 +187,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       `<a href="https://github.com/go-wyvern/go2wasm/actions/runs/${id}">${t('Run','运行')} #${id} ↗</a>` : ''
   }
   const modes = {ready:t('Compile only','纯编译'), setup:t('Compiler setup','编译器准备'), total:t('Setup + compile','准备 + 编译')}
-  const initialMode = Object.hasOwn(modes,pick.get('build')) ? pick.get('build') : 'ready'
+  const initialMode = Object.hasOwn(modes,pick.get('build')) ? pick.get('build') : 'total'
   const modePicker = id => `<label>${t('Build time','编译耗时')} <select id="${id}">
     ${Object.entries(modes).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}
   </select></label>`
@@ -332,8 +332,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <div class="compare" id="builds"></div>
       <div id="fps">${fpsSummary}</div>
       <div class="scope">
-        <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. The compile median must be under 50% of ixgo. Setup is separate. Timings exclude Worker startup, module loading and XGo → Go.',
-          '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。纯编译中位数须低于 ixgo 的 50%，准备单列。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
+        <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. The median of setup plus compilation must be below 50% of ixgo. Compilation alone must be faster than ixgo. Timings exclude Worker startup, module loading and XGo → Go.',
+          '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。首次准备加编译的中位数须低于 ixgo 的 50%，纯编译中位数须低于 ixgo。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
           ${compile?.protocol==='paired-ispx-v1' ? t('Each pair uses a fresh Chrome process and two instrumented SPX Hosts. Setup includes context creation and dependency preparation for both backends.',
           '每轮独立启动 Chrome，使用两份加了计时的 ispx.wasm。两端的准备耗时都包含创建上下文和准备依赖。') : t('Legacy results use the original setup and sampling windows.', '历史数据沿用当时的准备和采样口径。')}</p>
         ${workload!=='replay' && report.idleConfig?.reusedFrom ? `<p class="note">${t('Unchanged host and guest bytes. No-input FPS measurements from', '宿主与游戏模块逐字节一致，无输入帧率沿用')} ${revision(report.idleConfig.reusedFrom)} ${t('were retained.', '的浏览器实测。')}</p>` : ''}
@@ -546,21 +546,27 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
   const ms = value => positive(value) ? value.toFixed(2) : '—'
   const headings = [t('Commit','提交'),t('Protocol','口径'),'XGo → Go',
     ...['go2wasm','ixgo'].flatMap(name=>[t('Setup','准备'),t('Compile','纯编译'),t('Total','合计')].map(stage=>name+'<br>'+stage)),
-    t('Compile / ixgo','纯编译 / ixgo'), t('Replay','回放')]
+    t('Total / ixgo','合计 / ixgo'), t('Compile / ixgo','纯编译 / ixgo'), t('Replay','回放')]
   const rows = archive.map((report,i)=>{
     const point = points[i]
     const paired = report.browserCompile?.protocol==='paired-ispx-v1'
-    const ratio = paired && point.wasmCompileMs && point.ixgoCompileMs ? point.wasmCompileMs / point.ixgoCompileMs : null
+    const ratio = (wasm, ixgo, limit) => {
+      if (!paired || !positive(wasm) || !positive(ixgo)) return '—'
+      const pct = wasm / ixgo * 100
+      const passes = wasm < limit * ixgo
+      const label = passes && Number(pct.toFixed(1)) === limit*100 ? '&lt;'+limit*100 : pct.toFixed(1)
+      return `<span class="tag${passes?'':' fail'}">${label}%</span>`
+    }
     const replay = point.input==='replay' && point.ixRun && point.wasmRun ?
       (point.ixRun.status==='ok' && point.wasmRun.status==='ok' ? t('Completed','完成') : t('Incomplete','未完成')) : '—'
     return [revision(report.go2wasm),paired ? t('First build','首次编译') : report.browserCompile ? t('Legacy','历史') : '—',
       ms(point.xgoMs),...['wasm','ixgo'].flatMap(k=>['PrepareMs','CompileMs','TotalMs'].map(s=>ms(point[k+s]))),
-      ratio==null ? '—' : `<span class="tag${ratio<0.5?'':' fail'}">${(ratio*100).toFixed(1)}%</span>`,
+      ratio(point.wasmTotalMs,point.ixgoTotalMs,0.5), ratio(point.wasmCompileMs,point.ixgoCompileMs,1),
       replay+(runLink(report) ? `<small>${runLink(report)}</small>` : '')]
   }).reverse()
   return `<details open><summary>${t('Browser timings by commit','按提交查看浏览器耗时')} · #${id} · ms</summary>
-    <p class="note">${t('Newest first. The compile median must be under 50% of ixgo. Setup and the median of per-run totals are shown separately. Legacy protocols are shown separately. Replay completion does not verify matching frames.',
-      '最新提交在前。纯编译中位数须严格低于 ixgo 的 50%。准备时间和每轮合计的中位数单列。历史口径单独标记。回放完成仅说明运行结束，逐帧一致性需另行验证。')}</p>
+    <p class="note">${t('Newest first. The median of setup plus compilation must be below 50% of ixgo. Compilation alone must be faster than ixgo. Totals are added per run before taking the median. Legacy protocols are shown separately. Replay completion does not verify matching frames.',
+      '最新提交在前。首次准备加编译的中位数须低于 ixgo 的 50%，纯编译中位数须低于 ixgo。每轮先相加再取中位数。历史口径单独标记。回放完成仅说明运行结束，逐帧一致性需另行验证。')}</p>
     ${table(headings,rows)}</details>`
 }
 

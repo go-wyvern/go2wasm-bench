@@ -54,8 +54,12 @@ class PublicationTests(unittest.TestCase):
         def check():
             return pub.measured(self.report, self.games[0], self.builds[0])
         self.assertTrue(all(check().values()))
-        # Equality fails even if the combined time is below half.
-        self.builds[0].update(wasmMs=21)
+        self.builds[0].update(wasmMs=22)
+        self.assertTrue(check()["compile"])
+        self.builds[0].update(wasmTotalMs=30)
+        self.assertFalse(check()["compile"])
+        self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=42)
+        self.assertFalse(check()["compile"])
         self.games[0]["runtime"]["ixgo"]["fps"] = 55.01
         self.games[0]["wasmBytes"] = 51
         self.assertFalse(any(check().values()))
@@ -81,10 +85,9 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["replay"]["sha256"] = "2"*64
         self.assertEqual(pub.select(self.report, self.reviews)[0], set())
         self.games[0]["replay"]["sha256"] = "1"*64
-        # Setup cost is reported separately and cannot fail the compile target.
         self.builds[0]["wasmTotalMs"] = 80
-        self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
-        self.builds[0]["wasmMs"] = 22
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=43)
         self.assertFalse(pub.select(self.report, self.reviews)[0])
 
     def test_incremental_release_filters_history_catalog_lab_and_assets(self):

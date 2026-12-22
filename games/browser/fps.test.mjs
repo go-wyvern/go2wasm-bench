@@ -430,11 +430,18 @@ test('per-game browser history keeps paired totals, setup and the exact compiler
   assert.equal(gameRows(first,'total','replay')[0].wasmMs,51)
   assert.ok(html.indexOf(first.go2wasm)<html.indexOf(archived.go2wasm))
   assert.match(html,/"10.00","40.00","51.00","35.00","70.00","102.00"/)
-  assert.match(html,/tag fail.*57\.1%/)
-  first.browserCompile.games[0].ixgoMs = 80
-  assert.match(view('setup'),/tag fail.*50\.0%/)
-  first.browserCompile.games[0].ixgoMs = 81
-  assert.match(view('total'),/49\.4%/)
+  // Setup + compile exactly at half fails, even though 40 < 70.
+  assert.match(html,/tag fail[^>]*>50\.0%/)
+  assert.match(html,/57\.1%/)
+  assert.equal(html.match(/tag fail/g).length,1)
+  const row = first.browserCompile.games[0]
+  row.ixgoTotalMs = 102.04
+  assert.match(view('total'),/&lt;50%/)
   assert.doesNotMatch(view('total'),/tag fail/)
+  row.ixgoMs = 40
+  row.ixgoPrepareMs = 62.04
+  assert.match(view('setup'),/tag fail[^>]*>100\.0%/)
+  row.ixgoMs = 40.01
+  assert.doesNotMatch(view('ready'),/tag fail/)
   assert.doesNotMatch(html,/9999/)
 })

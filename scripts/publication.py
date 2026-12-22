@@ -23,6 +23,12 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
 
+def compilation_passed(build):
+    """Use per-run totals, never the sum of two independently selected medians."""
+    return (2 * build["wasmTotalMs"] < build["ixgoTotalMs"]
+            and build["wasmMs"] < build["ixgoMs"])
+
+
 def measured(report, game, build):
     """Apply the per-game thresholds to validated three-run medians, before rounding."""
     cfg = report["runtimeConfig"]
@@ -31,7 +37,7 @@ def measured(report, game, build):
               and cfg["maxFPS"] == 90 and cfg["targetFPS"] == 60
               and game["replay"]["fixedTimestep"] == 1 / 60)
     return {
-        "compile": 2 * build["wasmMs"] < build["ixgoMs"],
+        "compile": compilation_passed(build),
         "size": game["wasmBytes"] <= 5 * game["goBytes"],
         "fps": bool(replay and w["fps"] >= max(55, i["fps"])),
     }
@@ -46,7 +52,7 @@ def identity(report, game):
 
 def reviewed(report, game, evidence):
     """Local evidence is a reviewed record, never inferred from real-time FPS."""
-    if evidence.get("identity") != identity(report, game):
+    if "monitoringFrom" in evidence or evidence.get("identity") != identity(report, game):
         return False
     first, last = game["replay"]["firstTick"], game["replay"]["frames"] - 2
     return replay_verified(evidence, first, last)

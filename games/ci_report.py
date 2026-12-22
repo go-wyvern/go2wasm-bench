@@ -11,6 +11,7 @@ from statistics import median
 from report import MANIFEST, index, merge, module
 from session import forward_guest
 from ci_games import selection
+from publication import compilation_passed
 
 ROUNDS = ("", "-2", "-3")
 
@@ -160,8 +161,8 @@ def summarize(report):
     passed = sum(r["go2wasm"]["status"] == r["ixgo"]["status"] == "ok"
                  and r["go2wasm"]["fps"] >= max(55, r["ixgo"]["fps"]) for r in group)
     if first:
-        half = sum(2 * g["wasmMs"] < g["ixgoMs"] for g in rows)
-        print(f"\nCompile only < ½ ixgo · {half}/{len(rows)} games")
+        passed_build = sum(compilation_passed(g) for g in rows)
+        print(f"\nSetup + compile < ½ ixgo and compile < ixgo · {passed_build}/{len(rows)} games")
     print(f"\n60 Hz · go2wasm ≥ 55 FPS and ≥ ixgo: {passed}/{len(group)} games")
     print("\n| Game | Replay | Player | Median FPS (min–max) | SPX UPS | Speed | Activity/s |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
