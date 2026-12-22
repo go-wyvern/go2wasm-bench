@@ -99,8 +99,12 @@ def mirror(root, sha, run, item, validate):
         recordings = {"18756724", "419979618", "196338878", "26831455", "70814570",
                       "355959735", "122887581", "211393717", "329220332", "103746364"}
     replayed = {g["id"] for g in report["games"] if g.get("replay")}
-    if replayed != set(recordings) | {"30746682"}:
-        raise ValueError(f"{sha}: expected every available SPX input replay")
+    available = set(recordings) | {"30746682"}
+    # Old runs measured every scenario. A scoped run must contain exactly
+    # the games declared by that build, even after later reviews change.
+    expected = set(report.get("provenance", {}).get("ciGames", available))
+    if not expected or not expected <= available or replayed != expected:
+        raise ValueError(f"{sha}: expected every selected SPX input replay")
 
     config["artifactId"] = item["id"]
     payload = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"

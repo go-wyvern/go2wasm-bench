@@ -5,6 +5,9 @@ from pathlib import Path
 import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import spx_collect
 
 import ci_games as ci
 
@@ -70,6 +73,24 @@ class ReviewedGamesTest(unittest.TestCase):
         self.admit("1")
         with self.assertRaises(ValueError):
             self.select()
+
+    def test_archive_expects_only_the_pinned_replays(self):
+        validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["validate_games"]
+        sha = "e3b2f9ef95d1dfa294aa980d6ae7adb24723bb4b"
+        report = ci.read(ci.ROOT / "data/runner-games" / (sha + ".json"))
+        for group in (report, report["browserCompile"]):
+            group["games"] = [g for g in group["games"] if g["id"] == "376411458"]
+        report["provenance"]["ciGames"] = ["376411458"]
+        config = report["runtimeConfig"]
+        run = dict(id=config["runId"], run_attempt=config["attempt"], head_sha=sha)
+        root = self.reviews.parent
+        (root / "games").symlink_to(ci.ROOT / "games")
+        with patch.object(spx_collect, "download", return_value=report), patch.object(
+                spx_collect, "commit_time", return_value=report["compilerCommitTime"]):
+            spx_collect.mirror(root, sha, run, {"id": 101}, validate)
+        saved = ci.read(root / "data/runner-games" / (sha + ".json"))
+        self.assertEqual([g["id"] for g in saved["games"]], ["376411458"])
+        self.assertEqual(saved["runtimeConfig"]["artifactId"], 101)
 
     def test_history_keeps_the_exact_set_from_each_build(self):
         validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["validate_games"]
