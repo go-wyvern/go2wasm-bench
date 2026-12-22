@@ -1,0 +1,1195 @@
+{
+  "schema": 1,
+  "sha": "2a5ecc695fceff6ea308986ac7dda1f0187a90ba",
+  "go": "go1.26.0",
+  "run": {
+    "total": 1006,
+    "eligible": 946,
+    "passed": 946,
+    "medianBytes": 130605.0,
+    "minBytes": 35,
+    "maxBytes": 3587705,
+    "sumBytes": 163219491,
+    "medianRunMs": 175.525517
+  },
+  "compile": {
+    "total": 481,
+    "eligible": 476,
+    "passed": 476,
+    "medianBytes": 17417.0,
+    "minBytes": 82,
+    "maxBytes": 1447256,
+    "sumBytes": 19788835
+  },
+  "examples": {
+    "total": 672,
+    "eligible": 610,
+    "passed": 610,
+    "medianBytes": 482308.0,
+    "minBytes": 306395,
+    "maxBytes": 3518845,
+    "sumBytes": 330661059,
+    "medianRunMs": 521.975562
+  },
+  "examplesExtra": {
+    "total": 228,
+    "eligible": 138,
+    "passed": 129,
+    "medianBytes": 896070,
+    "minBytes": 328645,
+    "maxBytes": 6778690,
+    "sumBytes": 174414736,
+    "medianRunMs": 630.126575,
+    "outcomes": {
+      "PASS": 129,
+      "NO_OUTPUT": 88,
+      "COMPILE": 8,
+      "NO_PLAY": 2,
+      "TRAP": 1
+    }
+  },
+  "packages": {
+    "total": 7,
+    "passed": 7,
+    "items": [
+      {
+        "name": "difflib",
+        "package": "github.com/pmezard/go-difflib/difflib",
+        "module": "github.com/pmezard/go-difflib",
+        "version": "v1.0.0",
+        "bytes": 277798,
+        "gzip": 113887,
+        "result": "pass",
+        "runMs": 231.863187
+      },
+      {
+        "name": "inflection",
+        "package": "github.com/jinzhu/inflection",
+        "module": "github.com/jinzhu/inflection",
+        "version": "v1.0.0",
+        "bytes": 600240,
+        "gzip": 227700,
+        "result": "pass",
+        "runMs": 476.239072
+      },
+      {
+        "name": "lru",
+        "package": "github.com/hashicorp/golang-lru/v2/simplelru",
+        "module": "github.com/hashicorp/golang-lru/v2",
+        "version": "v2.0.7",
+        "bytes": 95798,
+        "gzip": 44666,
+        "result": "pass",
+        "runMs": 54.819713
+      },
+      {
+        "name": "snappy",
+        "package": "github.com/golang/snappy",
+        "module": "github.com/golang/snappy",
+        "version": "v0.0.4",
+        "bytes": 121025,
+        "gzip": 52740,
+        "result": "pass",
+        "runMs": 63.937471
+      },
+      {
+        "name": "uniseg",
+        "package": "github.com/rivo/uniseg",
+        "module": "github.com/rivo/uniseg",
+        "version": "v0.2.0",
+        "bytes": 62252,
+        "gzip": 26377,
+        "result": "pass",
+        "runMs": 23.379878
+      },
+      {
+        "name": "wordwrap",
+        "package": "github.com/mitchellh/go-wordwrap",
+        "module": "github.com/mitchellh/go-wordwrap",
+        "version": "v1.0.1",
+        "bytes": 291579,
+        "gzip": 117266,
+        "result": "pass",
+        "runMs": 233.673791
+      },
+      {
+        "name": "xxhash",
+        "package": "github.com/cespare/xxhash/v2",
+        "module": "github.com/cespare/xxhash/v2",
+        "version": "v2.3.0",
+        "bytes": 99363,
+        "gzip": 45716,
+        "result": "pass",
+        "runMs": 53.516979
+      }
+    ]
+  },
+  "stdlib": {
+    "total": 176,
+    "eligible": 176,
+    "passed": 176,
+    "unavailable": 0,
+    "failed": 0,
+    "medianRunMs": 216.860875,
+    "medianBytes": 305437.5,
+    "items": [
+      {
+        "package": "archive/tar",
+        "result": "PASS",
+        "bytes": 347071,
+        "runMs": 236.014312
+      },
+      {
+        "package": "archive/zip",
+        "result": "PASS",
+        "bytes": 825611,
+        "runMs": 422.981396
+      },
+      {
+        "package": "bufio",
+        "result": "PASS",
+        "bytes": 218405,
+        "runMs": 92.16418
+      },
+      {
+        "package": "bytes",
+        "result": "PASS",
+        "bytes": 217302,
+        "runMs": 100.616426
+      },
+      {
+        "package": "cmp",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.256515
+      },
+      {
+        "package": "compress/bzip2",
+        "result": "PASS",
+        "bytes": 218685,
+        "runMs": 86.411968
+      },
+      {
+        "package": "compress/flate",
+        "result": "PASS",
+        "bytes": 316778,
+        "runMs": 232.348647
+      },
+      {
+        "package": "compress/gzip",
+        "result": "PASS",
+        "bytes": 331626,
+        "runMs": 246.929751
+      },
+      {
+        "package": "compress/lzw",
+        "result": "PASS",
+        "bytes": 219599,
+        "runMs": 88.830499
+      },
+      {
+        "package": "compress/zlib",
+        "result": "PASS",
+        "bytes": 317320,
+        "runMs": 254.130592
+      },
+      {
+        "package": "container/heap",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.424412
+      },
+      {
+        "package": "container/list",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.213337
+      },
+      {
+        "package": "container/ring",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.111271
+      },
+      {
+        "package": "context",
+        "result": "PASS",
+        "bytes": 67239,
+        "runMs": 26.56666
+      },
+      {
+        "package": "crypto",
+        "result": "PASS",
+        "bytes": 69415,
+        "runMs": 24.893539
+      },
+      {
+        "package": "crypto/aes",
+        "result": "PASS",
+        "bytes": 312546,
+        "runMs": 235.675394
+      },
+      {
+        "package": "crypto/cipher",
+        "result": "PASS",
+        "bytes": 312546,
+        "runMs": 235.807282
+      },
+      {
+        "package": "crypto/des",
+        "result": "PASS",
+        "bytes": 313980,
+        "runMs": 230.561811
+      },
+      {
+        "package": "crypto/dsa",
+        "result": "PASS",
+        "bytes": 448825,
+        "runMs": 378.806382
+      },
+      {
+        "package": "crypto/ecdh",
+        "result": "PASS",
+        "bytes": 802396,
+        "runMs": 402.380921
+      },
+      {
+        "package": "crypto/ecdsa",
+        "result": "PASS",
+        "bytes": 1831009,
+        "runMs": 963.505647
+      },
+      {
+        "package": "crypto/ed25519",
+        "result": "PASS",
+        "bytes": 544716,
+        "runMs": 382.247553
+      },
+      {
+        "package": "crypto/elliptic",
+        "result": "PASS",
+        "bytes": 1009294,
+        "runMs": 511.681258
+      },
+      {
+        "package": "crypto/fips140",
+        "result": "PASS",
+        "bytes": 300416,
+        "runMs": 204.063026
+      },
+      {
+        "package": "crypto/hkdf",
+        "result": "PASS",
+        "bytes": 373598,
+        "runMs": 280.498907
+      },
+      {
+        "package": "crypto/hmac",
+        "result": "PASS",
+        "bytes": 373598,
+        "runMs": 256.047897
+      },
+      {
+        "package": "crypto/hpke",
+        "result": "PASS",
+        "bytes": 1115460,
+        "runMs": 580.017707
+      },
+      {
+        "package": "crypto/md5",
+        "result": "PASS",
+        "bytes": 340546,
+        "runMs": 253.785712
+      },
+      {
+        "package": "crypto/mlkem",
+        "result": "PASS",
+        "bytes": 395818,
+        "runMs": 273.709382
+      },
+      {
+        "package": "crypto/mlkem/mlkemtest",
+        "result": "PASS",
+        "bytes": 396757,
+        "runMs": 271.535414
+      },
+      {
+        "package": "crypto/pbkdf2",
+        "result": "PASS",
+        "bytes": 373598,
+        "runMs": 297.847208
+      },
+      {
+        "package": "crypto/rand",
+        "result": "PASS",
+        "bytes": 448798,
+        "runMs": 383.136381
+      },
+      {
+        "package": "crypto/rc4",
+        "result": "PASS",
+        "bytes": 302545,
+        "runMs": 217.447785
+      },
+      {
+        "package": "crypto/rsa",
+        "result": "PASS",
+        "bytes": 567344,
+        "runMs": 465.535505
+      },
+      {
+        "package": "crypto/sha1",
+        "result": "PASS",
+        "bytes": 342219,
+        "runMs": 244.89013
+      },
+      {
+        "package": "crypto/sha256",
+        "result": "PASS",
+        "bytes": 338359,
+        "runMs": 215.874519
+      },
+      {
+        "package": "crypto/sha3",
+        "result": "PASS",
+        "bytes": 372659,
+        "runMs": 274.912085
+      },
+      {
+        "package": "crypto/sha512",
+        "result": "PASS",
+        "bytes": 340329,
+        "runMs": 227.176061
+      },
+      {
+        "package": "crypto/subtle",
+        "result": "PASS",
+        "bytes": 10564,
+        "runMs": 6.171565
+      },
+      {
+        "package": "crypto/tls",
+        "result": "PASS",
+        "bytes": 2585294,
+        "runMs": 1322.888257
+      },
+      {
+        "package": "crypto/x509",
+        "result": "PASS",
+        "bytes": 2091172,
+        "runMs": 1032.829393
+      },
+      {
+        "package": "crypto/x509/pkix",
+        "result": "PASS",
+        "bytes": 1049594,
+        "runMs": 615.264492
+      },
+      {
+        "package": "database/sql",
+        "result": "PASS",
+        "bytes": 414332,
+        "runMs": 314.101284
+      },
+      {
+        "package": "database/sql/driver",
+        "result": "PASS",
+        "bytes": 182045,
+        "runMs": 102.813268
+      },
+      {
+        "package": "debug/buildinfo",
+        "result": "PASS",
+        "bytes": 642644,
+        "runMs": 401.033252
+      },
+      {
+        "package": "debug/dwarf",
+        "result": "PASS",
+        "bytes": 233074,
+        "runMs": 92.7228
+      },
+      {
+        "package": "debug/elf",
+        "result": "PASS",
+        "bytes": 640857,
+        "runMs": 402.715195
+      },
+      {
+        "package": "debug/gosym",
+        "result": "PASS",
+        "bytes": 219061,
+        "runMs": 91.847432
+      },
+      {
+        "package": "debug/macho",
+        "result": "PASS",
+        "bytes": 374882,
+        "runMs": 244.80031
+      },
+      {
+        "package": "debug/pe",
+        "result": "PASS",
+        "bytes": 373587,
+        "runMs": 250.729201
+      },
+      {
+        "package": "debug/plan9obj",
+        "result": "PASS",
+        "bytes": 301263,
+        "runMs": 260.305755
+      },
+      {
+        "package": "embed",
+        "result": "PASS",
+        "bytes": 71593,
+        "runMs": 69.553289
+      },
+      {
+        "package": "encoding",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.246458
+      },
+      {
+        "package": "encoding/ascii85",
+        "result": "PASS",
+        "bytes": 68644,
+        "runMs": 20.644455
+      },
+      {
+        "package": "encoding/asn1",
+        "result": "PASS",
+        "bytes": 1047244,
+        "runMs": 687.293164
+      },
+      {
+        "package": "encoding/base32",
+        "result": "PASS",
+        "bytes": 94834,
+        "runMs": 37.313464
+      },
+      {
+        "package": "encoding/base64",
+        "result": "PASS",
+        "bytes": 96146,
+        "runMs": 38.190639
+      },
+      {
+        "package": "encoding/binary",
+        "result": "PASS",
+        "bytes": 68785,
+        "runMs": 20.979339
+      },
+      {
+        "package": "encoding/csv",
+        "result": "PASS",
+        "bytes": 219807,
+        "runMs": 95.858538
+      },
+      {
+        "package": "encoding/gob",
+        "result": "PASS",
+        "bytes": 890447,
+        "runMs": 446.596561
+      },
+      {
+        "package": "encoding/hex",
+        "result": "PASS",
+        "bytes": 218199,
+        "runMs": 148.008997
+      },
+      {
+        "package": "encoding/json",
+        "result": "PASS",
+        "bytes": 825565,
+        "runMs": 337.620979
+      },
+      {
+        "package": "encoding/pem",
+        "result": "PASS",
+        "bytes": 266302,
+        "runMs": 195.49558
+      },
+      {
+        "package": "encoding/xml",
+        "result": "PASS",
+        "bytes": 375990,
+        "runMs": 233.373487
+      },
+      {
+        "package": "errors",
+        "result": "PASS",
+        "bytes": 64002,
+        "runMs": 19.790532
+      },
+      {
+        "package": "expvar",
+        "result": "PASS",
+        "bytes": 6759150,
+        "runMs": 2268.769617
+      },
+      {
+        "package": "flag",
+        "result": "PASS",
+        "bytes": 670190,
+        "runMs": 394.352719
+      },
+      {
+        "package": "fmt",
+        "result": "PASS",
+        "bytes": 69698,
+        "runMs": 43.925876
+      },
+      {
+        "package": "go/ast",
+        "result": "PASS",
+        "bytes": 347512,
+        "runMs": 302.210775
+      },
+      {
+        "package": "go/build",
+        "result": "PASS",
+        "bytes": 607168,
+        "runMs": 342.02214
+      },
+      {
+        "package": "go/build/constraint",
+        "result": "PASS",
+        "bytes": 217203,
+        "runMs": 68.922435
+      },
+      {
+        "package": "go/constant",
+        "result": "PASS",
+        "bytes": 729734,
+        "runMs": 482.186848
+      },
+      {
+        "package": "go/doc",
+        "result": "PASS",
+        "bytes": 571137,
+        "runMs": 323.839936
+      },
+      {
+        "package": "go/doc/comment",
+        "result": "PASS",
+        "bytes": 219348,
+        "runMs": 76.460076
+      },
+      {
+        "package": "go/format",
+        "result": "PASS",
+        "bytes": 1252630,
+        "runMs": 788.871334
+      },
+      {
+        "package": "go/importer",
+        "result": "PASS",
+        "bytes": 4076636,
+        "runMs": 3250.048184
+      },
+      {
+        "package": "go/parser",
+        "result": "PASS",
+        "bytes": 349102,
+        "runMs": 224.129621
+      },
+      {
+        "package": "go/printer",
+        "result": "PASS",
+        "bytes": 1251175,
+        "runMs": 693.03702
+      },
+      {
+        "package": "go/scanner",
+        "result": "PASS",
+        "bytes": 347056,
+        "runMs": 216.370143
+      },
+      {
+        "package": "go/token",
+        "result": "PASS",
+        "bytes": 219527,
+        "runMs": 78.67832
+      },
+      {
+        "package": "go/types",
+        "result": "PASS",
+        "bytes": 3746960,
+        "runMs": 2987.787984
+      },
+      {
+        "package": "go/version",
+        "result": "PASS",
+        "bytes": 217053,
+        "runMs": 87.539102
+      },
+      {
+        "package": "hash",
+        "result": "PASS",
+        "bytes": 68644,
+        "runMs": 20.542267
+      },
+      {
+        "package": "hash/adler32",
+        "result": "PASS",
+        "bytes": 68644,
+        "runMs": 44.697403
+      },
+      {
+        "package": "hash/crc32",
+        "result": "PASS",
+        "bytes": 105153,
+        "runMs": 40.336772
+      },
+      {
+        "package": "hash/crc64",
+        "result": "PASS",
+        "bytes": 100485,
+        "runMs": 37.896117
+      },
+      {
+        "package": "hash/fnv",
+        "result": "PASS",
+        "bytes": 68644,
+        "runMs": 79.850094
+      },
+      {
+        "package": "hash/maphash",
+        "result": "PASS",
+        "bytes": 495753,
+        "runMs": 366.144155
+      },
+      {
+        "package": "html",
+        "result": "PASS",
+        "bytes": 430200,
+        "runMs": 607.225928
+      },
+      {
+        "package": "html/template",
+        "result": "PASS",
+        "bytes": 2285853,
+        "runMs": 1223.648291
+      },
+      {
+        "package": "image",
+        "result": "PASS",
+        "bytes": 244928,
+        "runMs": 106.797043
+      },
+      {
+        "package": "image/color",
+        "result": "PASS",
+        "bytes": 44810,
+        "runMs": 18.147821
+      },
+      {
+        "package": "image/color/palette",
+        "result": "PASS",
+        "bytes": 182584,
+        "runMs": 84.255044
+      },
+      {
+        "package": "image/draw",
+        "result": "PASS",
+        "bytes": 266860,
+        "runMs": 101.640592
+      },
+      {
+        "package": "image/gif",
+        "result": "PASS",
+        "bytes": 810015,
+        "runMs": 563.487875
+      },
+      {
+        "package": "image/jpeg",
+        "result": "PASS",
+        "bytes": 449574,
+        "runMs": 265.328076
+      },
+      {
+        "package": "image/png",
+        "result": "PASS",
+        "bytes": 870036,
+        "runMs": 467.650788
+      },
+      {
+        "package": "index/suffixarray",
+        "result": "PASS",
+        "bytes": 227013,
+        "runMs": 88.155328
+      },
+      {
+        "package": "io",
+        "result": "PASS",
+        "bytes": 68644,
+        "runMs": 20.319224
+      },
+      {
+        "package": "io/fs",
+        "result": "PASS",
+        "bytes": 71504,
+        "runMs": 20.540281
+      },
+      {
+        "package": "io/ioutil",
+        "result": "PASS",
+        "bytes": 300558,
+        "runMs": 316.409791
+      },
+      {
+        "package": "iter",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.260679
+      },
+      {
+        "package": "log",
+        "result": "PASS",
+        "bytes": 556818,
+        "runMs": 281.850146
+      },
+      {
+        "package": "log/slog",
+        "result": "PASS",
+        "bytes": 2366172,
+        "runMs": 934.859869
+      },
+      {
+        "package": "log/syslog",
+        "result": "PASS",
+        "bytes": 568238,
+        "runMs": 301.016705
+      },
+      {
+        "package": "maps",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 9.435659
+      },
+      {
+        "package": "math",
+        "result": "PASS",
+        "bytes": 26714,
+        "runMs": 12.706634
+      },
+      {
+        "package": "math/big",
+        "result": "PASS",
+        "bytes": 366066,
+        "runMs": 315.633112
+      },
+      {
+        "package": "math/bits",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.256713
+      },
+      {
+        "package": "math/cmplx",
+        "result": "PASS",
+        "bytes": 26714,
+        "runMs": 12.677199
+      },
+      {
+        "package": "math/rand",
+        "result": "PASS",
+        "bytes": 363167,
+        "runMs": 284.575185
+      },
+      {
+        "package": "math/rand/v2",
+        "result": "PASS",
+        "bytes": 100077,
+        "runMs": 41.056526
+      },
+      {
+        "package": "mime",
+        "result": "PASS",
+        "bytes": 657643,
+        "runMs": 367.805447
+      },
+      {
+        "package": "mime/multipart",
+        "result": "PASS",
+        "bytes": 826265,
+        "runMs": 542.966216
+      },
+      {
+        "package": "mime/quotedprintable",
+        "result": "PASS",
+        "bytes": 219663,
+        "runMs": 82.025597
+      },
+      {
+        "package": "net",
+        "result": "PASS",
+        "bytes": 310665,
+        "runMs": 343.808865
+      },
+      {
+        "package": "net/http",
+        "result": "PASS",
+        "bytes": 3974751,
+        "runMs": 1519.842566
+      },
+      {
+        "package": "net/http/cgi",
+        "result": "PASS",
+        "bytes": 4264830,
+        "runMs": 1600.187334
+      },
+      {
+        "package": "net/http/cookiejar",
+        "result": "PASS",
+        "bytes": 3975413,
+        "runMs": 1496.148792
+      },
+      {
+        "package": "net/http/fcgi",
+        "result": "PASS",
+        "bytes": 4265624,
+        "runMs": 1720.985602
+      },
+      {
+        "package": "net/http/httptest",
+        "result": "PASS",
+        "bytes": 3974751,
+        "runMs": 1567.511463
+      },
+      {
+        "package": "net/http/httptrace",
+        "result": "PASS",
+        "bytes": 2587026,
+        "runMs": 1280.960923
+      },
+      {
+        "package": "net/http/httputil",
+        "result": "PASS",
+        "bytes": 3976305,
+        "runMs": 1510.353702
+      },
+      {
+        "package": "net/http/pprof",
+        "result": "PASS",
+        "bytes": 5779543,
+        "runMs": 2412.659289
+      },
+      {
+        "package": "net/mail",
+        "result": "PASS",
+        "bytes": 946228,
+        "runMs": 484.626164
+      },
+      {
+        "package": "net/netip",
+        "result": "PASS",
+        "bytes": 92422,
+        "runMs": 35.801131
+      },
+      {
+        "package": "net/rpc",
+        "result": "PASS",
+        "bytes": 1215052,
+        "runMs": 529.039796
+      },
+      {
+        "package": "net/rpc/jsonrpc",
+        "result": "PASS",
+        "bytes": 1955498,
+        "runMs": 762.831299
+      },
+      {
+        "package": "net/smtp",
+        "result": "PASS",
+        "bytes": 2587026,
+        "runMs": 1199.561223
+      },
+      {
+        "package": "net/textproto",
+        "result": "PASS",
+        "bytes": 313672,
+        "runMs": 218.001957
+      },
+      {
+        "package": "net/url",
+        "result": "PASS",
+        "bytes": 307683,
+        "runMs": 204.704169
+      },
+      {
+        "package": "os",
+        "result": "PASS",
+        "bytes": 300416,
+        "runMs": 306.148755
+      },
+      {
+        "package": "os/exec",
+        "result": "PASS",
+        "bytes": 345516,
+        "runMs": 217.17664
+      },
+      {
+        "package": "os/signal",
+        "result": "PASS",
+        "bytes": 326708,
+        "runMs": 204.372984
+      },
+      {
+        "package": "os/user",
+        "result": "PASS",
+        "bytes": 303192,
+        "runMs": 201.5329
+      },
+      {
+        "package": "path",
+        "result": "PASS",
+        "bytes": 64070,
+        "runMs": 20.154619
+      },
+      {
+        "package": "path/filepath",
+        "result": "PASS",
+        "bytes": 343205,
+        "runMs": 216.54511
+      },
+      {
+        "package": "plugin",
+        "result": "PASS",
+        "bytes": 64002,
+        "runMs": 19.176679
+      },
+      {
+        "package": "reflect",
+        "result": "PASS",
+        "bytes": 63047,
+        "runMs": 74.876124
+      },
+      {
+        "package": "regexp",
+        "result": "PASS",
+        "bytes": 226777,
+        "runMs": 77.168207
+      },
+      {
+        "package": "regexp/syntax",
+        "result": "PASS",
+        "bytes": 225550,
+        "runMs": 77.255781
+      },
+      {
+        "package": "runtime",
+        "result": "PASS",
+        "bytes": 10564,
+        "runMs": 23.673893
+      },
+      {
+        "package": "runtime/coverage",
+        "result": "PASS",
+        "bytes": 68644,
+        "runMs": 36.52256
+      },
+      {
+        "package": "runtime/debug",
+        "result": "PASS",
+        "bytes": 300855,
+        "runMs": 213.149885
+      },
+      {
+        "package": "runtime/metrics",
+        "result": "PASS",
+        "bytes": 34615,
+        "runMs": 15.998291
+      },
+      {
+        "package": "runtime/pprof",
+        "result": "PASS",
+        "bytes": 301016,
+        "runMs": 326.633887
+      },
+      {
+        "package": "runtime/race",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.277069
+      },
+      {
+        "package": "runtime/trace",
+        "result": "PASS",
+        "bytes": 73199,
+        "runMs": 21.047039
+      },
+      {
+        "package": "slices",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.249598
+      },
+      {
+        "package": "sort",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.219752
+      },
+      {
+        "package": "strconv",
+        "result": "PASS",
+        "bytes": 61724,
+        "runMs": 19.011449
+      },
+      {
+        "package": "strings",
+        "result": "PASS",
+        "bytes": 217053,
+        "runMs": 173.848256
+      },
+      {
+        "package": "structs",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.26868
+      },
+      {
+        "package": "sync",
+        "result": "PASS",
+        "bytes": 10564,
+        "runMs": 6.256334
+      },
+      {
+        "package": "sync/atomic",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.148697
+      },
+      {
+        "package": "syscall",
+        "result": "PASS",
+        "bytes": 324688,
+        "runMs": 206.692956
+      },
+      {
+        "package": "syscall/js",
+        "result": "PASS",
+        "bytes": 17202,
+        "runMs": 8.925145
+      },
+      {
+        "package": "testing",
+        "result": "PASS",
+        "bytes": 302877,
+        "runMs": 321.265142
+      },
+      {
+        "package": "testing/cryptotest",
+        "result": "PASS",
+        "bytes": 450817,
+        "runMs": 349.460531
+      },
+      {
+        "package": "testing/fstest",
+        "result": "PASS",
+        "bytes": 558393,
+        "runMs": 279.92735
+      },
+      {
+        "package": "testing/iotest",
+        "result": "PASS",
+        "bytes": 558393,
+        "runMs": 275.282665
+      },
+      {
+        "package": "testing/quick",
+        "result": "PASS",
+        "bytes": 753509,
+        "runMs": 424.695109
+      },
+      {
+        "package": "testing/slogtest",
+        "result": "PASS",
+        "bytes": 2461375,
+        "runMs": 988.70204
+      },
+      {
+        "package": "testing/synctest",
+        "result": "PASS",
+        "bytes": 302877,
+        "runMs": 209.99729
+      },
+      {
+        "package": "text/scanner",
+        "result": "PASS",
+        "bytes": 218925,
+        "runMs": 75.932645
+      },
+      {
+        "package": "text/tabwriter",
+        "result": "PASS",
+        "bytes": 70022,
+        "runMs": 22.028165
+      },
+      {
+        "package": "text/template",
+        "result": "PASS",
+        "bytes": 1195399,
+        "runMs": 662.156176
+      },
+      {
+        "package": "text/template/parse",
+        "result": "PASS",
+        "bytes": 219535,
+        "runMs": 106.503099
+      },
+      {
+        "package": "time",
+        "result": "PASS",
+        "bytes": 66050,
+        "runMs": 19.979812
+      },
+      {
+        "package": "time/tzdata",
+        "result": "PASS",
+        "bytes": 64002,
+        "runMs": 24.114103
+      },
+      {
+        "package": "unicode",
+        "result": "PASS",
+        "bytes": 165121,
+        "runMs": 77.808817
+      },
+      {
+        "package": "unicode/utf16",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.2689
+      },
+      {
+        "package": "unicode/utf8",
+        "result": "PASS",
+        "bytes": 11027,
+        "runMs": 6.535277
+      },
+      {
+        "package": "unique",
+        "result": "PASS",
+        "bytes": 17202,
+        "runMs": 9.013216
+      },
+      {
+        "package": "unsafe",
+        "result": "PASS",
+        "bytes": 35,
+        "runMs": 0.161957
+      },
+      {
+        "package": "weak",
+        "result": "PASS",
+        "bytes": 10564,
+        "runMs": 6.077849
+      }
+    ]
+  },
+  "benchSHA": "c4ea3111920675a808689976703e8a1ba4d9c029"
+}
