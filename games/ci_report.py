@@ -11,7 +11,7 @@ from statistics import median
 from report import MANIFEST, index, merge, module
 from session import forward_guest
 from ci_games import selection
-from publication import compilation_passed
+from publication import compilation_passed, fps_passed
 
 ROUNDS = ("", "-2", "-3")
 
@@ -159,11 +159,11 @@ def summarize(report):
     print("| 60 Hz replay · valid |", *(f"{sum(r[k]['status']=='ok' for r in group)}/{len(group)} |"
                                       for k in ("ixgo", "go2wasm")))
     passed = sum(r["go2wasm"]["status"] == r["ixgo"]["status"] == "ok"
-                 and r["go2wasm"]["fps"] >= max(55, r["ixgo"]["fps"]) for r in group)
+                 and fps_passed(r["go2wasm"]["fps"], r["ixgo"]["fps"]) for r in group)
     if first:
         passed_build = sum(compilation_passed(g) for g in rows)
-        print(f"\nSetup + compile < ½ ixgo and compile < ixgo · {passed_build}/{len(rows)} games")
-    print(f"\n60 Hz · go2wasm ≥ 55 FPS and ≥ ixgo: {passed}/{len(group)} games")
+        print(f"\n(Setup + compile ≤ ixgo or < 300 ms) and compile < ixgo · {passed_build}/{len(rows)} games")
+    print(f"\n60 Hz · go2wasm ≥ 55 FPS and (≥ ixgo or > 58 FPS) · {passed}/{len(group)} games")
     print("\n| Game | Replay | Player | Median FPS (min–max) | SPX UPS | Speed | Activity/s |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: |")
     for g in report["games"]:

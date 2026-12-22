@@ -177,7 +177,7 @@
       </table>
       <div class="row note">
         <p><span data-zh="共享前端">Shared front end</span> · XGo → Go <b id="pairedXgo">—</b></p>
-        <p data-zh="首次合计目标低于 ixgo 的 50%，纯编译目标快于 ixgo。首次上线时云端上限分别为 55% 和 110%。每轮先相加再取中位数。不含 XGo 转换、模块加载和 Worker 启动。">First builds should take under 50% of ixgo time and compilation alone should be faster than ixgo. The first release allows 55% and 110%, respectively. Totals are added per run before taking the median. Excludes XGo, module loading and Worker startup.</p>
+        <p data-zh="首次合计不超过 ixgo 或小于 300 ms，纯编译快于 ixgo。首次上线时云端两项相对上限均为 ixgo 的 110%。每轮先相加再取中位数。不含 XGo 转换、模块加载和 Worker 启动。">Setup plus compilation must take no longer than ixgo or less than 300 ms. Compilation alone must beat ixgo. In CI, both relative limits are 110% of ixgo. Totals are added per run before taking the median. Excludes XGo, module loading and Worker startup.</p>
       </div>
       <p role="status" id="compareProgress"></p>
     </section>

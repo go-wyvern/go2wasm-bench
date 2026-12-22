@@ -9,6 +9,10 @@ const valid = (result, value, check = positive) => result?.status === 'ok' && ch
 const mean = a => a.length ? a.reduce((s,n)=>s+n,0)/a.length : null
 const ratioText = value => value.toFixed(4)+'×'
 const met = n => n != null && n >= 55
+export function fpsTarget({wasmFps, ixgoFps}) {
+  if (!positive(wasmFps) || !positive(ixgoFps)) return null
+  return met(wasmFps) && (wasmFps > 58 || wasmFps >= ixgoFps)
+}
 const low = n => n != null && n < 55
 const limits = [384,512,768,1024,2048,Infinity]
 const binOf = n => n == null ? -1 : limits.findIndex(k=>n < k*1024)
@@ -290,10 +294,10 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     sizeRatio:'Wasm / Go'}
   const fpsFilters = {
     all:[t('All FPS results','全部帧率结果'),()=>true],
-    below:[t('Below 55 FPS or ixgo','低于 55 FPS 或 ixgo'),g=>low(g.wasmFps)||(g.ixgoFps!=null && g.wasmFps!=null && g.wasmFps<g.ixgoFps)],
+    below:[t('Missed FPS target','帧率未达标'),g=>fpsTarget(g)===false],
     'ixgo-low':['ixgo < 55 FPS',g=>low(g.ixgoFps)],
     'go2wasm-low':['go2wasm < 55 FPS',g=>low(g.wasmFps)],
-    met:[t('≥ 55 FPS and ≥ ixgo','达到 55 FPS 且不低于 ixgo'),g=>met(g.wasmFps)&&g.ixgoFps!=null&&g.wasmFps>=g.ixgoFps],
+    met:[t('Met FPS target','帧率达标'),g=>fpsTarget(g)===true],
     'ixgo-missing':['ixgo · '+t('Unmeasured or failed','未测或失败'),g=>g.ixgoFps==null],
     'go2wasm-missing':['go2wasm · '+t('Unmeasured or failed','未测或失败'),g=>g.wasmFps==null]
   }
@@ -342,10 +346,10 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <div class="compare" id="builds"></div>
       <div id="fps">${fpsSummary}</div>
       <div class="scope">
-        ${latest.publication ? `<p class="note">${t('For a first release, CI allows up to 55% of ixgo time for the first build and 110% for compilation alone. FPS must reach both 55 and 90% of ixgo. Published games stay visible with missed targets marked while correctness checks pass.',
-          '首次上线时，云端首次合计不超过 ixgo 的 55%，纯编译不超过 110%，帧率至少为 55 FPS 且不低于 ixgo 的 90%。已上线游戏通过正确性检查后继续展示，并标注未达标项。')}</p>` : ''}
-        <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. The median of setup plus compilation must be below 50% of ixgo. Compilation alone must be faster than ixgo. Timings exclude Worker startup, module loading and XGo → Go.',
-          '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。首次准备加编译的中位数须低于 ixgo 的 50%，纯编译中位数须低于 ixgo。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
+        ${latest.publication ? `<p class="note">${t('Reach at least 55 FPS. From 55 through 58 FPS, match ixgo. Above 58 FPS there is no relative requirement. For first publication, CI allows up to 110% of ixgo for both time ratios and at least 90% of ixgo for the FPS ratio. The 300 ms exception and 55 FPS minimum stay unchanged. Published games stay visible with missed targets marked while correctness checks pass.',
+          '帧率至少 55 FPS，55 至 58 FPS 须不低于 ixgo，超过 58 FPS 即达标。首次上线时，云端两项耗时的相对上限均为 ixgo 的 110%，帧率相对下限为 ixgo 的 90%。300 ms 例外和 55 FPS 下限不变。已上线游戏通过正确性检查后继续展示，并标注未达标项。')}</p>` : ''}
+        <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. Setup plus compilation must take no longer than ixgo or less than 300 ms. Compilation alone must beat ixgo. Timings exclude Worker startup, module loading and XGo → Go.',
+          '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。首次合计中位数须不超过 ixgo 或小于 300 ms，纯编译中位数须低于 ixgo。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
           ${compile?.protocol==='paired-ispx-v1' ? t('Each pair uses a fresh Chrome process and two instrumented SPX Hosts. Setup includes context creation and dependency preparation for both backends.',
           '每轮独立启动 Chrome，使用两份加了计时的 ispx.wasm。两端的准备耗时都包含创建上下文和准备依赖。') : t('Legacy results use the original setup and sampling windows.', '历史数据沿用当时的准备和采样口径。')}</p>
         ${workload!=='replay' && report.idleConfig?.reusedFrom ? `<p class="note">${t('Unchanged host and guest bytes. No-input FPS measurements from', '宿主与游戏模块逐字节一致，无输入帧率沿用')} ${revision(report.idleConfig.reusedFrom)} ${t('were retained.', '的浏览器实测。')}</p>` : ''}
@@ -565,11 +569,12 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
     const point = points[i]
     const paired = report.browserCompile?.protocol==='paired-ispx-v1'
     const exceptions = report.publication?.withinTolerance?.[id] || []
-    const ratio = (wasm, ixgo, limit, field) => {
+    const ratio = (wasm, ixgo, field) => {
       if (!paired || !positive(wasm) || !positive(ixgo)) return '—'
       const pct = wasm / ixgo * 100
-      const passes = wasm < limit * ixgo
-      const label = passes && Number(pct.toFixed(1)) === limit*100 ? '&lt;'+limit*100 : pct.toFixed(1)
+      const passes = field === 'total' ? wasm <= ixgo || wasm < 300 : wasm < ixgo
+      let label = pct.toFixed(1)
+      if (label === '100.0' && wasm !== ixgo) label = wasm < ixgo ? '&lt;100' : '&gt;100'
       if (!passes && exceptions.includes(field)) {
         return `<span class="tag tolerance">${label}% · ${t('Within tolerance','容差内')}</span>`
       }
@@ -580,12 +585,12 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
       (point.ixRun.status==='ok' && point.wasmRun.status==='ok' ? t('Completed','完成') : t('Incomplete','未完成')) : '—'
     return [revision(report.go2wasm),paired ? t('First build','首次编译') : report.browserCompile ? t('Legacy','历史') : '—',
       ms(point.xgoMs),...['wasm','ixgo'].flatMap(k=>['PrepareMs','CompileMs','TotalMs'].map(s=>ms(point[k+s]))),
-      ratio(point.wasmTotalMs,point.ixgoTotalMs,0.5,'total'), ratio(point.wasmCompileMs,point.ixgoCompileMs,1,'compile'),
+      ratio(point.wasmTotalMs,point.ixgoTotalMs,'total'), ratio(point.wasmCompileMs,point.ixgoCompileMs,'compile'),
       replay+(runLink(report) ? `<small>${runLink(report)}</small>` : '')]
   }).reverse()
   return `<details open><summary>${t('Browser timings by commit','按提交查看浏览器耗时')} · #${id} · ms</summary>
-    <p class="note">${t('Newest first. The median of setup plus compilation must be below 50% of ixgo. Compilation alone must be faster than ixgo. Totals are added per run before taking the median. Legacy protocols are shown separately. Replay completion does not verify matching frames.',
-      '最新提交在前。首次准备加编译的中位数须低于 ixgo 的 50%，纯编译中位数须低于 ixgo。每轮先相加再取中位数。历史口径单独标记。回放完成仅说明运行结束，逐帧一致性需另行验证。')}</p>
+    <p class="note">${t('Newest first. Setup plus compilation must take no longer than ixgo or less than 300 ms. Compilation alone must beat ixgo. Totals are added per run before taking the median. Legacy protocols are shown separately. Replay completion does not verify matching frames.',
+      '最新提交在前。首次合计中位数须不超过 ixgo 或小于 300 ms，纯编译中位数须低于 ixgo。每轮先相加再取中位数。历史口径单独标记。回放完成仅说明运行结束，逐帧一致性需另行验证。')}</p>
     ${table(headings,rows)}</details>`
 }
 

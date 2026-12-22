@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from statistics import median
 
-from publication import ROOT, REVIEWS, compilation_passed, identity as fingerprint, published_games, read, replay_verified
+from publication import ROOT, REVIEWS, compilation_passed, fps_passed, identity as fingerprint, published_games, read, replay_verified
 
 
 def previously_admitted(review, key, archive=ROOT / "data/runner-games"):
@@ -48,7 +48,7 @@ def qualified(review, key, *, published=False):
     if "monitoringFrom" in review:
         # The previous policy required pure compilation below half of ixgo.
         timing_ok = previously_admitted(review, key) and 2 * times["wasmMs"] < times["ixgoMs"]
-    fps_ok = middle(local["wasmFPS"]) >= max(55, middle(local["ixgoFPS"]))
+    fps_ok = fps_passed(middle(local["wasmFPS"]), middle(local["ixgoFPS"]))
     if local["maxFPS"] != 90 or local["guestBytes"] <= 0 or local["goBytes"] <= 0:
         return False
     if published and "monitoringFrom" not in review:

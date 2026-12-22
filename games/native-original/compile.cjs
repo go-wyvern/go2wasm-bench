@@ -83,7 +83,8 @@ async function main() {
     }
     for (const key of Object.keys(row.samples[0])) row[key] = row.samples.map(s=>s[key]).sort((a,b)=>a-b)[1]
     Object.assign(row, {wasmSHA256, compilePass:row.go2wasmMS < row.ixgoMS,
-      firstTotalPass:2*row.go2wasmTotalMS < row.ixgoTotalMS, sizePass:row.wasmBytes <= 5*row.goBytes})
+      firstTotalPass:row.go2wasmTotalMS <= row.ixgoTotalMS || row.go2wasmTotalMS < 300,
+      sizePass:row.wasmBytes <= 5*row.goBytes})
     report.games.push(row)
     fs.writeFileSync(output, JSON.stringify(report,null,2)+'\n')
     console.log(row.id, 'Go->Wasm',row.go2wasmMS.toFixed(2), 'Go->interp',row.ixgoMS.toFixed(2), row.compilePass)

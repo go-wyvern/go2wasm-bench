@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
-import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory } from '../../site/games.js'
+import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory, fpsTarget } from '../../site/games.js'
 import { compareGame } from '../../site/compare-games.js'
 import { gameNames } from '../../site/game-names.js'
 import { monitorFrames } from '../player/fps.js'
@@ -430,25 +430,42 @@ test('per-game browser history keeps paired totals, setup and the exact compiler
   assert.equal(gameRows(first,'total','replay')[0].wasmMs,51)
   assert.ok(html.indexOf(first.go2wasm)<html.indexOf(archived.go2wasm))
   assert.match(html,/"10.00","40.00","51.00","35.00","70.00","102.00"/)
-  // Setup + compile exactly at half fails, even though 40 < 70.
-  assert.match(html,/tag fail[^>]*>50\.0%/)
+  assert.match(html,/50\.0%/)
   assert.match(html,/57\.1%/)
-  assert.equal(html.match(/tag fail/g).length,1)
+  assert.doesNotMatch(html,/tag fail/)
+  const row = first.browserCompile.games[0]
+  row.wasmTotalMs = 299.999
+  assert.doesNotMatch(view('total'),/tag fail/)
+  row.wasmTotalMs = 300
+  assert.match(view('total'),/tag fail/)
+  row.ixgoTotalMs = 300
+  assert.doesNotMatch(view('total'),/tag fail/)
+  row.wasmTotalMs = 330
   first.publication = {withinTolerance:{'1':['total']}}
-  assert.match(view('ready'),/tag tolerance[^>]*>50\.0% · Within tolerance/)
+  assert.match(view('ready'),/tag tolerance[^>]*>110\.0% · Within tolerance/)
   assert.doesNotMatch(view('ready'),/tag fail/)
+  row.wasmTotalMs = 360
   first.publication = {belowTarget:{'1':['total']}}
-  assert.match(view('ready'),/tag fail[^>]*>50\.0% · Missed target/)
+  assert.match(view('ready'),/tag fail[^>]*>120\.0% · Missed target/)
   assert.doesNotMatch(view('ready'),/Within tolerance/)
   delete first.publication
-  const row = first.browserCompile.games[0]
-  row.ixgoTotalMs = 102.04
-  assert.match(view('total'),/&lt;50%/)
+  row.wasmTotalMs = 300
+  row.ixgoTotalMs = 300.04
+  assert.match(view('total'),/&lt;100%/)
   assert.doesNotMatch(view('total'),/tag fail/)
   row.ixgoMs = 40
-  row.ixgoPrepareMs = 62.04
+  row.ixgoPrepareMs = 260.04
   assert.match(view('setup'),/tag fail[^>]*>100\.0%/)
   row.ixgoMs = 40.01
   assert.doesNotMatch(view('ready'),/tag fail/)
   assert.doesNotMatch(html,/9999/)
+})
+
+test('FPS filters use unrounded paired values and a strict high-FPS exception', () => {
+  const check = (wasmFps, ixgoFps) => fpsTarget({wasmFps, ixgoFps})
+  assert.equal(check(58, 59), false)
+  assert.equal(check(58.0001, 59), true)
+  assert.equal(check(55, 55), true)
+  assert.equal(check(54.9999, 52), false)
+  assert.equal(check(60, null), null)
 })

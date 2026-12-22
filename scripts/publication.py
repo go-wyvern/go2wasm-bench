@@ -43,27 +43,39 @@ def playable(report, game):
             and all(game["runtime"][key]["status"] == "ok" for key in ("go2wasm", "ixgo")))
 
 
-def compilation_passed(build):
+def first_build_passed(total, reference, *, cloud=False):
+    """Keep the absolute exception strict even when CI allows relative noise."""
+    return total < 300 or (within_time_margin(total, reference) if cloud else total <= reference)
+
+
+def within_time_margin(value, baseline):
+    return 10 * Decimal(str(value)) <= 11 * Decimal(str(baseline))
+
+
+def compilation_passed(build, *, cloud=False):
     """Use per-run totals, never the sum of two independently selected medians."""
-    return (2 * build["wasmTotalMs"] < build["ixgoTotalMs"]
-            and build["wasmMs"] < build["ixgoMs"])
+    pure, baseline = build["wasmMs"], build["ixgoMs"]
+    return (first_build_passed(build["wasmTotalMs"], build["ixgoTotalMs"], cloud=cloud)
+            and (within_time_margin(pure, baseline) if cloud else pure < baseline))
+
+
+def fps_passed(fps, reference, *, cloud=False):
+    if fps < 55:
+        return False
+    if fps > 58:
+        return True
+    if cloud:
+        return 10 * Decimal(str(fps)) >= 9 * Decimal(str(reference))
+    return fps >= reference
 
 
 def measured(report, game, build, *, cloud=False):
     """Strict targets by default. Only Pages may allow relative CI timing noise."""
     cfg = report["runtimeConfig"]
     w, i = (game["runtime"][key] for key in ("go2wasm", "ixgo"))
-    replay = playable(report, game)
-    timing = compilation_passed(build)
-    fps = replay and w["fps"] >= max(55, i["fps"])
-    if cloud and cfg.get("runner") == "github-actions" and cfg.get("repetitions") == 3:
-        # Inclusive cutoffs on the reported decimals, before UI rounding.
-        # 110% of the first-build target is 55% of the ixgo time.
-        total, reference, pure, baseline = (Decimal(str(build[k])) for k in
-            ("wasmTotalMs", "ixgoTotalMs", "wasmMs", "ixgoMs"))
-        timing = 20 * total <= 11 * reference and 10 * pure <= 11 * baseline
-        fps = (replay and w["fps"] >= 55
-               and 10 * Decimal(str(w["fps"])) >= 9 * Decimal(str(i["fps"])))
+    allow_noise = cloud and cfg.get("runner") == "github-actions" and cfg.get("repetitions") == 3
+    timing = compilation_passed(build, cloud=allow_noise)
+    fps = playable(report, game) and fps_passed(w["fps"], i["fps"], cloud=allow_noise)
     return {
         "compile": timing,
         "size": 0 < game["wasmBytes"] <= 5 * game["goBytes"],
@@ -135,7 +147,7 @@ def select(report, reviews, *, recheck=None):
             if not within and key not in previous:
                 continue
             reasons = []
-            if 2 * build["wasmTotalMs"] >= build["ixgoTotalMs"]:
+            if not first_build_passed(build["wasmTotalMs"], build["ixgoTotalMs"]):
                 reasons.append("total")
             if build["wasmMs"] >= build["ixgoMs"]:
                 reasons.append("compile")

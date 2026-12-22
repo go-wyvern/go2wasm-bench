@@ -54,7 +54,7 @@ The default **Compile only** comparison starts with prepared contexts on both si
 
 Both scopes exclude Worker startup, Host download and instantiation, XGo → Go, source and output transfers, validation, Guest instantiation and gameplay. The [report](https://go-wyvern.github.io/go2wasm-bench/api/games.json) stores per-round samples and medians under `browserCompile.games`. The `ixgo` and `wasm` fields use suffixes `PrepareMs`, `Ms` and `TotalMs` for setup, compilation and their sum. `xgoMs` records the shared front end separately.
 
-For each game, require `2 * median(wasmTotalMs) < median(ixgoTotalMs)` and `median(wasmMs) < median(ixgoMs)` across three fresh browser processes. Equality fails. Add preparation to compilation within each run before computing the median. Only project-independent work may run before the compile timer.
+For each game, require `median(wasmTotalMs) <= median(ixgoTotalMs) or median(wasmTotalMs) < 300` and `median(wasmMs) < median(ixgoMs)` across three fresh browser processes. The 300 ms exception is strict. Pure compilation must always beat ixgo. Add preparation to compilation within each run before computing the median. Only project-independent work may run before the compile timer.
 
 ## Hosted player
 

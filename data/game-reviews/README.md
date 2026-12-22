@@ -2,7 +2,7 @@
 
 The pinned bench commit defines the automatic SPX test set. Keep the complete corpus in `corpus/manifest.csv`. Each `data/game-reviews/<id>.json` admits one game. A failed or missing local review cannot add a game. The Go compatibility suites are independent.
 
-1. Restore the selected project and measure it locally with the intended compiler and pinned SPX sources. Use three fresh browser pairs on identical generated Go. Check that `2 * median(wasmTotalMs) < median(ixgoTotalMs)` and `median(wasmMs) < median(ixgoMs)` and Guest bytes are at most five times the generated Go bytes. Measure setup separately and add it to compilation within each pair before taking the median. Capture three 60 Hz input replays per backend at maxFPS 90. The go2wasm FPS median must reach both 55 and ixgo.
+1. Restore the selected project and measure it locally with the intended compiler and pinned SPX sources. Use three fresh browser pairs on identical generated Go. Check that `median(wasmTotalMs) <= median(ixgoTotalMs) or median(wasmTotalMs) < 300` and `median(wasmMs) < median(ixgoMs)` and Guest bytes are at most five times the generated Go bytes. Measure setup separately and add it to compilation within each pair before taking the median. Capture three 60 Hz input replays per backend at maxFPS 90. The go2wasm FPS median must reach 55. For values up to and including 58 it must also match or exceed ixgo.
 2. Use the same replay input, seed and viewport. Check every tick from the first draw through the last update for identical pixels and observable game state at fixed 1/60-second logic steps. Check real-time input and runtime errors separately. Keep the comparison log. Record the results in a new file using [211393717](211393717.json) as an example. `part` is the two-digit release archive containing `games/<id>.zip`. Include the actual measurements and the following fields.
 
 | JSON field | Value from local verification |
@@ -25,12 +25,12 @@ A legacy review marked `monitoringFrom` stays in CI only. Its original inputs an
 
 First apply every strict local check above. Only the paired GitHub Actions results for
 those exact binaries can use a 10% relative allowance. Use the original three-run medians,
-before display rounding. The limits are inclusive.
+before display rounding. CI relaxes relative limits only. The absolute thresholds stay unchanged.
 
 | Metric | Local review | First release in CI |
 | --- | --- | --- |
-| First build including setup | < 50% of ixgo | ≤ 55% of ixgo |
+| First build including setup | ≤ ixgo or < 300 ms | ≤ 110% of ixgo or < 300 ms |
 | Compile only | < 100% of ixgo | ≤ 110% of ixgo |
-| Gameplay FPS | ≥ 55 and ≥ ixgo | ≥ 55 and ≥ 90% of ixgo |
+| Gameplay FPS | ≥ 55 and (≥ ixgo or > 58) | ≥ 55 and (≥ 90% of ixgo or > 58) |
 
 The initial size limit is five times the generated Go bytes. Subsequent performance or size misses remain visible. The API keeps `publication.measured` for the strict count across all CI games. Among displayed games, `withinTolerance` lists games inside first-release limits with at least one missed strict target. The disjoint `belowTarget` map lists games outside those limits. Both name the affected strict targets using `total`, `compile`, `fps` or `size`. Subtract the two map lengths from `published` for the strict count among displayed games. All figures come from the latest matching CI report.

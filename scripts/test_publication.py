@@ -62,7 +62,7 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(all(check().values()))
         self.builds[0].update(wasmMs=22)
         self.assertTrue(check()["compile"])
-        self.builds[0].update(wasmTotalMs=30)
+        self.builds[0].update(wasmTotalMs=300)
         self.assertFalse(check()["compile"])
         self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=42)
         self.assertFalse(check()["compile"])
@@ -73,13 +73,26 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["runtime"]["go2wasm"]["fps"] = 54.99
         self.assertFalse(check()["fps"])
 
+    def test_first_build_exception_and_fps_boundaries(self):
+        for cloud in (False, True):
+            self.assertTrue(pub.first_build_passed(299.999, 100, cloud=cloud))
+            self.assertFalse(pub.first_build_passed(300, 100, cloud=cloud))
+            self.assertTrue(pub.first_build_passed(300, 300, cloud=cloud))
+            self.assertTrue(pub.fps_passed(58.0001, 80, cloud=cloud))
+            self.assertFalse(pub.fps_passed(58, 80, cloud=cloud))
+            self.assertFalse(pub.fps_passed(54.9999, 40, cloud=cloud))
+        self.assertFalse(pub.first_build_passed(300.001, 300))
+        self.assertTrue(pub.fps_passed(58, 58))
+        self.assertFalse(pub.fps_passed(58, 58.0001))
+        self.assertFalse(pub.compilation_passed(dict(wasmMs=25, ixgoMs=25, wasmTotalMs=90, ixgoTotalMs=50)))
+
     def test_page_tolerance_is_relative_inclusive_and_does_not_relabel_strict_results(self):
         pub.write(self.reviews / "1.json", self.review)
         build = self.builds[0]
         runtime = self.games[0]["runtime"]
-        build.update(wasmTotalMs=55.055, ixgoTotalMs=100.1, wasmMs=33.11, ixgoMs=30.1)
-        runtime["ixgo"]["fps"] = 70
-        runtime["go2wasm"]["fps"] = 63
+        build.update(wasmTotalMs=330.11, ixgoTotalMs=300.1, wasmMs=33.11, ixgoMs=30.1)
+        runtime["ixgo"]["fps"] = 62
+        runtime["go2wasm"]["fps"] = 55.8
         ids, counts = pub.select(self.report, self.reviews)
         self.assertEqual(ids, {"1"})
         self.assertEqual(counts["measured"], 1)  # only the unreviewed fixture is strict
@@ -89,7 +102,7 @@ class PublicationTests(unittest.TestCase):
             build[k] = value + .001
             self.assertFalse(pub.select(self.report, self.reviews)[0])
             build[k] = value
-        runtime["go2wasm"]["fps"] = 62.999
+        runtime["go2wasm"]["fps"] = 55.799
         self.assertFalse(pub.select(self.report, self.reviews)[0])
         runtime["ixgo"]["fps"] = 60
         runtime["go2wasm"]["fps"] = 54.999
@@ -104,11 +117,11 @@ class PublicationTests(unittest.TestCase):
 
     def test_page_tolerance_never_applies_to_local_measurements_or_other_checks(self):
         path = self.reviews / "1.json"
-        self.builds[0]["wasmTotalMs"] = 31
+        self.builds[0].update(wasmTotalMs=310, ixgoTotalMs=300)
         pub.write(path, self.review)
         self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
         local = self.review["local"]
-        samples = [dict(s, wasmPrepareMs=10, wasmTotalMs=30) for s in local["compileSamples"]]
+        samples = [dict(s, wasmPrepareMs=280, wasmTotalMs=300) for s in local["compileSamples"]]
         for change in (dict(compileSamples=samples), dict(ixgoFPS=[56]*3), dict(guestBytes=51)):
             pub.write(path, dict(self.review, local=dict(local, **change)))
             self.assertFalse(pub.select(self.report, self.reviews)[0])
@@ -140,7 +153,7 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["replay"]["sha256"] = "2"*64
         self.assertEqual(pub.select(self.report, self.reviews)[0], set())
         self.games[0]["replay"]["sha256"] = "1"*64
-        self.builds[0]["wasmTotalMs"] = 80
+        self.builds[0]["wasmTotalMs"] = 300
         self.assertFalse(pub.select(self.report, self.reviews)[0])
         self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=46.201)
         self.assertFalse(pub.select(self.report, self.reviews)[0])
@@ -151,7 +164,7 @@ class PublicationTests(unittest.TestCase):
         for game, build in zip(self.games, self.builds):
             game["wasmBytes"] = 51
             game["runtime"]["go2wasm"]["fps"] = 38
-            build.update(wasmTotalMs=75, wasmMs=55)
+            build.update(wasmTotalMs=375, wasmMs=55)
             review = dict(self.review, identity=pub.identity(self.report, game),
                           local=dict(self.review["local"], guestBytes=51))
             pub.write(self.reviews / (game["id"] + ".json"), review)
@@ -169,7 +182,8 @@ class PublicationTests(unittest.TestCase):
         path = self.reviews / "1.json"
         pub.write(path, self.review)
         game = self.games[0]
-        for time, bucket in [(34, "belowTarget"), (33, "withinTolerance"), (29, None)]:
+        self.builds[0]["ixgoTotalMs"] = 300
+        for time, bucket in [(331, "belowTarget"), (330, "withinTolerance"), (300, None)]:
             self.builds[0]["wasmTotalMs"] = time
             ids, counts = pub.select(self.report, self.reviews)
             self.assertEqual(ids, {"1"})

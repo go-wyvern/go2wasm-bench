@@ -58,12 +58,12 @@ class ReviewedGamesTest(unittest.TestCase):
 
     def test_medians_and_strict_limits(self):
         samples = self.evidence["local"]["compileSamples"]
-        for sample, setup, ms in zip(samples, (60, 5, 30), (8, 60, 45)):
+        for sample, setup, ms in zip(samples, (285, 5, 240), (8, 80, 65)):
             sample.update(wasmMs=ms, wasmPrepareMs=setup, wasmTotalMs=ms+setup)
         self.admit("9")
-        # median(68,65,75) passes, while median(setup) + median(compile) would fail.
+        # median(293,85,305) is under 300. The sum of the two medians is 305.
         self.assertEqual(self.select()[0], ["9"])
-        for ms, setup, ixgo, ixsetup in ((60, 10, 100, 40), (60, 9, 60, 100)):
+        for ms, setup, ixgo, ixsetup in ((60, 240, 100, 40), (60, 9, 60, 100)):
             for s in samples:
                 s.update(wasmMs=ms, wasmPrepareMs=setup, wasmTotalMs=ms+setup,
                          ixgoMs=ixgo, ixgoPrepareMs=ixsetup, ixgoTotalMs=ixgo+ixsetup)
@@ -75,6 +75,16 @@ class ReviewedGamesTest(unittest.TestCase):
         self.admit("9")
         with self.assertRaises(ValueError):
             self.select()
+
+    def test_fast_game_retains_paired_samples(self):
+        self.evidence["local"].update(wasmFPS=[57, 58.001, 60], ixgoFPS=[70]*3)
+        self.admit("9")
+        self.assertEqual(self.select()[0], ["9"])
+        for data in ([57, 58, 60], [60], [0, 60, 60]):
+            self.evidence["local"]["wasmFPS"] = data
+            self.admit("9")
+            with self.assertRaises(ValueError):
+                self.select()
 
     def test_missing_or_failing_local_checks_cannot_expand_coverage(self):
         for field, value in (("compileSamples", [dict(wasmMs=50, ixgoMs=100)]*3),
