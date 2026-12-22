@@ -94,6 +94,17 @@ class ReplayTests(unittest.TestCase):
             with patch("ci_report.MANIFEST", manifest), patch("ci_report.module", return_value={"sha256": "h"}), \
                     patch("ci_report.merge", side_effect=self.trials) as merge:
                 result = combine(root, sha, 42, 1)
+                flat = root / "parts"
+                (flat / "browser.json").write_text(json.dumps(browser))
+                with self.assertRaisesRegex(ValueError, "mixed flat and nested"):
+                    combine(root, sha, 42, 1)
+                (flat / "browser.json").unlink()
+                for path in shard.iterdir():
+                    path.rename(flat / path.name)
+                shard.rmdir()
+                shard = flat
+                with patch("ci_report.merge", side_effect=self.trials):
+                    self.assertEqual(combine(root, sha, 42, 1), result)
                 self.assertEqual(result["runtimeConfig"], dict(workload="gameplay-v3", repetitions=3,
                                                                runner="github-actions", runId=42, attempt=1))
                 self.assertNotIn("runtime30", result["games"][0])

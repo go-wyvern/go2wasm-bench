@@ -73,7 +73,14 @@ def combine(folder, sha, run_id, attempt):
     if compiled["go2wasm"] != sha:
         raise ValueError("unexpected compiler revision")
 
-    parts = sorted((folder / "parts").glob(f"spx-part-{sha}-60-*"))
+    directory = folder / "parts"
+    parts = sorted(directory.glob(f"spx-part-{sha}-60-*"))
+    # download-artifact extracts a single pattern match directly into path.
+    # Multiple matches each get their own directory. Never mix both layouts.
+    if (directory / "browser.json").is_file():
+        if parts:
+            raise ValueError("mixed flat and nested browser shards")
+        parts = [directory]
     if not parts:
         raise ValueError("no 60 Hz browser shards")
 
