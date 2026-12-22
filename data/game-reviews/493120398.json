@@ -1,0 +1,100 @@
+{
+  "part": "07",
+  "identity": {
+    "id": "493120398",
+    "host": "61a7b9ef7a00fd34b352383671bd756cae751497514e7fcd79b45abec91f7030",
+    "guest": "9031ed06f0daa5b54295819b66d7af6ead0476c7778530ecd6d98ac0f505e7d6",
+    "go": "e3cb7566ec8a59b6f9f152ce6fef77723fb7098e7a7ec613d562dc5018619c0e",
+    "ixgo": "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f",
+    "engine": "f9cf8153109c97af35ee456232419edf8ffe87d822398bf633a89028744e26cf",
+    "replay": "680251894e0700eb79d61227f13e13ff6c18a5cfb3e90bb0dafd9adcf34d5367"
+  },
+  "fixedHz": 60,
+  "sameSeed": true,
+  "firstTick": 912,
+  "lastTick": 1896,
+  "matchingFrames": 985,
+  "matchingStates": 985,
+  "stateFields": [
+    "sprite name",
+    "alive",
+    "position",
+    "velocity",
+    "transform"
+  ],
+  "realTimeInputOK": true,
+  "noRuntimeErrors": true,
+  "local": {
+    "compiler": "af2a596961e480df232ee1314fb3ae183b1b0002",
+    "bench": "a0b5296afd21ef55826b7e3c620e8cffce781ad3",
+    "spx": "3c7a60a001fa9975390c004e4dea5eb851035775",
+    "chrome": "159.0.8154.113",
+    "platform": "darwin",
+    "viewport": {
+      "width": 480,
+      "height": 360
+    },
+    "seed": 1,
+    "goBytes": 14205,
+    "guestBytes": 53116,
+    "maxFPS": 90,
+    "wasmFPS": [
+      60.00164638768543,
+      60.0098613772386,
+      60.006933727943284
+    ],
+    "ixgoFPS": [
+      60.00903794580096,
+      59.94263416746657,
+      60.00175614903024
+    ],
+    "compileSamples": [
+      {
+        "xgoMs": 94.3,
+        "ixgoPrepareMs": 134.2,
+        "ixgoMs": 171,
+        "ixgoTotalMs": 305.2,
+        "wasmPrepareMs": 5.1,
+        "wasmMs": 134.7,
+        "wasmTotalMs": 139.8
+      },
+      {
+        "xgoMs": 94.8,
+        "ixgoPrepareMs": 134.7,
+        "ixgoMs": 156,
+        "ixgoTotalMs": 290.7,
+        "wasmPrepareMs": 5,
+        "wasmMs": 139.1,
+        "wasmTotalMs": 144.1
+      },
+      {
+        "xgoMs": 99.7,
+        "ixgoPrepareMs": 125.2,
+        "ixgoMs": 159,
+        "ixgoTotalMs": 284.2,
+        "wasmPrepareMs": 5.1,
+        "wasmMs": 131.1,
+        "wasmTotalMs": 136.2
+      }
+    ],
+    "digestMethod": "SHA-256 of concatenated binary SHA-256 digests in inclusive tick order",
+    "framesSHA256": "c3527900a3b5fd20eae140e07fd0f29827c2f15656b79941ae5e6db70971493a",
+    "statesSHA256": "f9b9cbdc95264c42c0a01b1decda4fb2e3d6e39fa3ccf7db6526d816571b98da",
+    "buildBench": "7780ce13c5234ec0c227eceeb95066760ef6523f",
+    "workClock": "host",
+    "activePlay": {
+      "firstTick": 912,
+      "lastTick": 1034,
+      "wasmFPS": [
+        59.95454266232569,
+        60.02371429500576,
+        60.013232419081284
+      ],
+      "ixgoFPS": [
+        60.05725129831741,
+        59.96249886285363,
+        60.007476343566516
+      ]
+    }
+  }
+}
