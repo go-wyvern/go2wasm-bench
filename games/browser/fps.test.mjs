@@ -437,6 +437,9 @@ test('per-game browser history keeps paired totals, setup and the exact compiler
   first.publication = {withinTolerance:{'1':['total']}}
   assert.match(view('ready'),/tag tolerance[^>]*>50\.0% · Within tolerance/)
   assert.doesNotMatch(view('ready'),/tag fail/)
+  first.publication = {belowTarget:{'1':['total']}}
+  assert.match(view('ready'),/tag fail[^>]*>50\.0% · Missed target/)
+  assert.doesNotMatch(view('ready'),/Within tolerance/)
   delete first.publication
   const row = first.browserCompile.games[0]
   row.ixgoTotalMs = 102.04

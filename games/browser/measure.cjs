@@ -11,6 +11,7 @@ const { execFileSync } = require('node:child_process')
 
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
+  'fixed-check': { type: 'boolean' },
   'replay-dir': { type: 'string' }, 'guest-dir': { type: 'string' },
   source: { type: 'boolean' }, native: { type: 'boolean' }, hz: { type: 'string' }, pointer: { type: 'boolean' }, idle: { type: 'boolean' }, auto: { type: 'boolean' }, 'capture-dir': {type:'string'}
 } })
@@ -25,6 +26,9 @@ const captureDir = values['capture-dir']
 if (captureDir && !replayDir && !values.auto) throw Error('--capture-dir requires --replay-dir or --auto')
 const useReplay = !values.idle && !values.pointer
 const hz = Number(values.hz || 60)
+if (values['fixed-check'] && (!values.auto || hz !== 60 || captureDir || values.source)) {
+  throw Error('--fixed-check requires automatic 60 Hz playback')
+}
 if (![30,60].includes(hz) || (values.hz && !useReplay)) throw Error('--hz requires a 30 or 60 Hz replay')
 const guestDir = values['guest-dir']
 if (!runtime || !corpus || !output || positionals.length > 4) {
@@ -94,6 +98,7 @@ function prepare(id) {
 
 const viewport = { width: 480, height: 360 }
 const timing = values.pointer ? { protocol: 'wall-clock-pointer-v1' } : useReplay ? { protocol: 'spx-input-replay-v1' } : {}
+if (values['fixed-check']) timing.protocol = 'spx-fixed-correctness-v1'
 if (values.idle) Object.assign(timing, { warmupMs: 1000, windowMs: 3000 })
 const mime = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.zip': 'application/zip', '.png': 'image/png' }
 let selected, prepared
@@ -165,6 +170,7 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
   canvas.addEventListener('webglcontextlost', () => fail('context_lost'))
   try {
     const probe = window.installProbe?.(gameId)
+    const fixed = window.installFixedReplay?.(replay.info)
     const chase = gameId === '329220332' && replay?.info.kind === 'adapted'
     await initEngine()
     await pause(350)
@@ -202,9 +208,12 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
     } else {
       await initGame(files)
     }
-    phase = 'start_error'
-    await startGame(replay ? {input:{mode:'replay', data:replay.data, captureKey:null}} : undefined)
-    phase = 'runtime_error'
+    const options = replay ? {input:{mode:'replay', data:replay.data, captureKey:null}} : undefined
+    if (!fixed) {
+      phase = 'start_error'
+      await startGame(options)
+      phase = 'runtime_error'
+    }
 
     // Only sample at the two accepted draw boundaries. This includes all
     // Go work between draws and excludes warm-up and the final frozen frame.
@@ -219,10 +228,9 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
           collections: data.getUint32(72, true) }
       }
     }
-    const lifecycle = gameRunner.gameLifecycle
-    const dispatch = window.gdspx_dispatch
+    let dispatch = window.gdspx_dispatch
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
-    if (!lifecycle || typeof dispatch !== 'function' || !gl) return { status: failure || 'no_meter' }
+    if (!gl) return { status: failure || 'no_meter' }
 
     let updates = 0, lastDrawn = 0, frames = 0
     const draws = []
@@ -249,8 +257,9 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
       targets = new Set([replay.info.firstTick, last, ...ticks.slice(0, 30)])
     }
     let tick, firstDraw, lastTick, startUpdates, endUpdates
-    window.gdspx_dispatch = function (event, ...args) {
+    function recordUpdate(event, ...args) {
       const start = event === 'OnEngineUpdate' ? performance.now() : 0
+      if (fixed && event === 'OnEngineUpdate') fixed.advance()
       const result = dispatch.call(this, event, ...args)
       if (event === 'OnEngineUpdate') {
         const now = performance.now()
@@ -259,6 +268,7 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
         if (replay) {
           const activity = probe?.()
           tick = gameRunner.getInputSessionStatus().currentTick
+          fixed?.state(tick)
           if (tick >= replay.info.firstTick && tick <= replay.info.frames - 2) {
             if (chase && activity == null) fail('inactive_chase')
             if (lastLogicTick == null) {
@@ -297,6 +307,7 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
         const result = draw.apply(this, args)
         if (output && updates > lastDrawn) {
           lastDrawn = updates
+          fixed?.draw(tick, gl)
           const cost = pendingMs
           pendingMs = 0
           if (targets?.has(tick)) shots.push([tick, canvas.toDataURL('image/png')])
@@ -319,6 +330,20 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
         return result
       }
     }
+    if (fixed) {
+      // Include the very first update even if it occurs inside startGame.
+      Object.defineProperty(window, 'gdspx_dispatch', { configurable: true,
+        get: () => typeof dispatch === 'function' ? recordUpdate : dispatch,
+        set: fn => { dispatch = fn }
+      })
+      phase = 'start_error'
+      await startGame(options)
+      phase = 'runtime_error'
+    } else {
+      window.gdspx_dispatch = recordUpdate
+    }
+    const lifecycle = gameRunner.gameLifecycle
+    if (!lifecycle || typeof dispatch !== 'function') return { status: failure || 'no_meter' }
     let before, elapsedMs
     if (replay) {
       phase = 'replay_error'
@@ -373,6 +398,7 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
     if (lifecycle.completed || gameRunner.gameLifecycle !== lifecycle) return { status: 'game_exit' }
     if (document.hidden || !canvas.getClientRects().length || gl.isContextLost()) return { status: 'hidden' }
     if (!frames || updates <= before) return { status: 'no_frames' }
+    if (fixed) return {status:'ok', firstDraw, lastTick, fixed:await fixed.result()}
     const intervals = draws.slice(1).map((t,i) => t - draws[i])
     if (!intervals.length || intervals.some(dt => !(dt > 0))) return { status: 'invalid_intervals' }
     const p90 = values => values.sort((a,b) => a-b)[Math.ceil(values.length * 0.9)-1]
@@ -444,6 +470,7 @@ async function sample(browser, origin, replay) {
       await page.goto(origin + '/runner.html')
       if (values.native) await page.addScriptTag({ url: origin + '/native.js' })
       await page.addScriptTag({ url: origin + '/fflate.js' })
+      if (values['fixed-check']) await page.addScriptTag({ path: path.join(__dirname, 'fixed-replay.js') })
       if (replay && ['30746682', '257', '329220332'].includes(selected)) {
         await page.addScriptTag({ path: path.join(__dirname, 'probes.cjs') })
       }

@@ -448,10 +448,12 @@ function configure(data) {
   $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=total#game-history'
   const record = data.benchmark
   const tolerance = data.publication?.withinTolerance?.[game.id] || []
-  const names = {total:t('first build','首次合计'),compile:t('compile only','纯编译'),fps:'FPS'}
-  const status = tolerance.length ?
-    t(' · Within CI tolerance · ',' · 云端容差内发布 · ')+tolerance.map(k=>names[k]).join(' / ') :
-    data.publication ? t(' · Strict targets met',' · 严格达标') : ''
+  const missed = data.publication?.belowTarget?.[game.id] || []
+  const names = {total:t('first build','首次合计'),compile:t('compile only','纯编译'),fps:'FPS',size:t('Guest size','Guest 体积')}
+  const status = missed.length ?
+    t(' · Missed CI targets · ',' · 云端未达标 · ')+missed.map(k=>names[k]).join(' / ') :
+    tolerance.length ? t(' · Within CI tolerance · ',' · 云端容差内 · ')+tolerance.map(k=>names[k]).join(' / ') :
+    data.publication ? t(' · CI targets met',' · 云端达标') : ''
   const scope = record?.protocol === 'paired-ispx-v1' ?
     t('First build · 3 fresh launches','首次编译 · 3 次独立启动') : t('Legacy · 3 runs','历史口径 · 3 轮')
   renderPair(game.comparison, record && game.comparison ?

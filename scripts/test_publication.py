@@ -3,7 +3,9 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock
 
+import check_replay
 import publication as pub
 
 
@@ -122,7 +124,7 @@ class PublicationTests(unittest.TestCase):
 
     def test_missing_review_shows_empty_status_without_binaries(self):
         r = self.render()
-        self.assertEqual(r["publication"], dict(total=2, measured=2, published=0, withinTolerance={}))
+        self.assertEqual(r["publication"], dict(total=2, measured=2, published=0, withinTolerance={}, belowTarget={}))
         self.assertEqual(r["games"], [])
         self.assertEqual(r["browserCompile"]["games"], [])
         self.assertEqual(pub.read(self.site / "play/catalog.json")["games"], [])
@@ -142,6 +144,105 @@ class PublicationTests(unittest.TestCase):
         self.assertFalse(pub.select(self.report, self.reviews)[0])
         self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=46.201)
         self.assertFalse(pub.select(self.report, self.reviews)[0])
+
+    def test_deployed_game_retains_fresh_measurements_when_targets_are_missed(self):
+        # Both games are reviewed and appear in the CI archives. Only one shipped.
+        pub.write(self.root / "published-games.json", {"1": 104})
+        for game, build in zip(self.games, self.builds):
+            game["wasmBytes"] = 51
+            game["runtime"]["go2wasm"]["fps"] = 38
+            build.update(wasmTotalMs=75, wasmMs=55)
+            review = dict(self.review, identity=pub.identity(self.report, game),
+                          local=dict(self.review["local"], guestBytes=51))
+            pub.write(self.reviews / (game["id"] + ".json"), review)
+        current = self.render()
+        self.assertEqual(current["games"], self.games[:1])
+        self.assertEqual(current["browserCompile"]["games"], self.builds[:1])
+        self.assertEqual(current["publication"], dict(
+            total=2, measured=0, published=1, withinTolerance={},
+            belowTarget={"1": ["total", "compile", "size", "fps"]}))
+        self.assertNotIn("local", pub.load(self.api / "games.json"))
+        self.assertNotIn("reviews", pub.load(self.api / "games-history.json"))
+
+    def test_deployed_game_can_recover_and_never_bypasses_correctness(self):
+        pub.write(self.root / "published-games.json", {"1": 104})
+        path = self.reviews / "1.json"
+        pub.write(path, self.review)
+        game = self.games[0]
+        for time, bucket in [(34, "belowTarget"), (33, "withinTolerance"), (29, None)]:
+            self.builds[0]["wasmTotalMs"] = time
+            ids, counts = pub.select(self.report, self.reviews)
+            self.assertEqual(ids, {"1"})
+            for key in ("belowTarget", "withinTolerance"):
+                self.assertEqual(counts[key], {"1": ["total"]} if bucket == key else {})
+        self.builds[0]["wasmTotalMs"] = 50
+        for backend in ("go2wasm", "ixgo"):
+            game["runtime"][backend] = dict(status="error")
+            self.assertFalse(pub.select(self.report, self.reviews)[0])
+            game["runtime"][backend] = dict(status="ok", fps=55)
+        for field in ("wasmStatus", "ixgoStatus", "xgoStatus"):
+            game[field] = "error"
+            self.assertFalse(pub.select(self.report, self.reviews)[0])
+            del game[field]
+        for bad in [dict(matchingStates=4), dict(matchingFrames=4), dict(noRuntimeErrors=False),
+                    dict(realTimeInputOK=False), dict(sameSeed=False), dict(monitoringFrom="a"*40)]:
+            pub.write(path, dict(self.review, **bad))
+            self.assertFalse(pub.select(self.report, self.reviews)[0])
+        pub.write(path, self.review)
+        game["replay"]["sha256"] = "2"*64
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+
+    def test_changed_binaries_need_a_fresh_paired_replay_only_after_publication(self):
+        pub.write(self.reviews / "1.json", self.review)
+        self.games[0].update(wasmSHA256="9"*64, wasmBytes=55)
+        self.report["hosts"]["go2wasm"]["sha256"] = "3"*64
+        recheck = Mock(return_value=False)
+        self.assertFalse(pub.select(self.report, self.reviews, recheck=recheck)[0])
+        recheck.assert_not_called()
+        pub.write(self.root / "published-games.json", {"1": 104})
+        self.assertEqual(pub.plan(self.report, self.reviews), dict(games=[{"id":"1"}], pending=["1"]))
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        self.assertFalse(pub.select(self.report, self.reviews, recheck=recheck)[0])
+        recheck.assert_called_once_with(self.report, self.games[0])
+        recheck.return_value = True
+        ids, counts = pub.select(self.report, self.reviews, recheck=recheck)
+        self.assertEqual(ids, {"1"})
+        self.assertEqual(counts["belowTarget"], {"1": ["size"]})
+        self.games[0]["replay"]["sha256"] = "4"*64
+        self.assertFalse(pub.select(self.report, self.reviews, recheck=recheck)[0])
+
+    def test_fixed_replay_checks_complete_frames_states_and_binaries(self):
+        game = self.games[0]
+        results = {}
+        for key in ("ixgo", "go2wasm"):
+            fixed = dict(clock=key, updates=11, frames=[[t, "a"*64, True] for t in range(5,10)],
+                         states=[[t, "b"*64] for t in range(5,10)])
+            row = dict(id="1", status="ok", input=game["replay"], guestSHA256=game["wasmSHA256"], fixed=fixed)
+            results[key] = dict(protocol="spx-fixed-correctness-v1", games=[row], engineSHA256="e"*64,
+                                ispxSHA256=self.report["hosts"][key]["sha256"])
+        self.assertTrue(check_replay.matches(self.report, game, results))
+        for field in ("frames", "states"):
+            series = fixed[field]
+            original = series[1][1]
+            series[1][1] = "c"*64
+            self.assertFalse(check_replay.matches(self.report, game, results))
+            series[1][1] = original
+            last = series.pop()
+            with self.assertRaises(ValueError):
+                check_replay.matches(self.report, game, results)
+            series.append(last)
+        row["guestSHA256"] = "0"*64
+        with self.assertRaises(ValueError):
+            check_replay.matches(self.report, game, results)
+
+    def test_invalid_deployment_record_cannot_unlock_a_game(self):
+        for bad in (None, {}, {"1": -1}, {"x": 42}):
+            pub.write(self.root / "published-games.json", bad)
+            if bad == {}:
+                self.assertFalse(pub.select(self.report, self.reviews)[0])
+            else:
+                with self.assertRaises(ValueError):
+                    pub.select(self.report, self.reviews)
 
     def test_incremental_release_filters_history_catalog_lab_and_assets(self):
         pub.write(self.reviews / "1.json", self.review)

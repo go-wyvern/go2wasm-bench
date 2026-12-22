@@ -96,6 +96,22 @@ class ReviewedGamesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.select()
 
+    def test_existing_release_can_renew_correctness_below_performance_goals(self):
+        (self.reviews.parent / "published-games.json").write_text('{"9":104}')
+        self.evidence["local"].update(guestBytes=60, wasmFPS=[40]*3)
+        self.admit("9")
+        self.assertEqual(self.select()[0], ["9"])
+        self.admit("4")
+        with self.assertRaises(ValueError):
+            self.select()
+        self.admit("4", evidence=dict(self.evidence, matchingFrames=0))
+        staged = self.reviews.parent / "games.json"
+        staged.write_text('{"games":[{"id":"9"}]}')
+        self.assertEqual(self.select(published=staged)[0], ["9"])
+        self.admit("9", evidence=dict(self.evidence, noRuntimeErrors=False))
+        with self.assertRaises(ValueError):
+            self.select(published=staged)
+
     def test_monitoring_is_bound_to_an_archived_ci_review_and_never_published(self):
         from publication import reviewed
         entry = ci.read(ci.REVIEWS / "376411458.json")

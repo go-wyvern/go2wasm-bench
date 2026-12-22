@@ -308,13 +308,17 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   const title = t('Game history by commit','按提交查看游戏历史')
   const platform = report.runtimeConfig?.platform
   const device = platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : esc(platform || '')
-  const tolerated = Object.entries(latest.publication?.withinTolerance || {})
-  const metricNames = {total:t('first build','首次合计'),compile:t('compile only','纯编译'),fps:'FPS'}
-  const exceptions = tolerated.map(([id,fields])=>
-    `<a href="?lang=${lang}&game=${esc(id)}#game-history">#${esc(id)}</a> · ${fields.map(k=>metricNames[k]).join(' / ')}`)
+  const {withinTolerance={}, belowTarget={}} = latest.publication || {}
+  const metricNames = {total:t('First build','首次合计'),compile:t('Compile only','纯编译'),fps:'FPS',size:t('Guest size','Guest 体积')}
+  const metricList = fields => fields.map(k=>metricNames[k]).join(' / ')
+  const links = group => Object.entries(group).map(([id,fields])=>
+    `<a href="?lang=${lang}&game=${esc(id)}#game-history">#${esc(id)}</a> · ${metricList(fields)}`)
+  const exceptions = links(withinTolerance)
+  const misses = links(belowTarget)
+  const metAll = n-exceptions.length-misses.length
   const sub = latest.publication ? t(
-    `CI tested ${latest.publication.total} games. All ${n} published games passed strict local review. In CI, ${n-tolerated.length} met every target and ${tolerated.length} used the 10% tolerance. ${sources[env]} · ${device}.`,
-    `云端测试 ${latest.publication.total} 款，发布 ${n} 款，均通过本地严格验收。发布的游戏中，云端严格达标 ${n-tolerated.length} 款，容差内发布 ${tolerated.length} 款。${sources[env]} · ${device}。`
+    `CI tested ${latest.publication.total} games. Of the ${n} shown, ${metAll} met every target, ${exceptions.length} were within tolerance and ${misses.length} missed the CI limits. ${sources[env]} · ${device}.`,
+    `云端测试 ${latest.publication.total} 款，展示 ${n} 款。其中 ${metAll} 款全部达标，${exceptions.length} 款在容差内，${misses.length} 款超出容差。${sources[env]} · ${device}。`
   ) : n + t(` Favorite games from SPXBench. ${sources[env]} · ${device}. Trends compare commits within this environment.`,
     ` 款来自 SPXBench 的 Favorite 游戏。测试环境为 ${sources[env]} · ${device}，历史趋势只对比同一环境下的提交。`)
   const renderer = env === 'runner' ? t(' Chrome uses SwiftShader for software rendering. Shared runner load can affect FPS.',
@@ -330,15 +334,16 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <div class="section-head"><h2>${t('Engine comparison','引擎对比')}</h2>${envPicker('environment')} ${modePicker('build-mode')} ${workloadPicker('workload')} ${ratePicker('hz')}
         <div class="links"><a href="#suite-history">${t('Suite history','总览趋势')} ↓</a><a href="#game-deltas">${t('Changes by game','各游戏变化对比')} ↓</a><a href="#game-history">${title} ↓</a><a href="${report.go2wasm===latest.go2wasm && env===environment(latest)?'api/games.json':'api/games-history.json'}">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>
       </div>
-      ${exceptions.length ? `<p class="note" id="cloud-tolerance"><span class="tag tolerance">${t('Within tolerance','容差内发布')}</span> ${exceptions.join(' · ')}</p>` : ''}
+      ${misses.length ? `<p class="note" id="cloud-misses"><span class="tag fail">${t('Missed targets','未达标')}</span> ${misses.join(' · ')}</p>` : ''}
+      ${exceptions.length ? `<p class="note" id="cloud-tolerance"><span class="tag tolerance">${t('Within tolerance','容差内')}</span> ${exceptions.join(' · ')}</p>` : ''}
       <div class="compare" id="hosts">
         <div><h3>${t('Host size','宿主体积')}</h3><p class="note">${t('Raw bytes','原始字节数')}</p></div>
         ${hosts.join('')}</div>
       <div class="compare" id="builds"></div>
       <div id="fps">${fpsSummary}</div>
       <div class="scope">
-        ${latest.publication ? `<p class="note">${t('After strict local review, Pages allows up to 55% of ixgo for the first build and 110% for compilation alone in CI. FPS must reach both 55 and 90% of ixgo. Charts use the original measurements.',
-          '本地须严格达标。云端发布允许首次合计不超过 ixgo 的 55%，纯编译不超过 110%。帧率须同时达到 55 FPS 和 ixgo 的 90%。图表保留原始测量值。')}</p>` : ''}
+        ${latest.publication ? `<p class="note">${t('For a first release, CI allows up to 55% of ixgo time for the first build and 110% for compilation alone. FPS must reach both 55 and 90% of ixgo. Published games stay visible with missed targets marked while correctness checks pass.',
+          '首次上线时，云端首次合计不超过 ixgo 的 55%，纯编译不超过 110%，帧率至少为 55 FPS 且不低于 ixgo 的 90%。已上线游戏通过正确性检查后继续展示，并标注未达标项。')}</p>` : ''}
         <p class="note">${t('Compile only compares CompileFile with ixgo’s LoadFile + NewInterp on identical Go source. The median of setup plus compilation must be below 50% of ixgo. Compilation alone must be faster than ixgo. Timings exclude Worker startup, module loading and XGo → Go.',
           '纯编译对比同一份 Go 源码的 CompileFile 与 ixgo 的 LoadFile + NewInterp。首次准备加编译的中位数须低于 ixgo 的 50%，纯编译中位数须低于 ixgo。各项均不含 Worker 启动、模块加载和 XGo → Go。')}
           ${compile?.protocol==='paired-ispx-v1' ? t('Each pair uses a fresh Chrome process and two instrumented SPX Hosts. Setup includes context creation and dependency preparation for both backends.',
@@ -441,6 +446,8 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       ['ixgo FPS',g.ixRun,g.ixgoFps],['go2wasm FPS',g.wasmRun,g.wasmFps],
       ['ixgo P90',null,g.ixgoFps==null || g.ixgoP90],['go2wasm P90',null,g.wasmFps==null || g.wasmP90]
     ].filter(([,r,value])=>value == null)
+    if (!errors.length && belowTarget[g.id]) return `<span class="tag fail">${t('Missed targets','未达标')}</span><small>${metricList(belowTarget[g.id])}</small>`
+    if (!errors.length && withinTolerance[g.id]) return `<span class="tag tolerance">${t('Within tolerance','容差内')}</span><small>${metricList(withinTolerance[g.id])}</small>`
     if (!errors.length && (g.ixRun?.retry || g.wasmRun?.retry)) return `<details><summary class="tag">${t('Retested','已复测')}</summary>
       <p>${g.ixRun?.retry ? 'ixgo' : 'go2wasm'} · ${t('Blank first capture. A fresh run passed.','首次采样画布为纯色，重新启动后通过。')}</p></details>`
     if (!errors.length) return `<span class="tag">${t('Complete','完整')}</span>`
@@ -566,7 +573,8 @@ export function timingHistory(archive,points,id,{t,revision,table,runLink}) {
       if (!passes && exceptions.includes(field)) {
         return `<span class="tag tolerance">${label}% · ${t('Within tolerance','容差内')}</span>`
       }
-      return `<span class="tag${passes?'':' fail'}">${label}%</span>`
+      const missed = !passes && report.publication?.belowTarget?.[id]?.includes(field)
+      return `<span class="tag${passes?'':' fail'}">${label}%${missed ? t(' · Missed target',' · 未达标') : ''}</span>`
     }
     const replay = point.input==='replay' && point.ixRun && point.wasmRun ?
       (point.ixRun.status==='ok' && point.wasmRun.status==='ok' ? t('Completed','完成') : t('Incomplete','未完成')) : '—'

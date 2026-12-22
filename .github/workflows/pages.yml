@@ -24,6 +24,7 @@ jobs:
       contents: write
     outputs:
       publish: ${{ steps.save.outputs.publish }}
+      additions: ${{ steps.stage.outputs.additions }}
     steps:
       - uses: actions/checkout@v7
       - name: Check report handling
@@ -60,8 +61,10 @@ jobs:
             echo "Waiting for matching Go and SPX measurements for $compiler" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          python3 -B scripts/publication.py stage
-          echo "games=$(jq '.games | length' public/api/games.json)" >> "$GITHUB_OUTPUT"
+          plan="$RUNNER_TEMP/plan.json"
+          python3 -B scripts/publication.py plan "$plan"
+          echo "games=$(jq '.games | length' "$plan")" >> "$GITHUB_OUTPUT"
+          echo "pending=$(jq '.pending | length' "$plan")" >> "$GITHUB_OUTPUT"
           echo 'publish=true' >> "$GITHUB_OUTPUT"
       - name: Restore the Favorite guest modules, sources and assets
         if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
@@ -69,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          # Use only published games and the exact CI Host, Guests and Web release.
+          # Include changed binaries that need a fresh replay before publication.
           work="$RUNNER_TEMP/spx-player"
           mkdir -p "$work/payload"
           selection=$(python3 -B scripts/spx_artifact.py select .)
@@ -77,20 +80,37 @@ jobs:
           test "$compiler" = "$(jq -er '.sha' public/api/latest.json)"
           python3 -B scripts/spx_artifact.py download "$selection" "$work/payload"
           python3 -B scripts/spx_artifact.py verify "$selection" "$work/payload/build"
-          bash games/ci-inputs.sh "$work" --reviewed --published public/api/games.json
-          export SPX_CI_MANIFEST="$work/manifest.csv"
+          bash games/ci-inputs.sh "$work" --reviewed --published "$RUNNER_TEMP/plan.json"
+      - uses: actions/setup-node@v6
+        if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
+        with:
+          node-version: '24'
+      - name: Prepare Chrome checks for changed binaries
+        if: steps.save.outputs.publish == 'true' && steps.save.outputs.pending != '0'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-save --ignore-scripts playwright-core@1.66.1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Check correctness and stage the latest measurements
+        id: stage
+        if: steps.save.outputs.publish == 'true'
+        run: |
+          python3 -B scripts/publication.py stage --work "$RUNNER_TEMP/spx-player"
+          additions=$(jq -c --slurpfile prior data/published-games.json '[.games[].id] - ($prior[0] | keys)' public/api/games.json)
+          echo "additions=$additions" >> "$GITHUB_OUTPUT"
+          echo "games=$(jq '.games | length' public/api/games.json)" >> "$GITHUB_OUTPUT"
+      - name: Build and verify the player for the final list
+        if: steps.save.outputs.publish == 'true' && steps.stage.outputs.games != '0'
+        run: |
+          work="$RUNNER_TEMP/spx-player"
+          compiler=$(jq -er '.sha' public/api/latest.json)
+          export SPX_CI_MANIFEST="$work/published.csv"
+          python3 -B scripts/ci_games.py "$SPX_CI_MANIFEST" --published public/api/games.json
           mapfile -t ids < <(jq -r '.games[].id' public/api/games.json)
           python3 -B games/static.py "$work/payload/web" "$work/xbp" "$work/payload/build" "$RUNNER_TEMP/player" "${ids[@]}"
           python3 -B games/static.py --install-player "$RUNNER_TEMP/player" "$compiler" "$work/payload/build"
           cmp "$work/payload/build/ixgo/ispx.wasm" "$RUNNER_TEMP/player/ixgo/ispx.wasm"
           cmp "$work/payload/build/ixgo/wasm_exec.js" "$RUNNER_TEMP/player/ixgo/wasm_exec.js"
-      - uses: actions/setup-node@v6
-        if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
-        with:
-          node-version: '24'
-      - name: Verify live builds against released guests
-        if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
-        run: |
           python3 -B games/sources.py install "$RUNNER_TEMP/spx-player/assets/scripts.zip" "$RUNNER_TEMP/player"
           python3 -B scripts/publication.py install "$RUNNER_TEMP/player"
           node games/webcompiler/verify.cjs public/play
@@ -112,3 +132,30 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  remember:
+    needs: [collect, deploy]
+    if: needs.deploy.result == 'success' && needs.collect.outputs.additions != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Record first successful Pages deployments
+        env:
+          ADDITIONS: ${{ needs.collect.outputs.additions }}
+        run: |
+          set -eu
+          file=data/published-games.json
+          jq -S --argjson ids "$ADDITIONS" --argjson run "$GITHUB_RUN_ID" \
+            'reduce $ids[] as $id (.; .[$id] //= $run)' "$file" > "$RUNNER_TEMP/published.json"
+          cp "$RUNNER_TEMP/published.json" "$file"
+          git add "$file"
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Record newly published Favorites'
+            git push origin HEAD:main
+          fi

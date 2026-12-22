@@ -24,6 +24,25 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
 
 
+def published_games(reviews):
+    """Only successful Pages deployments can add IDs to this ledger."""
+    path = reviews.parent / "published-games.json"
+    runs = read(path) if path.exists() else {}
+    if not isinstance(runs, dict) or not all(re.fullmatch("[0-9]+", key) and type(run) is int
+                                             and run > 0 for key, run in runs.items()):
+        raise ValueError("invalid Pages deployment record")
+    return set(runs)
+
+
+def playable(report, game):
+    cfg = report["runtimeConfig"]
+    replay = game.get("replay")
+    return (bool(replay) and replay.get("fixedTimestep") == 1 / 60
+            and cfg["maxFPS"] == 90 and cfg["targetFPS"] == 60
+            and all(game.get(k, "ok") == "ok" for k in ("xgoStatus", "ixgoStatus", "wasmStatus"))
+            and all(game["runtime"][key]["status"] == "ok" for key in ("go2wasm", "ixgo")))
+
+
 def compilation_passed(build):
     """Use per-run totals, never the sum of two independently selected medians."""
     return (2 * build["wasmTotalMs"] < build["ixgoTotalMs"]
@@ -34,9 +53,7 @@ def measured(report, game, build, *, cloud=False):
     """Strict targets by default. Only Pages may allow relative CI timing noise."""
     cfg = report["runtimeConfig"]
     w, i = (game["runtime"][key] for key in ("go2wasm", "ixgo"))
-    replay = (game.get("replay") and w["status"] == i["status"] == "ok"
-              and cfg["maxFPS"] == 90 and cfg["targetFPS"] == 60
-              and game["replay"]["fixedTimestep"] == 1 / 60)
+    replay = playable(report, game)
     timing = compilation_passed(build)
     fps = replay and w["fps"] >= max(55, i["fps"])
     if cloud and cfg.get("runner") == "github-actions" and cfg.get("repetitions") == 3:
@@ -61,19 +78,23 @@ def identity(report, game):
                 engine=report["runtimeConfig"]["engine"]["sha256"], replay=game["replay"]["sha256"])
 
 
-def reviewed(report, game, evidence):
+def reviewed(report, game, evidence, *, published=False, recheck=None):
     """Local evidence is a reviewed record, never inferred from real-time FPS."""
-    if "monitoringFrom" in evidence or evidence.get("identity") != identity(report, game):
+    if "monitoringFrom" in evidence:
         return False
     first, last = game["replay"]["firstTick"], game["replay"]["frames"] - 2
-    # Recheck the strict three-run review even when republishing an existing
-    # archive. Import here because the CI selector shares the strict rules above.
     from ci_games import qualified
+    if not replay_verified(evidence, first, last) or not qualified(evidence, game["id"], published=published):
+        return False
+    current = identity(report, game)
+    previous = evidence["identity"]
+    if previous != current:
+        # An old review cannot certify new binaries. Only a previously deployed
+        # game with the same replay can get a fresh paired check on Pages.
+        return (published and previous["replay"] == current["replay"]
+                and recheck is not None and recheck(report, game))
     local = evidence.get("local", {})
-    return (replay_verified(evidence, first, last)
-            and local.get("guestBytes") == game["wasmBytes"]
-            and local.get("goBytes") == game["goBytes"]
-            and qualified(evidence, game["id"]))
+    return local.get("guestBytes") == game["wasmBytes"] and local.get("goBytes") == game["goBytes"]
 
 
 def replay_verified(evidence, first, last):
@@ -88,7 +109,7 @@ def replay_verified(evidence, first, last):
             and evidence.get("noRuntimeErrors") is True)
 
 
-def select(report, reviews):
+def select(report, reviews, *, recheck=None):
     if (report["browserCompile"]["protocol"] != "paired-ispx-v1"
             or report["runtimeConfig"]["workload"] != "gameplay-v3"
             or report["provenance"]["architecture"] != "original-spx-host-guest-v1"):
@@ -97,28 +118,38 @@ def select(report, reviews):
     ids = set()
     passed = 0
     tolerated = {}
+    below = {}
+    previous = published_games(reviews)
     for game in report["games"]:
         key = game["id"]
         build = builds[key]
         strict = measured(report, game, build)
         passed += int(all(strict.values()))
         path = reviews / (key + ".json")
-        if not path.exists() or not reviewed(report, game, read(path)):
+        if not playable(report, game) or not path.exists():
+            continue
+        if not reviewed(report, game, read(path), published=key in previous, recheck=recheck):
             continue
         if not all(strict.values()):
-            if not all(measured(report, game, build, cloud=True).values()):
+            within = all(measured(report, game, build, cloud=True).values())
+            if not within and key not in previous:
                 continue
             reasons = []
             if 2 * build["wasmTotalMs"] >= build["ixgoTotalMs"]:
                 reasons.append("total")
             if build["wasmMs"] >= build["ixgoMs"]:
                 reasons.append("compile")
+            if not strict["size"]:
+                reasons.append("size")
             if not strict["fps"]:
                 reasons.append("fps")
-            tolerated[key] = reasons
+            if within:
+                tolerated[key] = reasons
+            else:
+                below[key] = reasons
         ids.add(key)
     return ids, dict(total=len(report["games"]), measured=passed, published=len(ids),
-                     withinTolerance=tolerated)
+                     withinTolerance=tolerated, belowTarget=below)
 
 
 def subset(report, ids):
@@ -128,12 +159,27 @@ def subset(report, ids):
     return dict(report, games=keep(report["games"]), browserCompile=dict(build, games=keep(build["games"])))
 
 
-def stage(site, reviews):
+def plan(report, reviews):
+    """Resolve downloads before staging. Pending games have no publication approval yet."""
+    pending = []
+    def enqueue(_, game):
+        pending.append(game["id"])
+        return False
+    ids, _ = select(report, reviews, recheck=enqueue)
+    return dict(games=[dict(id=k) for k in sorted(ids.union(pending))], pending=pending)
+
+
+def stage(site, reviews, work=None):
     api = site / "api"
     report = read(api / "games.json")
     if report["go2wasm"] != read(api / "latest.json")["sha"]:
         raise ValueError("compiler and SPX reports differ")
-    ids, counts = select(report, reviews)
+    recheck = None
+    if work is not None:
+        from functools import partial
+        from check_replay import check
+        recheck = partial(check, work)
+    ids, counts = select(report, reviews, recheck=recheck)
     current = dict(subset(report, ids), publication=counts)
     # Retain trends for admitted games. Never splice legacy worker times into
     # the first-launch series or silently change the population of a trend.
@@ -203,14 +249,17 @@ def install(site, src):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    actions.add_parser("stage")
+    actions.add_parser("plan").add_argument("output", type=Path)
+    actions.add_parser("stage").add_argument("--work", type=Path)
     actions.add_parser("install").add_argument("source", type=Path)
     check = actions.add_parser("check", help="check a local review against an archived compiler run")
     check.add_argument("compiler")
     check.add_argument("game")
     args = parser.parse_args()
-    if args.action == "stage":
-        stage(ROOT / "public", REVIEWS)
+    if args.action == "plan":
+        write(args.output, plan(read(ROOT / "public/api/games.json"), REVIEWS))
+    elif args.action == "stage":
+        stage(ROOT / "public", REVIEWS, args.work)
     elif args.action == "install":
         install(ROOT / "public", args.source)
     else:
@@ -223,6 +272,7 @@ def main():
         print(json.dumps(dict(identity=identity(r, g), targets=measured(r, g, t),
                               published=args.game in ids,
                               withinTolerance=counts["withinTolerance"].get(args.game, []),
+                              belowTarget=counts["belowTarget"].get(args.game, []),
                               firstTick=g["replay"]["firstTick"], lastTick=g["replay"]["frames"] - 2), indent=2))
         if args.game not in ids:
             raise SystemExit("Not yet eligible for publication")

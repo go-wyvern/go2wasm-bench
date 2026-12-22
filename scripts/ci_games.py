@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from statistics import median
 
-from publication import ROOT, REVIEWS, compilation_passed, identity as fingerprint, read, replay_verified
+from publication import ROOT, REVIEWS, compilation_passed, identity as fingerprint, published_games, read, replay_verified
 
 
 def previously_admitted(review, key, archive=ROOT / "data/runner-games"):
@@ -21,7 +21,7 @@ def previously_admitted(review, key, archive=ROOT / "data/runner-games"):
                     for g in report["games"]))
 
 
-def qualified(review, key):
+def qualified(review, key, *, published=False):
     identity = review["identity"]
     if (identity["id"] != key or not all(re.fullmatch("[0-9a-f]{64}", identity[field])
             for field in ("host", "guest", "go", "engine", "ixgo", "replay"))):
@@ -48,9 +48,12 @@ def qualified(review, key):
     if "monitoringFrom" in review:
         # The previous policy required pure compilation below half of ixgo.
         timing_ok = previously_admitted(review, key) and 2 * times["wasmMs"] < times["ixgoMs"]
-    return (local["maxFPS"] == 90 and 0 < local["guestBytes"] <= 5 * local["goBytes"]
-            and timing_ok
-            and middle(local["wasmFPS"]) >= max(55, middle(local["ixgoFPS"])))
+    fps_ok = middle(local["wasmFPS"]) >= max(55, middle(local["ixgoFPS"]))
+    if local["maxFPS"] != 90 or local["guestBytes"] <= 0 or local["goBytes"] <= 0:
+        return False
+    if published and "monitoringFrom" not in review:
+        return True  # Renew correctness evidence even if performance regressed.
+    return timing_ok and fps_ok and local["guestBytes"] <= 5 * local["goBytes"]
 
 
 def selection(part=None, published=None, *, reviews=REVIEWS, manifest=ROOT / "corpus/manifest.csv"):
@@ -61,23 +64,25 @@ def selection(part=None, published=None, *, reviews=REVIEWS, manifest=ROOT / "co
     if len(ids) != len(corpus):
         raise ValueError("duplicate Favorite ID")
     selected = {}
+    previous = published_games(reviews)
+    wanted = [g["id"] for g in read(published)["games"]] if published is not None else None
     for path in sorted(reviews.glob("*.json")):
         key = path.stem
+        if wanted is not None and key not in wanted:
+            continue  # A failed review must not block removal from the live player.
         entry = read(path)
         archive = entry["part"]
         if (key not in ids or not re.fullmatch("[0-9]+", key)
                 or not re.fullmatch("[0-9]{2}", archive) or archive == "00"
-                or not qualified(entry, key)):
+                or not qualified(entry, key, published=key in previous)):
             raise ValueError(f"invalid local Favorite review {path.name}")
         if published is not None and "monitoringFrom" in entry:
             continue
         if part is None or archive == part:
             selected[key] = archive
-    if published is not None:
-        wanted = [g["id"] for g in read(published)["games"]]
-        if len(wanted) != len(set(wanted)) or not set(wanted) <= selected.keys():
+    if wanted is not None:
+        if len(wanted) != len(selected) or set(wanted) != selected.keys():
             raise ValueError("published IDs outside reviewed Favorites")
-        selected = {key: selected[key] for key in wanted}
     if not selected:
         raise ValueError("no locally verified Favorites selected")
     return [row for row in corpus if row["id"] in selected], sorted(set(selected.values()))
