@@ -3,14 +3,15 @@
 window.installFixedReplay = function (input) {
   const names = new Map(), transforms = new Map(), counts = new Map()
   const frames = [], states = []
-  let clock, updates = 0
+  const mix = fixedAudioClock(input.fixedTimestep)
+  let clock, audio, updates = 0
   const active = tick => tick >= input.firstTick && tick <= input.frames - 2
   const digest = async data => {
     const hash = await crypto.subtle.digest('SHA-256', data)
     return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,'0')).join('')
   }
 
-  // Only Go logic observes the fixed clock. Both runtimes start at the same epoch.
+  // Go logic observes the fixed clock. Both runtimes start at the same epoch.
   const now = () => 1700000000000000000n + BigInt(Math.round(updates * 1e9 * input.fixedTimestep))
   for (const key of ['instantiate','instantiateStreaming']) {
     const instantiate = WebAssembly[key]
@@ -107,9 +108,49 @@ window.installFixedReplay = function (input) {
   }
 
   return {
-    advance() { updates++ }, state, draw,
+    advance() { audio = mix(++updates) }, state, draw,
     async result() {
-      return {clock, updates, frames:await Promise.all(frames), states:await Promise.all(states)}
+      return {clock, audio, updates, frames:await Promise.all(frames), states:await Promise.all(states)}
     }
+  }
+}
+
+// Godot plays samples via AudioBufferSourceNode. The browser normally fires
+// "ended" on device time, which drifts during framebuffer readback. On the
+// silent correctness page only, advance those sources on the replay clock.
+// Godot still loads and decodes buffers, sets pitch, and handles completion,
+// pause, restart and looping. No browser audio hooks are used for FPS.
+function fixedAudioClock(step) {
+  const active = new Map()
+  let now = 0, started = 0, ended = 0
+  window.AudioContext = class extends window.AudioContext {
+    get currentTime() { return now }
+    createBufferSource() {
+      const node = super.createBufferSource()
+      node.start = (when = 0, offset = 0, duration = Infinity) => {
+        const length = node.loop ? Infinity : Math.max(0, node.buffer.duration - offset)
+        active.set(node, {time: Math.max(when, now), left: Math.min(length, duration), stop: Infinity})
+        started++
+      }
+      node.stop = (when = 0) => {
+        const track = active.get(node)
+        if (track) track.stop = when
+      }
+      return node
+    }
+  }
+  return tick => {
+    now = tick * step
+    for (const [node, track] of Array.from(active)) {
+      if (track.time < now) {
+        track.left -= (now - track.time) * node.playbackRate.value
+        track.time = now
+      }
+      if (track.left > 1e-9 && track.stop > now) continue
+      active.delete(node)
+      ended++
+      node.dispatchEvent(new Event('ended'))
+    }
+    return {started, ended, active: active.size}
   }
 }

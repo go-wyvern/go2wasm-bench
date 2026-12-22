@@ -31,6 +31,13 @@ def matches(report, game, measurements):
         fixed = row["fixed"]
         if fixed["clock"] != backend or fixed["updates"] != replay["frames"]:
             raise ValueError("fixed logic clock did not cover the replay")
+        audio = fixed["audio"]
+        if (any(type(audio[k]) is not int or audio[k] < 0 for k in ("started", "ended", "active"))
+                or audio["started"] != audio["ended"] + audio["active"]):
+            raise ValueError("invalid fixed audio timeline")
+        if reference is not None and audio != reference["audio"]:
+            print(game["id"], "audio playback counts differ")
+            return False
         for field in ("frames", "states"):
             series = fixed[field]
             if ([item[0] for item in series] != ticks or

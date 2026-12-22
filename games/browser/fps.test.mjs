@@ -469,3 +469,31 @@ test('FPS filters use unrounded paired values and a strict high-FPS exception', 
   assert.equal(check(54.9999, 52), false)
   assert.equal(check(60, null), null)
 })
+
+test('only the fixed clock advances decoded samples and fires their ended events', () => {
+  class AudioContext {
+    createBufferSource() {
+      return Object.assign(new EventTarget(), {buffer:{duration:1}, playbackRate:{value:1}})
+    }
+  }
+  const window = { AudioContext }
+  const mix = runInNewContext(readFileSync(new URL('./fixed-replay.js', import.meta.url), 'utf8') +
+    '\nfixedAudioClock(1/60)', {window, Event})
+  const context = new window.AudioContext()
+  const sample = context.createBufferSource()
+  const done = []
+  sample.addEventListener('ended', () => done.push(context.currentTime))
+  sample.start(0.25, 0.25)
+  mix(30)
+  sample.playbackRate.value = 2
+  assert.equal(mix(44).ended, 0)
+  assert.equal(mix(45).ended, 1)
+  const loop = context.createBufferSource()
+  loop.loop = true
+  loop.start()
+  assert.equal(mix(180).active, 1)
+  loop.stop()
+  assert.equal(mix(181).ended, 2)
+  assert.deepEqual(done, [0.75])
+  assert.equal(new AudioContext().createBufferSource().start, undefined)
+})

@@ -229,12 +229,16 @@ class PublicationTests(unittest.TestCase):
         game = self.games[0]
         results = {}
         for key in ("ixgo", "go2wasm"):
-            fixed = dict(clock=key, updates=11, frames=[[t, "a"*64, True] for t in range(5,10)],
+            fixed = dict(clock=key, updates=11, audio=dict(started=1, ended=1, active=0),
+                         frames=[[t, "a"*64, True] for t in range(5,10)],
                          states=[[t, "b"*64] for t in range(5,10)])
             row = dict(id="1", status="ok", input=game["replay"], guestSHA256=game["wasmSHA256"], fixed=fixed)
             results[key] = dict(protocol="spx-fixed-correctness-v1", games=[row], engineSHA256="e"*64,
                                 ispxSHA256=self.report["hosts"][key]["sha256"])
         self.assertTrue(check_replay.matches(self.report, game, results))
+        fixed["audio"] = dict(started=1, ended=0, active=1)
+        self.assertFalse(check_replay.matches(self.report, game, results))
+        fixed["audio"] = dict(started=1, ended=1, active=0)
         for field in ("frames", "states"):
             series = fixed[field]
             original = series[1][1]
