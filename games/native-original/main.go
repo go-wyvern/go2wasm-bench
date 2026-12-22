@@ -13,8 +13,6 @@ import (
 	"github.com/go-wyvern/go2wasm/compiler"
 )
 
-const controlPath = "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control"
-
 func main() {
 	host := flag.String("host", "", "path to the go2wasm Host built by SPX")
 	guestDir := flag.String("guests", "", "directory containing raw <id>.go game sources")
@@ -65,7 +63,7 @@ func buildGuests(output, guestDir, one string) error {
 		if err != nil {
 			return err
 		}
-		files := map[string][]byte{"xgo_autogen.go": source, "go2wasm_entry.go": GuestEntry()}
+		files := map[string][]byte{"xgo_autogen.go": source}
 		started := time.Now()
 		guest, err := compiler.New().CompileGuest(files, host)
 		if err != nil {
@@ -78,8 +76,4 @@ func buildGuests(output, guestDir, one string) error {
 		fmt.Fprintf(os.Stderr, "original guest id=%s goBytes=%d wasmBytes=%d elapsed=%s\n", id, len(source), len(guest), time.Since(started))
 	}
 	return nil
-}
-
-func GuestEntry() []byte {
-	return []byte("package main\nimport control \"" + controlPath + "\"\nfunc Go2WasmStart(){ if err:=control.Start(main); err!=nil { panic(err) } }\n")
 }

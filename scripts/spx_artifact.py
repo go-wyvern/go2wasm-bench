@@ -35,7 +35,8 @@ def reports(root):
         try:
             report = json.loads(path.read_text())
             provenance = report.get("provenance", {})
-            if provenance.get("architecture") != ARCHITECTURE:
+            if (provenance.get("architecture") != ARCHITECTURE
+                    or report.get("browserCompile", {}).get("protocol") != "paired-ispx-v1"):
                 continue
             compiler = report.get("go2wasm", path.stem)
             run = report.get("runtimeConfig", {}).get("runId")
@@ -49,7 +50,7 @@ def reports(root):
 def select(root):
     candidates = list(reports(root))
     if not candidates:
-        raise SystemExit("no verified original-SPX report is available; refusing the legacy adapter artifact")
+        raise SystemExit("no verified paired SPX Host measurements are available")
     path, report = max(candidates, key=lambda item: (
         int(report_time(item[1])), item[1]["runtimeConfig"]["runId"]))
     return {"report": str(path), "compiler": report["go2wasm"],
@@ -127,6 +128,12 @@ def verify(selection, build):
         raise ValueError("selected report has no successful go2wasm Host")
     check_file(host, host_record, "ispx.wasm")
     files = provenance.get("artifactFiles", {})
+    timing = report.get("browserCompile", {})
+    if (timing.get("protocol") != "paired-ispx-v1"
+            or timing.get("compilerSHA256") != host_record["sha256"]
+            or "ixgo/wasm_exec.js" not in files or "ixgo/ispx.wasm" not in files
+            or timing.get("ixgoHostSHA256") != files["ixgo/ispx.wasm"]["sha256"]):
+        raise ValueError("timed SPX Hosts differ from the selected build")
     for name, record in files.items():
         path = build / name
         if not path.is_file():

@@ -19,17 +19,8 @@ build() (
     git -C "$compiler" worktree add -q --detach "$dir/sdk" "$sha"
     mkdir "$dir/web"
     cp -R "$work/web/." "$dir/web/"
-    cd games
-    cp go.mod "$dir/go.mod"
-    cp go.sum "$dir/go.sum"
-    export GOFLAGS="-modfile=$dir/go.mod"
-    go mod edit -replace="github.com/go-wyvern/go2wasm=$dir/sdk"
-    sh runner/build.sh "$dir/build" --native
-    go run -tags go2wasm_wide . -manifest "$SPX_MANIFEST" -host "$dir/build/ispx-lite.wasm" \
-        -xbp "$work/xbp" -out "$dir/build" > "$work/results/$label-build.json"
-    test -s "$dir/build/$PROJECT.wasm"
-    cp "$dir/build/ispx-lite.wasm" "$dir/web/ispx.wasm"
-    cp "$dir/build/"{native,javascript}.js "$dir/web/"
+    bash games/native-original/build-project.sh "$dir/sdk" "$work" "$dir/build" "$PROJECT" "$work/results/$label-build.json"
+    cp "$dir/build/"{ispx.wasm,native.js,javascript.js} "$dir/web/"
 )
 build A "$BASELINE"
 build B "$CANDIDATE"
@@ -60,10 +51,16 @@ print(f"A `{report['BASELINE']}` → B `{report['CANDIDATE']}`\n")
 print("| Player | Three runs (FPS) | Median FPS | UPS | P90 frame ms | Update ms/frame | Objects/frame | B/frame | GC cycles | GC ms |")
 print("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|")
 for label in ['A','B','ixgo']:
+    if label != 'ixgo':
+        build = json.loads((root/f'{label}-build.json').read_text())
+        if build['go2wasm'] != report['BASELINE' if label == 'A' else 'CANDIDATE'] or report.setdefault('spxSHA', build['spxSHA']) != build['spxSHA']:
+            raise ValueError('Mismatched build revision')
     samples = []
     for i in range(1,4):
         result = json.loads((root/f'{label}-{i}.json').read_text())
         row, = result['games']
+        if label != 'ixgo' and (result['ispxSHA256'] != build['hostSHA256'] or row['guestSHA256'] != build['games'][0]['wasmSHA256']):
+            raise ValueError('Mismatched Host or Guest')
         if row['id']!=report['PROJECT'] or row['status']!='ok' or row['buffer']!=[480,360] or row['maxFPS']!=90:
             raise ValueError(f"{label}-{i} failed verification: {row['status']}")
         for key, value in [('input',row['input']), ('chrome', result['chrome']), ('engine',result['engineSHA256'])]:

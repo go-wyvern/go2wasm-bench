@@ -7,6 +7,8 @@ const {on} = require('node:events')
 const {pathToFileURL} = require('node:url')
 const {Worker, isMainThread, parentPort} = require('node:worker_threads')
 const play = path.resolve(process.argv[2])
+const one = process.argv[3]
+if (one !== undefined && !/^\d+$/.test(one)) throw Error('Expected a numeric game ID')
 const file = name => path.join(play, name)
 const read = name => fs.readFileSync(file(name))
 
@@ -65,16 +67,19 @@ async function verify() {
     // A failed project must not poison the next one in a reusable Worker.
     worker.postMessage({id:'invalid', scripts:'{', indexes:{}})
     assert((await receive('invalid')).error)
-    // The layer count in 976295365 exceeds int32. The frontend must preserve
-    // the desktop source until the guest adapter lowers the layer operation.
-    for (const id of ['257','30746682','976295365','257']) {
+    // The layer count in 976295365 exceeds int32. Verify the 64-bit host
+    // and the desktop compiler produce identical guests.
+    for (const id of one ? Array(4).fill(one) : ['257','30746682','976295365','257']) {
       const {scripts, indexes, guest} = project(id)
       worker.postMessage({id, scripts, indexes})
       for (const step of ['xgo','scene','wasm']) await receive(id, step)
       const result = await receive(id)
       assert.ifError(result.error)
       assert(WebAssembly.validate(result.guest))
-      const script = contract(await WebAssembly.compile(result.guest))
+      const module = await WebAssembly.compile(result.guest)
+      assert(WebAssembly.Module.exports(module).some(e => e.kind === 'global' && e.name === '__go2wasm_main'),
+        'Missing guest main handle for '+id)
+      const script = contract(module)
       assert.equal(script.kind, 'guest')
       for (const key of ['version','groupSize','path','id']) assert.equal(script[key], host[key])
       assert(guest.equals(result.guest), 'Worker output differs from the released guest '+id)
@@ -86,19 +91,18 @@ async function verify() {
   }
 
   const {initializeOriginalHost} = await import(pathToFileURL(file('original-host.js')))
-  const {scripts, indexes, guest} = project('257')
+  const {scripts, indexes, guest} = project(one || '257')
   const source = Object.fromEntries(Object.entries(JSON.parse(scripts)).map(([k,v]) => [k, Buffer.from(v)]))
   for (const module of [full, lite]) {
     delete global.ispx_build
-    await initializeOriginalHost(module)
-    assert(global.ispx_host.memory instanceof WebAssembly.Memory)
-    assert(global.ispx_host.__indirect_function_table instanceof WebAssembly.Table)
+    const {exports} = await initializeOriginalHost(module)
+    assert(exports.memory instanceof WebAssembly.Memory)
+    assert(exports.__indirect_function_table instanceof WebAssembly.Table)
     assert.equal(global.ispx_compile, undefined)
     const result = global.ispx_build({...source, ...indexes})
     assert.ifError(result)
     // Bundled Wasm takes priority, even when project sources are invalid.
     assert.ifError(global.ispx_build({...indexes, 'main.spx': Buffer.from('?'), 'game.wasm': guest}))
-    assert.equal(global.ispx_guest_updates, 0)
   }
   console.log('Verified direct source build and full/lite guest loading')
 }

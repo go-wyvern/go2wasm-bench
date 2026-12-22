@@ -6,7 +6,7 @@ export async function loadCompilers(signal) {
     if (!response.ok) throw Error(name + ' HTTP ' + response.status)
     return WebAssembly.compileStreaming(response)
   }
-  const [go2wasm, ixgo] = await Promise.all([load('ispx.wasm'), load('ixcompiler.wasm')])
+  const [go2wasm, ixgo] = await Promise.all([load('ispx.wasm'), load('ixgo/ispx.wasm')])
   return {go2wasm, ixgo}
 }
 
@@ -34,38 +34,50 @@ async function digest(bytes) {
 }
 
 const round = ms => Math.round(ms * 1000) / 1000
-export async function compareProject(modules, {scripts, indexes}, {signal, progress, offset=0} = {}) {
+export async function comparePair(modules, {scripts, indexes}, {signal, progress, offset=0} = {}) {
+  progress?.('XGo → Go')
+  const {bytes:source, ms} = await build(modules.go2wasm, 'xgo', {scripts}, signal)
+  if (!source?.byteLength) throw Error('XGo emitted no Go source')
+  const pair = {}
+  // Alternate who goes first. There is no concurrent compilation or gameplay.
+  for (const stage of offset%2 ? ['go2wasm','ixgo'] : ['ixgo','go2wasm']) {
+    progress?.(stage === 'ixgo' ? 'Go → interp' : 'Go → Wasm')
+    const input = stage === 'ixgo' ? {source} : {source,indexes}
+    pair[stage] = await build(modules[stage], stage, input, signal)
+  }
+  const {ixgo, go2wasm: wasm} = pair
+  if (!WebAssembly.validate(wasm.bytes)) throw Error('Invalid game.wasm')
+  const info = {goBytes:source.length,goSHA256:await digest(source),
+    wasmBytes:wasm.bytes.length,wasmSHA256:await digest(wasm.bytes)}
+  const sample = {
+    xgoMs:round(ms),
+    ixgoPrepareMs:round(ixgo.setup), ixgoMs:round(ixgo.ms), ixgoTotalMs:round(ixgo.setup+ixgo.ms),
+    wasmPrepareMs:round(wasm.setup), wasmMs:round(wasm.ms), wasmTotalMs:round(wasm.setup+wasm.ms)
+  }
+  if (Object.values(sample).some(v => !(Number.isFinite(v) && v > 0))) throw Error('Incomplete timings')
+  return {info, sample}
+}
+
+// The archive starts a new Chrome process for each pair. The on-device
+// comparison runs the same three pairs in the user's current browser.
+export async function collectPairs(run) {
   const samples = []
   let identity
   for (let i = 0; i < 3; i++) {
-    progress?.(i+1, 'XGo → Go')
-    const {bytes:source, ms} = await build(modules.go2wasm, 'xgo', {scripts}, signal)
-    if (!source?.byteLength) throw Error('XGo emitted no Go source')
-    const pair = {}
-    // Alternate who goes first. There is no concurrent compilation or gameplay.
-    for (const stage of (i+offset)%2 ? ['go2wasm','ixgo'] : ['ixgo','go2wasm']) {
-      progress?.(i+1, stage === 'ixgo' ? 'Go → interp' : 'Go → Wasm')
-      const input = stage === 'ixgo' ? {source} : {source,indexes}
-      pair[stage] = await build(modules[stage], stage, input, signal)
-    }
-    const {ixgo, go2wasm: wasm} = pair
-    if (!WebAssembly.validate(wasm.bytes)) throw Error('Invalid game.wasm')
-    const info = {goBytes:source.length,goSHA256:await digest(source),
-      wasmBytes:wasm.bytes.length,wasmSHA256:await digest(wasm.bytes)}
+    const {info, sample} = await run(i)
     if (identity && (identity.goSHA256 !== info.goSHA256 || identity.wasmSHA256 !== info.wasmSHA256)) {
       throw Error('Non-deterministic compiler output')
     }
     identity = info
-    const sample = {xgoMs:round(ms), ixgoTotalMs:round(ixgo.setup+ixgo.ms),
-      wasmTotalMs:round((wasm.setup ?? 0)+wasm.ms)}
-    if (wasm.setup != null) {
-      sample.ixgoMs = round(ixgo.ms)
-      sample.wasmMs = round(wasm.ms)
-    }
-    if (Object.values(sample).some(v => !(Number.isFinite(v) && v > 0))) throw Error('Incomplete timings')
     samples.push(sample)
   }
   const medians = Object.fromEntries(Object.keys(samples[0]).map(k =>
     [k, samples.map(s=>s[k]).sort((a,b)=>a-b)[1]]))
   return {...identity,...medians,samples}
+}
+
+export function compareProject(modules, input, {signal, progress, offset=0} = {}) {
+  return collectPairs(i => comparePair(modules, input, {
+    signal, offset:offset+i, progress:step => progress?.(i+1, step)
+  }))
 }

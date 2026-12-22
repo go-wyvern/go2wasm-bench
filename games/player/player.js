@@ -14,7 +14,7 @@ if (embedded) {
 function syncDemo() {
   if (!embedded || !game || document.fullscreenElement) return
   window.parent.postMessage({
-    type:'spx-player', game:game.id, live, height:Math.ceil(document.body.getBoundingClientRect().height)
+    type:'spx-player', game:game.id, commit:game.compilerSHA, live, height:Math.ceil(document.body.getBoundingClientRect().height)
   }, location.origin)
 }
 
@@ -121,22 +121,11 @@ function clearStats() {
   $('ups').textContent = $('fps').textContent = $('avg').textContent = $('startup').textContent = '—'
   for (const id of ['area','line']) $(id).removeAttribute('d')
   if (live) {
-    for (const id of ['guestSize','xgoTime','sceneTime','compileTime','goTotal']) $(id).textContent = '—'
+    for (const id of ['guestSize','waitTime','xgoTime','sceneTime','compileTime','goTotal']) $(id).textContent = '—'
     $('guestSize').removeAttribute('title')
-    showTarget()
+    $('method').textContent = t('Setup starts on page load. Go → Wasm measures compilation only.',
+      '打开页面即开始准备。Go → Wasm 仅统计编译耗时。')
   }
-}
-
-function showTarget(ms) {
-  const method = $('method')
-  const goal = t('After setup ≤ 200 ms', '依赖就绪后 ≤ 200 ms')
-  method.removeAttribute('data-met')
-  if (ms == null) {
-    method.textContent = goal
-    return
-  }
-  method.dataset.met = String(ms <= 200)
-  method.textContent = goal + ' · ' + (ms <= 200 ? t('Met','达标') : t('Over','未达标'))
 }
 
 function linked(ok) {
@@ -241,9 +230,11 @@ async function assembleProject(run, input, host) {
   if (!contents['assets/index.json']) throw Error('Missing SPX scene')
   let guest = source
   if (host.worker) {
-    stage('compile', t('Preparing packages','准备依赖'))
+    stage('compile', t('Preparing compiler','准备编译器'))
+    const waitStart = performance.now()
     const deps = await host.worker.ready
     signal.throwIfAborted()
+    $('waitTime').textContent = duration(performance.now() - waitStart)
     const warm = host.uses++ > 0
     if (warm) $('readyTime').textContent = $('depsTime').textContent = t('Reused','复用')
     const indexes = Object.fromEntries(Object.entries(contents).filter(([name]) => name.endsWith('/index.json')))
@@ -259,7 +250,6 @@ async function assembleProject(run, input, host) {
       } else if (step === 'wasm') {
         $('compileTime').textContent = duration(ms)
         $('goTotal').textContent = duration(ms + (warm ? 0 : deps))
-        showTarget(ms)
         stage('compile',t('✓ Ready','✓ 就绪'),true)
       }
     })
@@ -326,8 +316,6 @@ async function launch() {
     $('message').textContent = t('Connecting host and guest…', '正在连接宿主和游戏模块…')
     await win.initGame(files)
     if (session !== run) return
-    // buildGuest verifies both imports before setting the guest counter.
-    if (win.ispx_guest_updates !== 0 || win.ispx_guest_error) throw Error('Guest initialization failed')
     linked(true)
     $('message').textContent = t('Waiting for the first frame…','正在等待首帧…')
     // SPX replaces gdspx_dispatch during startGame. Hook the installed
@@ -393,7 +381,7 @@ $('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullsc
 // playback build and must never overwrite one half of a comparison.
 function renderPair(row, origin) {
   $('sampleOrigin').textContent = origin
-  for (const field of ['ixgoTotalMs','wasmTotalMs','ixgoMs','wasmMs']) {
+  for (const field of ['ixgoTotalMs','wasmTotalMs','ixgoMs','wasmMs','ixgoPrepareMs','wasmPrepareMs']) {
     $(field).textContent = duration(row?.[field])
   }
   $('pairedXgo').textContent = duration(row?.xgoMs)
@@ -456,10 +444,12 @@ function configure(data) {
   $('catalog').href = docs+'showcase.html?game='+game.id
   $('project').href = 'https://scratch.mit.edu/projects/'+game.id+'/'
   $('lab').href = 'lab.html?game='+game.id
-  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'#game-history'
+  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=total#game-history'
   const record = data.benchmark
+  const scope = record?.protocol === 'paired-ispx-v1' ?
+    t('First build · 3 fresh launches','首次编译 · 3 次独立启动') : t('Legacy · 3 runs','历史口径 · 3 轮')
   renderPair(game.comparison, record && game.comparison ?
-    record.browser+' · '+t('3-run median','3 次中位数')+' · go2wasm '+record.go2wasm.slice(0,7) :
+    record.browser+' · '+scope+' · go2wasm '+(game.compilerSHA || record.go2wasm).slice(0,7) :
     t('No matching browser record yet.','暂无匹配的浏览器记录。'))
   $('compareHere').onclick = () => compareHere(data.liveCommit)
   $('gameID').textContent = '#'+game.id
@@ -510,7 +500,6 @@ function configure(data) {
     if (!live) {
       size('guestSize', game.wasmBytes)
       $('compileTime').textContent = '—'
-      $('method').removeAttribute('data-met')
       $('method').textContent = t('Precompiled. This run skips compilation.', '直接加载预编译的游戏，本次跳过编译。')
     }
     display('idle')

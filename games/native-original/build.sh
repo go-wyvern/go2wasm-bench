@@ -4,7 +4,20 @@ here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 out=${1:?pass an existing output directory}
 spx=${GO2WASM_SPX_DIR:?set GO2WASM_SPX_DIR to the pinned go-wyvern/spx checkout}
 compiler=${GO2WASM_COMPILER_DIR:?set GO2WASM_COMPILER_DIR to the go2wasm checkout being tested}
-sh "$spx/cmd/ispx/go2wasm/build.sh" "$out"
+(
+    if [ "${GO2WASM_RUNNER_BENCH:-}" = 1 ]; then
+        # Only the benchmark build adds the compiler timing callbacks.
+        stage=$(mktemp -d)
+        trap 'rm -rf "$stage"' EXIT
+        mkdir -p "$stage/cmd" "$stage/pkg"
+        cp -R "$spx/cmd/ispx" "$stage/cmd/"
+        cp -R "$spx/pkg/ispx" "$stage/pkg/"
+        cp "$here/instrumentation/timing.go" "$stage/pkg/ispx/"
+        spx=$stage
+        export SPX_ISPX_TAGS=ispx_bench
+    fi
+    node "$here/build-host.cjs" "$spx/cmd/ispx/build.sh" "$out"
+)
 if [ "$#" -ge 2 ]; then
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT

@@ -37,6 +37,8 @@ def summarize(folder, run):
                 if fixed:
                     checks["replay"] = row["input"]
                 if name == "go2wasm":
+                    if raw["ispxSHA256"] != build["hostSHA256"] or row["guestSHA256"] != game["wasmSHA256"]:
+                        raise ValueError("control used a different Host or Guest")
                     checks.update(guestSHA256=row["guestSHA256"], hostSHA256=raw["ispxSHA256"])
                 for key, value in checks.items():
                     if out.setdefault(key, value) != value:

@@ -35,12 +35,21 @@ def validate_builds(report):
     bench = report.get("browserCompile")
     if bench is None:  # Historical snapshots have only sizes and runtime observations.
         return
-    if (bench.get("protocol") != "paired-workers-v1" or bench.get("runs") != 3
+    protocol = bench.get("protocol")
+    paired_hosts = protocol == "paired-ispx-v1"
+    ixgo_hash = "ixgoHostSHA256" if paired_hosts else "ixcompilerSHA256"
+    if (protocol not in ("paired-workers-v1", "paired-workers-v2", "paired-ispx-v1") or bench.get("runs") != 3
             or bench["runs"] != report["runs"] or not bench["browser"].startswith("Chrome ")
             or any(bench[k] != report[k] for k in ("go2wasm", "ixgo", "spx"))
-            or not all(re.fullmatch("[a-f0-9]{64}", bench[k])
-                       for k in ("compilerSHA256", "ixcompilerSHA256"))):
+            or not all(re.fullmatch("[a-f0-9]{64}", bench.get(k, ""))
+                       for k in ("compilerSHA256", ixgo_hash))):
         raise ValueError("incompatible browser benchmark")
+    if paired_hosts and "provenance" in report:
+        provenance = report["provenance"]
+        ixgo = provenance.get("artifactFiles", {}).get("ixgo/ispx.wasm", {})
+        if (ixgo.get("sha256") != bench[ixgo_hash]
+                or provenance.get("host", {}).get("sha256") != bench["compilerSHA256"]):
+            raise ValueError("browser compilation used different SPX Hosts")
     rows = report["games"]
     if [g["id"] for g in bench["games"]] != [g["id"] for g in rows]:
         raise ValueError("expected one browser build per game in manifest order")
@@ -51,14 +60,21 @@ def validate_builds(report):
             raise ValueError("browser inputs or output differ for " + g["id"])
         samples = row["samples"]
         metrics = {"xgoMs", "ixgoTotalMs", "wasmTotalMs"}
-        if "ixgoMs" in row or "wasmMs" in row:
+        if paired_hosts or protocol == "paired-workers-v2":
+            metrics.update(("ixgoMs", "wasmMs", "ixgoPrepareMs", "wasmPrepareMs"))
+        elif "ixgoMs" in row or "wasmMs" in row:
             metrics.update(("ixgoMs", "wasmMs"))
-        if len(samples) != bench["runs"] or any(set(s) != metrics for s in samples):
+        if not metrics.issubset(row) or len(samples) != bench["runs"] or any(set(s) != metrics for s in samples):
             raise ValueError("incomplete browser measurements")
         for s in samples:
             if (not all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in s.values())
                     or any(s.get(k + "Ms", 0) > s[k + "TotalMs"] for k in ("ixgo", "wasm"))):
                 raise ValueError("invalid build duration")
+            # Each field is rounded to 0.001 ms after adding raw durations.
+            if (paired_hosts or protocol == "paired-workers-v2") and any(
+                    abs(s[k + "PrepareMs"] + s[k + "Ms"] - s[k + "TotalMs"]) > 0.001001
+                    for k in ("ixgo", "wasm")):
+                raise ValueError("build total differs from setup + compile")
         for key in metrics:
             if row[key] != median(s[key] for s in samples):
                 raise ValueError(f"{g['id']}: wrong browser median for {key}")

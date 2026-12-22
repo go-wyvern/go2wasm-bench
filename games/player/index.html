@@ -139,13 +139,16 @@
           <h3><svg><use href="#cube"/></svg>GUEST<a id="scripts" hidden download data-zh="下载源码">Download source</a></h3>
           <div class="row"><span class="filename">game.wasm</span><b id="guestSize">—</b></div>
           <div id="liveMetrics" hidden>
-            <div class="row metric"><span data-zh="编译器加载与初始化">Compiler setup</span><b id="readyTime">—</b></div>
-            <div class="row metric"><span data-zh="固定依赖预编译">Shared packages</span><b id="depsTime">—</b></div>
+            <div class="row metric"><span data-zh="加载 Host">Host loading</span><b id="readyTime">—</b></div>
+            <div class="row metric"><span data-zh="编译器准备">Compiler setup</span><b id="depsTime">—</b></div>
+            <div class="row metric"><span data-zh="等待编译器就绪">Wait for compiler</span><b id="waitTime">—</b></div>
             <div class="row metric"><span>XGo → Go</span><b id="xgoTime">—</b></div>
             <div class="row metric"><span data-zh="场景准备">Scene setup</span><b id="sceneTime">—</b></div>
           </div>
-          <div id="liveBackend" class="row metric" hidden><span>Go → Wasm</span><b id="compileTime">—</b></div>
-          <div class="row metric total"><span data-zh="Go → Wasm（含依赖）">Incl. packages</span><b id="goTotal">—</b></div>
+          <div id="liveBackend" hidden>
+            <div class="row metric"><span data-zh="准备 + 编译">Setup + compile</span><b id="goTotal">—</b></div>
+            <div class="row metric total"><span>Go → Wasm</span><b id="compileTime">—</b></div>
+          </div>
           <p id="method"></p>
         </div>
         <div class="timing">
@@ -164,16 +167,17 @@
       </div>
       <table>
         <thead><tr><th scope="col" data-zh="同一份 Go 源码">Same Go source</th>
-          <th scope="col" data-zh="含依赖">Including setup</th>
-          <th scope="col" data-zh="依赖就绪后">After setup</th></tr></thead>
+          <th scope="col" data-zh="纯编译">Compile</th>
+          <th scope="col" data-zh="准备">Setup</th>
+          <th scope="col" data-zh="准备 + 编译">Setup + compile</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><span>ixgo</span> Go → interp</th><td id="ixgoTotalMs">—</td><td id="ixgoMs">—</td></tr>
-          <tr><th scope="row"><span>go2wasm</span> Go → Wasm</th><td id="wasmTotalMs">—</td><td id="wasmMs">—</td></tr>
+          <tr><th scope="row"><span>ixgo</span> Go → interp</th><td id="ixgoMs">—</td><td id="ixgoPrepareMs">—</td><td id="ixgoTotalMs">—</td></tr>
+          <tr><th scope="row"><span>go2wasm</span> Go → Wasm</th><td id="wasmMs">—</td><td id="wasmPrepareMs">—</td><td id="wasmTotalMs">—</td></tr>
         </tbody>
       </table>
       <div class="row note">
         <p><span data-zh="共享前端">Shared front end</span> · XGo → Go <b id="pairedXgo">—</b></p>
-        <p data-zh="表中均不含前端转换、下载和 Worker 启动时间。">Excludes XGo, downloads and Worker startup.</p>
+        <p data-zh="每列分别取中位数，合计先逐轮相加。不含 XGo 转换、模块加载和 Worker 启动。">Each column shows its own median. Totals are added per run. Excludes XGo, module loading and Worker startup.</p>
       </div>
       <p role="status" id="compareProgress"></p>
     </section>

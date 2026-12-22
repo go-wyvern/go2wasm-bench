@@ -16,15 +16,15 @@ from browser_builds import HEAP_FIELDS, check_heap, check_material_pixels, valid
 MANIFEST = Path(__file__).resolve().parents[1] / "corpus" / "manifest.csv"
 ORIGINAL = "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
 SPX_REVISION = Path(__file__).with_name("spx-revision").read_text().strip()
+IXGO_SPX_REVISION = Path(__file__).with_name("ixgo-spx-revision").read_text().strip()
 ORIGINAL_ARCHITECTURE = "original-spx-host-guest-v1"
 ORIGINAL_HOST_PACKAGES = frozenset({
     "github.com/goplus/spx/v4",
     "github.com/goplus/spx/v4/pkg/scratchcompat",
-    "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control",
 })
 ORIGINAL_ARTIFACT_FILES = frozenset({
     "native.js", "javascript.js", "compiler.worker.js", "compare.js",
-    "compare.worker.js", "original-host.js", "ixcompiler.wasm", "compiler_exec.js",
+    "compare.worker.js", "original-host.js", "ixgo/ispx.wasm", "ixgo/wasm_exec.js",
 })
 
 
@@ -66,8 +66,12 @@ def original_provenance(compiled, build, bench_sha=None):
             or not re.fullmatch("[a-f0-9]{40}", SPX_REVISION)
             or provenance.get("spxSHA") != SPX_REVISION
             or provenance.get("spxRepository") != "go-wyvern/spx"
+            or provenance.get("ixgoSpxRepository") != "goplus/spx"
+            or provenance.get("ixgoSpxSHA") != IXGO_SPX_REVISION
+            or provenance.get("ixgoBuildPath") != "cmd/ispx/build.sh --base"
+            or provenance.get("ixgoGoVersion") != "go1.26.5"
             or provenance.get("spxVersion") != "v4.0.4"
-            or provenance.get("hostBuildPath") != "cmd/ispx/go2wasm/build.sh"
+            or provenance.get("hostBuildPath") != "cmd/ispx/build.sh --go2wasm"
             or set(provenance.get("hostPackages", [])) != ORIGINAL_HOST_PACKAGES
             or set(provenance.get("hostBuildTags", [])) != {"go2wasm_wide", "ispx_bench"}
             or not positive(provenance.get("hostCompileMS"))
@@ -88,11 +92,10 @@ def original_provenance(compiled, build, bench_sha=None):
             if guest != {"bytes": game.get("wasmBytes"), "sha256": game.get("wasmSHA256")}:
                 raise ValueError(f"{game['id']}: Guest differs from build provenance")
     files = provenance.get("artifactFiles", {})
-    if not isinstance(files, dict) or not ORIGINAL_ARTIFACT_FILES <= files.keys():
+    if not isinstance(files, dict) or files.keys() != ORIGINAL_ARTIFACT_FILES:
         raise ValueError("original-SPX build provenance is missing runtime artifacts")
     for name, expected in files.items():
-        if (not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", name)
-                or artifact(build / name) != expected):
+        if artifact(build / name) != expected:
             raise ValueError("original-SPX runtime artifact differs from build provenance: " + str(name))
     return dict(provenance)
 
@@ -106,7 +109,10 @@ def runtime(row, compiled, replacement):
         return {"status": status}
     if compiled != "ok":
         raise ValueError(f"{row['id']}: runtime success without a successful build")
-    counters = ["frames", "updates"] + (["guestUpdates"] if replacement else [])
+    counters = ["frames", "updates"]
+    # Archived reports can include the old dispatcher counter.
+    if replacement and "guestUpdates" in row:
+        counters.append("guestUpdates")
     if (any(type(row[k]) is not int or row[k] <= 0 for k in counters)
             or row["maxFPS"] != 90 or not positive(row["elapsedMs"]) or not positive(row["fps"])
             or not math.isclose(row["fps"], 1000 * row["frames"] / row["elapsedMs"],
@@ -137,10 +143,7 @@ def runtime(row, compiled, replacement):
         steps = row["updates"]
         if (not replay or steps != row["lastTick"] - row["firstDraw"]
                 or count > steps or len(samples) != steps or not all(map(positive, samples))
-                # The original Host dispatches two observable guest updates
-                # around an engine tick, so its diagnostic can legitimately
-                # report two guest updates per logical step.
-                or (replacement and not count <= row["guestUpdates"] <= steps * 2)
+                or ("guestUpdates" in row and not count <= row["guestUpdates"] <= steps * 2)
                 or not positive(duration) or not math.isclose(sum(samples), duration, abs_tol=0.01)
                 or not math.isclose(row["logicHz"], 1000 * steps / duration)
                 or not math.isclose(row["simulationSpeed"], row["logicHz"] * replay["fixedTimestep"])):

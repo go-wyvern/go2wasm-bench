@@ -236,15 +236,6 @@ footer{padding:15px 0 40px}
   .commit-plots th:first-child{width:72px}
 }
 
-@media(min-width:1100px){
-  .commit-plots{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .commit-plots section:nth-child(n){padding:18px 14px 16px;border-left:1px solid var(--line)}
-  .commit-plots section:nth-child(-n+3) h3{min-height:3.2em}
-  .commit-plots :is(#suite-host,#suite-guest,#suite-average,#suite-allocs,#suite-alloc-bytes,#suite-gc-time,#history-host,#history-average,#history-allocs,#history-alloc-bytes,#history-gc-time) td{font-size:12px;padding-inline:2px}
-  .commit-plots section:nth-child(3n+1){border-left:0;padding-left:0}
-  .commit-plots section:nth-child(3n){padding-right:0}
-}
-
 .frame-cost,.control-study{margin:18px 0;padding:18px 20px;border:1px solid var(--line);border-radius:12px}
 .frame-cost{background:var(--paper)}
 .frame-heading{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap}
@@ -328,3 +319,11 @@ footer{padding:15px 0 40px}
   #game-deltas th,#game-deltas td{padding-inline:2px}
   #game-deltas th{font-size:11px}
 }
+
+#game-timings summary,.diagnostics summary{cursor:pointer;font-weight:600;margin:14px 0 10px}
+#game-timings .scroll{max-height:320px;margin:12px 0 20px}
+#game-timings th{position:sticky;top:0;z-index:1;background:var(--paper)}
+#game-timings td{font-variant-numeric:tabular-nums;white-space:nowrap}
+#game-timings td small{display:block}
+.history-options label[hidden],.diagnostics[hidden]{display:none}
+@media(max-width:820px){#games .filters label select{display:block;width:100%;margin-top:5px}}

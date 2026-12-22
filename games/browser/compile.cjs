@@ -15,7 +15,7 @@ if (!output || !/^[a-f0-9]{40}$/.test(revision)) {
 const chrome = process.env.CHROME_PATH || (process.platform === 'linux' ? '/usr/bin/google-chrome' :
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 const sha256 = b => createHash('sha256').update(b).digest('hex')
-const files = new Map(['ispx.wasm','ixcompiler.wasm','compiler_exec.js','javascript.js','compare.js','compare.worker.js','original-host.js']
+const files = new Map(['ispx.wasm','ixgo/ispx.wasm','ixgo/wasm_exec.js','javascript.js','compare.js','compare.worker.js','original-host.js']
   .map(name=>['/'+name,fs.readFileSync(path.join(build,name))]))
 const {unzipSync} = require(path.resolve(web,'fflate.js'))
 const manifest = process.env.SPX_MANIFEST || path.resolve(__dirname,'../../corpus/manifest.csv')
@@ -31,46 +31,54 @@ const server = http.createServer((req,res)=>{
   res.end(files.get(req.url))
 })
 
-async function main() {
-  server.listen(0,'127.0.0.1')
-  await once(server,'listening')
+// A new Worker resets Go state but can still reuse optimized Wasm code.
+// Each archived sample measures the first game build in a fresh process.
+async function firstCompile(report, scripts, indexes, offset) {
   const browser = await chromium.launch({executablePath:chrome,headless:true,chromiumSandbox:true})
   try {
+    const version = 'Chrome '+browser.version()
+    if (report.browser) assert.equal(version,report.browser)
+    report.browser = version
     const page = await browser.newPage()
     await page.goto('http://127.0.0.1:'+server.address().port+'/')
-    await page.evaluate(async()=>{
-      const {loadCompilers,compareProject} = await import('./compare.js')
-      const modules = await loadCompilers()
-      window.compare = (scripts,indexes,offset)=>compareProject(modules,{
+    return await page.evaluate(async ({scripts,indexes,offset}) => {
+      const {loadCompilers,comparePair} = await import('./compare.js')
+      return comparePair(await loadCompilers(), {
         scripts,indexes:Object.fromEntries(Object.entries(indexes).map(([k,v])=>[k,new TextEncoder().encode(v)]))
       },{offset})
-    })
-    const report = {
-      protocol:'paired-workers-v1', go2wasm:revision, ixgo:'v1.2.6', spx:'v4.0.4',
-      browser:'Chrome '+browser.version(), harnessPlatform:process.platform+'/'+process.arch, headless:true,
-      compilerSHA256:sha256(files.get('/ispx.wasm')), ixcompilerSHA256:sha256(files.get('/ixcompiler.wasm')),
-      measuredAt:new Date().toISOString(), runs:3, games:[]
-    }
-    for (const [offset,id] of ids.entries()) {
-      const entries = unzipSync(fs.readFileSync(path.join(corpus,id+'.xbp')), {
-        filter: entry => entry.name.endsWith('.spx') || entry.name.endsWith('/index.json')
-      })
-      const scripts = {}, indexes = {}
-      for (const [name,bytes] of Object.entries(entries)) {
-        if (/^[^/\\]+\.spx$/.test(name)) scripts[name] = Buffer.from(bytes).toString()
-        if (name.startsWith('assets/') && name.endsWith('/index.json')) indexes[name] = Buffer.from(bytes).toString()
-      }
-      assert(scripts['main.spx'] && indexes['assets/index.json'], 'Incomplete project '+id)
-      const row = await page.evaluate(args=>window.compare(...args),[JSON.stringify(scripts),indexes,offset])
-      const expected = fs.readFileSync(path.join(build,id+'.wasm'))
-      assert.equal(row.wasmSHA256,sha256(expected), 'Browser guest mismatch for '+id)
-      report.games.push({id,...row})
-      console.log(id,row.ixgoTotalMs,row.wasmTotalMs,row.ixgoMs,row.wasmMs)
-      fs.writeFileSync(output+'.partial',JSON.stringify(report,null,2)+'\n')
-    }
-    fs.renameSync(output+'.partial',output)
+    },{scripts,indexes,offset})
   } finally {
     await browser.close()
   }
+}
+
+async function main() {
+  const {collectPairs} = await import('../player/compare.js')
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const report = {
+    protocol:'paired-ispx-v1', go2wasm:revision, ixgo:'v1.2.6', spx:'v4.0.4',
+    harnessPlatform:process.platform+'/'+process.arch, headless:true,
+    compilerSHA256:sha256(files.get('/ispx.wasm')), ixgoHostSHA256:sha256(files.get('/ixgo/ispx.wasm')),
+    measuredAt:new Date().toISOString(), runs:3, games:[]
+  }
+  for (const [offset,id] of ids.entries()) {
+    const entries = unzipSync(fs.readFileSync(path.join(corpus,id+'.xbp')), {
+      filter: entry => entry.name.endsWith('.spx') || entry.name.endsWith('/index.json')
+    })
+    const scripts = {}, indexes = {}
+    for (const [name,bytes] of Object.entries(entries)) {
+      if (/^[^/\\]+\.spx$/.test(name)) scripts[name] = Buffer.from(bytes).toString()
+      if (name.startsWith('assets/') && name.endsWith('/index.json')) indexes[name] = Buffer.from(bytes).toString()
+    }
+    assert(scripts['main.spx'] && indexes['assets/index.json'], 'Incomplete project '+id)
+    const row = await collectPairs(i => firstCompile(report, JSON.stringify(scripts), indexes, offset+i))
+    const expected = fs.readFileSync(path.join(build,id+'.wasm'))
+    assert.equal(row.wasmSHA256,sha256(expected), 'Browser guest mismatch for '+id)
+    report.games.push({id,...row})
+    console.log(id,row.ixgoTotalMs,row.wasmTotalMs,row.ixgoMs,row.wasmMs)
+    fs.writeFileSync(output+'.partial',JSON.stringify(report,null,2)+'\n')
+  }
+  fs.renameSync(output+'.partial',output)
 }
 main().catch(err=>{console.error(err);process.exitCode=1}).finally(()=>server.close())

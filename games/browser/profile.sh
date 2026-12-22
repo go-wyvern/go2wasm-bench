@@ -13,10 +13,9 @@ for round in 1 2 3; do
             web="$work/web"
             if [[ $player == go2wasm ]]; then
                 web="$work/guest"
-                args+=(--guest-dir "$work/build")
-                if [[ -f "$web/native.js" ]]; then args+=(--native); fi
+                args+=(--native --guest-dir "$work/build")
             fi
-            if [[ $mode != replay ]]; then args+=("--$mode"); fi
+            if [[ $mode == replay ]]; then args+=(--auto --hz 60); else args+=("--$mode"); fi
             file="$work/results/$round-$mode-$player.json"
             node games/browser/measure.cjs "$web" "$work/xbp" "$file" 30746682 "${args[@]}"
             python3 - "$file" "$round" "$mode" "$player" <<'PY' | tee -a "$report"

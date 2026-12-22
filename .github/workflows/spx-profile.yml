@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       compiler:
-        description: Full SHA of an archived go2wasm revision (defaults to games/go.mod)
+        description: Full SHA of an archived go2wasm revision (defaults to current main)
         type: string
         required: false
 
@@ -18,12 +18,33 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/go2wasm
+          ref: main
+          fetch-depth: 0
+          path: compiler
+          persist-credentials: false
+      - name: Read the pinned SPX runner revision
+        id: spx
+        run: |
+          revision=$(cat games/spx-revision)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/spx
+          ref: ${{ steps.spx.outputs.revision }}
+          path: spx
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version: '1.26.0'
           cache-dependency-path: |
             games/go.sum
-            games/runner/go.sum
+            spx/go.sum
+            spx/cmd/ispx/go.sum
+            compiler/go.sum
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -38,31 +59,24 @@ jobs:
           curl -fsSL --retry 4 https://github.com/goplus/spx/releases/download/v4.0.4/spx_web.zip -o spx_web.zip
           echo "335d3112ec3257294f194e06489f9a3c10bfae336d44129ca9ac2e3d58285a17  spx_web.zip" | sha256sum -c -
           unzip -q spx_web.zip -d web
-      - name: Select archived compiler for this experiment
-        if: inputs.compiler != ''
-        working-directory: games
+      - name: Build the selected player and guest
         env:
           COMPILER: ${{ inputs.compiler }}
-        run: |
-          [[ "$COMPILER" =~ ^[0-9a-f]{40}$ ]]
-          test -f "../data/runner-games/$COMPILER.json"
-          go get "github.com/go-wyvern/go2wasm@$COMPILER"
-      - name: Build the selected player and guest
-        working-directory: games
+          GO2WASM_SPX_DIR: ${{ github.workspace }}/spx
         run: |
           work="$RUNNER_TEMP/probe"
           mkdir "$work/results"
-          go run -tags go2wasm_wide . -manifest "$work/manifest.csv" -xbp "$work/xbp" -out "$work/build" > "$work/results/build.json"
-          cp -R "$work/web" "$work/guest"
-          sdk=$(go list -m -f '{{.Dir}}' github.com/go-wyvern/go2wasm)
-          if test -f "$sdk/compiler/compile.go" && grep -q 'const EmbedPrefix' "$sdk/compiler/compile.go"; then
-            sh runner/build.sh "$work/build" --native
-            cp "$work/build/ispx-lite.wasm" "$work/guest/ispx.wasm"
-            cp "$work/build/"{native,javascript}.js "$work/guest/"
+          if [[ -z "$COMPILER" ]]; then
+            COMPILER=$(git -C compiler rev-parse HEAD)
           else
-            sh runner/build.sh "$work/build" --legacy
-            cp "$work/build/ispx.wasm" "$work/guest/"
+            [[ "$COMPILER" =~ ^[0-9a-f]{40}$ ]]
+            test -f "data/runner-games/$COMPILER.json"
           fi
+          git -C compiler merge-base --is-ancestor "$COMPILER" HEAD
+          git -C compiler worktree add -q --detach "$work/sdk" "$COMPILER"
+          bash games/native-original/build-project.sh "$work/sdk" "$work" "$work/build" 30746682 "$work/results/build.json"
+          cp -R "$work/web" "$work/guest"
+          cp "$work/build/"{ispx.wasm,native.js,javascript.js} "$work/guest/"
       - name: Alternate both players on the same machine
         run: |
           work="$RUNNER_TEMP/probe"

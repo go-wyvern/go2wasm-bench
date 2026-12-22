@@ -70,9 +70,7 @@ func measureGuests(hostPath, sources, output, one string, checkSize bool) error 
 			return err
 		}
 		row := guestMeasurement{ID: id, GoBytes: len(source), GoSHA256: fmt.Sprintf("%x", sha256.Sum256(source))}
-		// Keep the exact generated input and its denominator. The protocol
-		// entry is a distinct file, accounted for in the emitted Wasm bytes.
-		files := map[string][]byte{"xgo_autogen.go": source, "go2wasm_entry.go": GuestEntry()}
+		files := map[string][]byte{"xgo_autogen.go": source}
 		started = time.Now()
 		cold, coldErr := compiler.New().CompileGuest(files, host)
 		row.ColdMS = float64(time.Since(started)) / float64(time.Millisecond)

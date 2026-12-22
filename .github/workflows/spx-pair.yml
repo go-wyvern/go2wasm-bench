@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      GO2WASM_SPX_DIR: ${{ github.workspace }}/spx
       PROJECT: ${{ inputs.project }}
       BASELINE: ${{ inputs.baseline }}
       CANDIDATE: ${{ inputs.candidate }}
@@ -39,12 +40,26 @@ jobs:
           fetch-depth: 0
           path: compiler
           persist-credentials: false
+      - name: Read the pinned SPX runner revision
+        id: spx
+        run: |
+          revision=$(cat games/spx-revision)
+          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: go-wyvern/spx
+          ref: ${{ steps.spx.outputs.revision }}
+          path: spx
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version: '1.26.0'
           cache-dependency-path: |
             compiler/go.sum
             games/go.sum
+            spx/go.sum
+            spx/cmd/ispx/go.sum
       - uses: actions/setup-node@v6
         with:
           node-version: '24'

@@ -70,6 +70,4 @@ cp "$here/../webcompiler/"*.go bench/webcompiler/
 unset GOOS GOARCH
 (cd bench/webcompiler && go run gen.go "$spx")
 (cd bench && go run -tags go2wasm_wide ./native -runner .. -lite "$out/ispx-lite.wasm" -o "$out/ispx.wasm")
-# Only the ixgo comparison worker uses the Go toolchain's JavaScript glue.
-cp -f "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/compiler_exec.js"
 cp "$here"/../player/loader.js "$here"/../player/compiler.worker.js "$here"/../player/compare.js "$here"/../player/compare.worker.js "$out/"

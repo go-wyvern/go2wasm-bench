@@ -125,13 +125,9 @@ aside p,.metric{font-size:14px;line-height:1.55;color:var(--text);margin-top:9px
 #compileTime{font-size:16px;color:var(--blue)}
 #scripts{margin-left:auto;font:550 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0}
 #scripts:hover{text-decoration:underline}
-#liveMetrics:not([hidden]) .metric,#liveMetrics:not([hidden])+.metric{margin-top:8px}
-#liveMetrics[hidden]~.total{display:none}
-#liveMetrics .metric:nth-child(1),#liveMetrics .metric:nth-child(2),#liveMetrics .metric:nth-child(4),.metric.total{font-weight:400;color:var(--text)}
+#liveMetrics .metric,#liveBackend .metric{margin-top:8px}
+#liveMetrics .metric:not(:has(#xgoTime)),#liveBackend .metric:not(.total){font-weight:400;color:var(--text)}
 #xgoTime{color:var(--blue);font-size:16px}
-.metric.total{margin-top:6px}
-#method[data-met=true]{color:#087057}
-#method[data-met=false]{color:#9e5007}
 aside:has(#liveMetrics:not([hidden]))>div{padding-block:16px}
 .timing h2{font-size:15px}
 #linked[data-ok]{color:#087057;font-weight:600;display:flex;align-items:center;gap:6px}
@@ -223,7 +219,7 @@ footer a{gap:4px}
 .comparison button:enabled:hover{background:#e6eeff}
 .comparison table{margin-top:15px;width:100%;border-collapse:collapse;font-size:14px}
 .comparison th,.comparison td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line)}
-.comparison tr>:first-child{text-align:left;width:43%}
+.comparison tr>:first-child{text-align:left;width:34%}
 .comparison thead{background:var(--wash);color:var(--text)}
 .comparison th{font-weight:550}
 .comparison tbody span{display:inline-block;width:95px;font-weight:700}

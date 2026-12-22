@@ -49,12 +49,18 @@ jobs:
           elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
             exit 0
           fi
+          # CI and the longer SPX run finish independently. Archive either
+          # result immediately, but publish only one coherent compiler snapshot.
+          compiler=$(jq -er '.sha' public/api/latest.json)
+          if ! jq -e --arg sha "$compiler" '
+            .go2wasm == $sha and .browserCompile.go2wasm == $sha and
+            .browserCompile.protocol == "paired-ispx-v1" and
+            .provenance.architecture == "original-spx-host-guest-v1"
+          ' public/api/games.json >/dev/null; then
+            echo "Waiting for matching Go and SPX measurements for $compiler" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo 'publish=true' >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-go@v7
-        if: steps.save.outputs.publish == 'true'
-        with:
-          go-version-file: games/go.mod
-          cache-dependency-path: games/go.sum
       - name: Restore the Favorite guest modules, sources and assets
         if: steps.save.outputs.publish == 'true'
         env:
@@ -77,10 +83,13 @@ jobs:
           mkdir -p "$work/payload"
           selection=$(python3 -B scripts/spx_artifact.py select .)
           compiler=$(printf '%s' "$selection" | jq -r .compiler)
+          test "$compiler" = "$(jq -er '.sha' public/api/latest.json)"
           python3 -B scripts/spx_artifact.py download "$selection" "$work/payload"
           python3 -B scripts/spx_artifact.py verify "$selection" "$work/payload/build"
           python3 -B games/restore.py "$bundles" "$work/xbp"
           python3 -B games/static.py --install-player public/play "$compiler" "$work/payload/build"
+          cmp "$work/payload/build/ixgo/ispx.wasm" public/play/ixgo/ispx.wasm
+          cmp "$work/payload/build/ixgo/wasm_exec.js" public/play/ixgo/wasm_exec.js
           (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/scripts.sha256")
       - uses: actions/setup-node@v6
         if: steps.save.outputs.publish == 'true'
@@ -89,7 +98,6 @@ jobs:
       - name: Verify live builds against released guests
         if: steps.save.outputs.publish == 'true'
         run: |
-          sh games/ixcompiler/build.sh public/play
           python3 -B games/sources.py install "$RUNNER_TEMP/favorite/scripts.zip" public/play
           node games/webcompiler/verify.cjs public/play
       - uses: actions/upload-pages-artifact@v5

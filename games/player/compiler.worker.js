@@ -6,13 +6,12 @@ let active
 globalThis.progress = (step, ms) => postMessage({id: active, step, ms: step === 'ready' ? ms - started : ms})
 
 self.onmessage = async ({data}) => {
-    const {module, id, scripts} = data
+  const {module, id, scripts} = data
   try {
     if (module) {
-      const {initializeOriginalHost, compilerResult} = await import('./original-host.js')
-      await initializeOriginalHost(module)
-      progress('ready', performance.now())
-      progress('deps', compilerResult(self.go2wasm_prepare_bench()))
+      const {prepareCompiler} = await import('./original-host.js')
+      const setup = await prepareCompiler(module, () => progress('ready', performance.now()))
+      progress('deps', setup)
       return
     }
     active = id

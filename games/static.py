@@ -11,6 +11,7 @@ import zipfile
 
 from prepare import INDEX, MANIFEST, configure
 from serve import WEB_FILES, local_file
+from session import forward_guest
 
 SUFFIXES = {".json", ".png", ".svg", ".ttf", ".otf", ".wav", ".mp3"}
 
@@ -49,11 +50,7 @@ def build_static(web, xbp, build, output, ids):
         src = local_file(build if name == "ispx.wasm" else web, name)
         shutil.copyfile(src, output / name)
     player = output / "game.js"
-    old = """path.endsWith('.json')"""
-    js = player.read_text()
-    if js.count(old) != 1:
-        raise ValueError("Expected SPX 4.0.4 game.js")
-    player.write_text(js.replace(old, old + ' || path === "game.wasm"'))
+    player.write_text(forward_guest(player.read_text(encoding="utf-8")), encoding="utf-8")
     shutil.copyfile(Path(__file__).parent / "adapter" / "LICENSE.spx", output / "LICENSE.spx")
     (output / "NOTICE.txt").write_text(
         "SPX Web runtime 4.0.4, https://github.com/goplus/spx (Apache-2.0).\n"
@@ -146,24 +143,33 @@ def player_catalog(player, commit, data):
     bench = report.get("browserCompile") or {}
     trusted = (recorded.get("status") == "ok" and recorded.get("bytes") == len(host)
                and recorded.get("sha256") == hashlib.sha256(host).hexdigest()
-               and bench.get("protocol") == "paired-workers-v1"
+               and bench.get("protocol") in ("paired-workers-v1", "paired-workers-v2", "paired-ispx-v1")
                and bench.get("go2wasm") == report.get("go2wasm") and bench.get("runs") == 3)
+    if trusted and bench["protocol"] == "paired-ispx-v1":
+        reference = player / "ixgo/ispx.wasm"
+        trusted = (reference.is_file() and bench.get("compilerSHA256") == recorded["sha256"]
+                   and bench.get("ixgoHostSHA256") == hashlib.sha256(reference.read_bytes()).hexdigest())
     timings = {g["id"]: g for g in bench["games"]} if trusted else {}
     games = []
     for key, (size, digest) in check_player(player).items():
         game = dict(id=key, wasmBytes=size, wasmSHA256=digest)
         row = timings.get(key, {})
         if row.get("wasmBytes") == size and row.get("wasmSHA256") == digest:
+            game["compilerSHA"] = bench["go2wasm"]
             game["comparison"] = {k: row[k] for k in
-                                  ("xgoMs", "ixgoTotalMs", "wasmTotalMs", "ixgoMs", "wasmMs") if k in row}
+                                  ("xgoMs", "ixgoTotalMs", "wasmTotalMs", "ixgoMs", "wasmMs",
+                                   "ixgoPrepareMs", "wasmPrepareMs") if k in row}
         games.append(game)
     result = dict(commit=commit, hostBytes=len(host), games=games)
     if trusted:
         source = report.get("provenance", {})
         if source.get("spxSHA"):
-            result.update(spxSHA=source["spxSHA"], benchSHA=source["benchSHA"],
-                          runId=report["runtimeConfig"]["runId"])
-        result["benchmark"] = {k: bench[k] for k in ("go2wasm", "browser", "ixgo", "runs")}
+            result.update(spxSHA=source["spxSHA"], benchSHA=source["benchSHA"])
+            if source.get("ixgoSpxSHA"):
+                result["ixgoSpxSHA"] = source["ixgoSpxSHA"]
+            if report.get("runtimeConfig", {}).get("runId"):
+                result["runId"] = report["runtimeConfig"]["runId"]
+        result["benchmark"] = {k: bench[k] for k in ("go2wasm", "browser", "ixgo", "runs", "protocol")}
     return result
 
 
@@ -181,12 +187,13 @@ def install_player(player, commit, build=None):
             bundle(new, path, local_file(build, key + ".wasm"))
             check_bundle(new)
             new.replace(path)
-        for name in ("ispx.wasm", "javascript.js", "native.js", "compiler_exec.js",
+        for name in ("ispx.wasm", "javascript.js", "native.js", "ixgo/ispx.wasm", "ixgo/wasm_exec.js",
                      "compiler.worker.js", "compare.js", "compare.worker.js", "original-host.js"):
             source = build / name
             # Historical builds do not have the original-host helper. New
             # original-SPX artifacts include it and are checked before install.
             if source.is_file():
+                (player / name).parent.mkdir(exist_ok=True)
                 shutil.copyfile(source, player / name)
         # The original Host is also valid for the precompiled player. Keep the
         # historical URL so existing pages and bookmarks continue to work.

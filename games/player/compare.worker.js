@@ -3,32 +3,20 @@
 self.onmessage = async ({data}) => {
   try {
     const {module, stage, input} = data
-    self.source = input.source
+    const {initializeOriginalHost, prepareCompiler, compileIXGo, compilerResult} = await import('./original-host.js')
+    let result
     if (stage === 'ixgo') {
-      // The independent ixgo control is compiled by the Go toolchain.
-      importScripts('compiler_exec.js')
-      self.onSource = ready => queueMicrotask(ready)
-      const go = new Go()
-      await go.run(await WebAssembly.instantiate(module, go.importObject))
-    } else {
-      const {initializeOriginalHost, compilerResult} = await import('./original-host.js')
+      result = await compileIXGo(module, input.source)
+    } else if (stage === 'xgo') {
       await initializeOriginalHost(module)
-      if (stage === 'xgo') {
-        const result = compilerResult(self.go2wasm_transpile_bench(input.scripts))
-        self.source = result.source
-        self.elapsed = result.elapsedMS
-      } else {
-        self.setupMs = compilerResult(self.go2wasm_prepare_bench())
-        const result = compilerResult(self.go2wasm_compile_bench(input.source))
-        self.guest = result.wasm
-        self.elapsed = result.compileMS
-      }
-    }
-    if (self.buildError) throw Error(self.buildError)
-    if (!(self.elapsed > 0)) throw Error('Missing build time')
-    const result = {ms: self.elapsed, setup: self.setupMs}
-    if (stage === 'xgo') result.bytes = self.source
-    if (stage === 'go2wasm') result.bytes = self.guest
+      const {source, elapsedMS} = compilerResult(self.go2wasm_transpile_bench(input.scripts))
+      result = {ms:elapsedMS, bytes:source}
+    } else if (stage === 'go2wasm') {
+      const setup = await prepareCompiler(module)
+      const {wasm, compileMS} = compilerResult(self.go2wasm_compile_bench(input.source))
+      result = {setup, ms:compileMS, bytes:wasm}
+    } else throw Error('Unknown stage '+stage)
+    if (!(result.ms > 0)) throw Error('Missing build time')
     postMessage(result, result.bytes ? [result.bytes.buffer] : [])
   } catch (err) {
     postMessage({error: err.message || String(err)})

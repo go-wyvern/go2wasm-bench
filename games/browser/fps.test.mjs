@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
-import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes } from '../../site/games.js'
+import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory } from '../../site/games.js'
 import { compareGame } from '../../site/compare-games.js'
 import { gameNames } from '../../site/game-names.js'
 import { monitorFrames } from '../player/fps.js'
@@ -82,13 +82,11 @@ function fixture(onUpdate) {
   }
   const win = {
     document: { getElementById: () => ({getContext: () => gl}) },
-    ispx_guest_updates: 0,
     gdspx_dispatch(event) { return event }
   }
   const frames = []
   const cleanup = monitorFrames(win, time => frames.push(time), onUpdate)
   function tick() {
-    win.ispx_guest_updates++
     assert.equal(win.gdspx_dispatch('OnEngineUpdate'), 'OnEngineUpdate')
   }
   return { gl, win, tick, frames, cleanup }
@@ -109,7 +107,7 @@ test('count completed updates independently of canvas submissions', () => {
   assert.equal(updates, 2)
 })
 
-test('only count output with a new engine update and guest tick', () => {
+test('only count output after a completed engine update', () => {
   const {gl, win, tick, frames} = fixture()
   assert.equal(gl.drawArrays(), gl)
   tick()
@@ -120,7 +118,7 @@ test('only count output with a new engine update and guest tick', () => {
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, {})
   gl.blitFramebuffer()
   gl.drawArrays()
-  win.gdspx_dispatch('OnEngineUpdate')
+  win.gdspx_dispatch('Other')
   gl.drawArrays()
   assert.equal(frames.length, 1)
   tick()
@@ -129,16 +127,16 @@ test('only count output with a new engine update and guest tick', () => {
   assert.ok(frames[1] >= frames[0])
 })
 
-test('ignore hidden or failed frames and restore methods on disposal', () => {
+test('ignore hidden or context-lost frames and restore methods on disposal', () => {
   const {gl, win, tick, frames, cleanup} = fixture()
   win.document.hidden = true
   tick()
   gl.drawArrays()
   win.document.hidden = false
-  win.ispx_guest_error = true
+  gl.isContextLost = () => true
   tick()
   gl.drawArrays()
-  win.ispx_guest_error = false
+  gl.isContextLost = () => false
   tick()
   gl.drawArrays()
   assert.equal(frames.length, 1)
@@ -412,4 +410,22 @@ test('per-game differences keep both engine gaps separate from compiler changes'
   const ids = readFileSync(new URL('../../corpus/manifest.csv',import.meta.url),'utf8')
     .trim().split(/\r?\n/).map(row=>row.split(',')).filter(row=>row[1]==='favorite').map(row=>row[0])
   for (const id of ids) assert.ok(gameNames[id]?.[0] && gameNames[id][1],id)
+})
+
+
+test('per-game browser history keeps paired totals, setup and the exact compiler commit', () => {
+  const archived = {go2wasm:'a'.repeat(40),games:[{id:'1', wasmMs:9999}]}
+  const first = {go2wasm:'b'.repeat(40),games:[{id:'1'}],browserCompile:{
+    protocol:'paired-ispx-v1',games:[{id:'1',wasmMs:40,wasmPrepareMs:10,wasmTotalMs:51,
+      ixgoMs:70,ixgoPrepareMs:35,ixgoTotalMs:102,xgoMs:12}]
+  }}
+  const reports = [archived,first]
+  const view = (ready) => timingHistory(reports,reports.map(r=>gameRows(r,ready,'replay')[0]),'1',
+    {t:en=>en,revision:sha=>sha,runLink:()=>'',table:(_,rows)=>JSON.stringify(rows)})
+  const html = view(true)
+  assert.equal(view(false),html)
+  assert.ok(html.indexOf(first.go2wasm)<html.indexOf(archived.go2wasm))
+  assert.match(html,/"10.00","40.00","51.00","35.00","70.00","102.00"/)
+  assert.match(html,/tag fail.*50.0%/)
+  assert.doesNotMatch(html,/9999/)
 })

@@ -66,6 +66,35 @@ async function saveGuest(page, game) {
   console.log('Verified Chrome Worker output',game,bytes.length,'bytes')
 }
 
+// Run inside the runner frame, where the stock GameRunner owns the instance.
+// Observe real engine callbacks without requiring counters in the SPX bridge.
+async function waitForPlayback(page, selector) {
+  const frame = await (await page.waitForSelector(selector)).contentFrame()
+  await frame.waitForFunction(() => {
+    if (typeof gameRunner === 'undefined' || !gameRunner?.gameLifecycle || gameRunner.gameLifecycle.completed) return false
+    const host = gameRunner.logicWasmInstance?.exports
+    return host?.memory instanceof WebAssembly.Memory &&
+      host.__indirect_function_table instanceof WebAssembly.Table && typeof gdspx_dispatch === 'function'
+  })
+  await frame.evaluate(() => new Promise((resolve, reject) => {
+    const dispatch = window.gdspx_dispatch
+    let updates = 0
+    const timer = setTimeout(() => finish(new Error('No SPX updates')), 30000)
+    function finish(err) {
+      clearTimeout(timer)
+      if (window.gdspx_dispatch === observe) window.gdspx_dispatch = dispatch
+      if (err) reject(err)
+      else resolve()
+    }
+    function observe(event, ...args) {
+      const result = dispatch.call(this, event, ...args)
+      if (event === 'OnEngineUpdate' && ++updates === 3) finish()
+      return result
+    }
+    window.gdspx_dispatch = observe
+  }))
+}
+
 async function check(browser, live) {
   const page = await browser.newPage({viewport:{width:1400,height:1000}})
   if (live && liveDir) await page.addInitScript(observeCompiler)
@@ -107,11 +136,11 @@ async function check(browser, live) {
     })
     await page.waitForFunction(() => {
       const state = document.querySelector('#player').dataset.state
-      const win = document.querySelector('#screen iframe')?.contentWindow
-      if (state === 'error' || win?.ispx_guest_error) throw Error(document.querySelector('#message').textContent || 'Guest failed')
-      return state === 'playing' && win?.ispx_guest_updates >= 3
+      if (state === 'error') throw Error(document.querySelector('#message').textContent || 'Game failed')
+      return state === 'playing'
     }, undefined, {timeout:180000})
-    const {current,timings,native} = await page.evaluate(() => {
+    await waitForPlayback(page, '#screen iframe')
+    const {current,timings} = await page.evaluate(() => {
       const win = document.querySelector('#screen iframe').contentWindow
       const current = [performance.timeOrigin,win.performance.timeOrigin]
       const timings = Object.fromEntries(['startup','readyTime','xgoTime','compileTime']
@@ -121,12 +150,8 @@ async function check(browser, live) {
         if (document.getElementById(id).value !== 100) throw Error(id+' incomplete')
       }
       if (!done('engineStatus') || !done('hostStatus')) throw Error('Missing SPX setup progress')
-      const host = win.ispx_host
-      const native = host?.memory instanceof win.WebAssembly.Memory &&
-        host.__indirect_function_table instanceof win.WebAssembly.Table
-      return {current,timings,native}
+      return {current,timings}
     })
-    assert(native, mode+' mode needs a direct host')
     assert.equal(count('host.wasm'),0)
     if (step === 'cold') session = current
     if (step === 'switch' || step === 'back') {
@@ -146,7 +171,7 @@ async function check(browser, live) {
       assert.equal(count(name),1,name+' must load once, including reload')
       assert.match(requests.find(u=>u.pathname==='/play/'+name).searchParams.get('v'),/^[a-f0-9]{64}$/)
     }
-    for (const name of ['go.wasm.exec.js','compiler.wasm','compiler_exec.js','ixcompiler.wasm',live?'ispx-lite.wasm':'ispx.wasm']) assert.equal(count(name),0,name)
+    for (const name of ['go.wasm.exec.js','compiler.wasm','ixgo/wasm_exec.js','ixgo/ispx.wasm',live?'ispx-lite.wasm':'ispx.wasm']) assert.equal(count(name),0,name)
     assert(count('games/'+game+'.zip')>0)
     assert(count('games/'+game+(live?'.json':'.wasm'))>0)
     assert.equal(count('games/'+game+(live?'.wasm':'.json')),0)
@@ -161,10 +186,7 @@ async function checkLab(browser) {
   page.on('pageerror', e => errors.push(e.message))
   await page.goto('http://127.0.0.1:'+server.address().port+'/play/lab.html?game=30746682')
   await page.locator('#startGameBtn').click({timeout:60000})
-  await page.waitForFunction(() => {
-    const win = document.getElementById('runnerFrame').contentWindow
-    return win.ispx_host?.memory instanceof win.WebAssembly.Memory && win.ispx_guest_updates >= 3
-  })
+  await waitForPlayback(page, '#runnerFrame')
   assert.deepEqual(errors,[])
   console.log('Verified capture lab with a direct application host')
   await page.close()

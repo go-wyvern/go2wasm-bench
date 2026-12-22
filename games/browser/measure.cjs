@@ -7,6 +7,7 @@ const http = require('node:http')
 const path = require('node:path')
 const { once } = require('node:events')
 const { createHash } = require('node:crypto')
+const { execFileSync } = require('node:child_process')
 
 const { parseArgs } = require('node:util')
 const { positionals, values } = parseArgs({ allowPositionals: true, options: {
@@ -47,7 +48,7 @@ function inspect(file) {
   return { sha: sha256(bytes), size: bytes.length }
 }
 
-// Keep the release constant across both players, including the JS loader and engine.
+// Verify the complete stock release before preparing the go2wasm runner.
 const files = [
   'capture.js', 'engine.apple-touch-icon.png', 'engine.audio.position.worklet.js',
   'engine.audio.worklet.js', 'engine.icon.png', 'engine.js', 'engine.png', 'engine.wasm',
@@ -70,21 +71,24 @@ if (values.native) {
   if (!guestDir && !values.source) throw Error('--native requires --guest-dir or --source')
   for (const file of ['javascript.js', 'native.js']) release[file] = inspect(path.join(runtime, file))
 }
-if (values.source) {
-  for (const file of ['loader.js', 'compiler.worker.js']) release[file] = inspect(path.join(runtime, file))
-}
 const host = values.native ? ispx : guestDir && inspect(path.join(guestDir, 'host.wasm'))
+// Apply the same game.js filter as Pages once, before starting Chrome.
+const gameJS = values.native && execFileSync('python3', [
+  path.join(__dirname, '../session.py'), path.join(runtime, 'game.js')
+])
 
-// Preserve the stock .spx/.json filter in GameRunner.buildGame. Serve a new archive
-// from memory only. Only the guest travels in the JSON file.
+// The SPX Web loader accepts a binary game.wasm in the project archive.
+// Keep the original XBP and the release on disk unchanged.
 function prepare(id) {
   const { unzipSync, zipSync } = require(path.resolve(runtime, 'fflate.js'))
   const data = unzipSync(fs.readFileSync(path.join(corpus, id + '.xbp')))
-  if (Object.hasOwn(data, 'go2wasm.json')) throw new Error('Reserved archive entry')
+  if (Object.hasOwn(data, 'game.wasm') || Object.hasOwn(data, 'go2wasm.json')) throw Error('Reserved archive entry')
   const guest = fs.readFileSync(path.join(guestDir, id + '.wasm'))
-  data['go2wasm.json'] = Buffer.from(JSON.stringify({
-    guest: guest.toString('base64')
-  }))
+  if (values.native) data['game.wasm'] = guest
+  else {
+    // Historical scene-adapter runs used the unmodified JSON-only loader.
+    data['go2wasm.json'] = Buffer.from(JSON.stringify({guest: guest.toString('base64')}))
+  }
   return { archive: zipSync(data, { level: 0 }), guestBytes: guest.length, guestSHA256: sha256(guest) }
 }
 
@@ -99,24 +103,24 @@ const serve = http.createServer((req, res) => {
       req.headers.host !== '127.0.0.1:' + serve.address().port ||
       !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return res.writeHead(404).end()
   const file = name === 'game.zip' ? path.join(corpus, selected + '.xbp') : path.join(runtime, name)
-  const archive = name === 'game.zip' && prepared?.archive
+  const override = name === 'game.js' ? gameJS : name === 'game.zip' && prepared?.archive
   const stat = fs.statSync(file, { throwIfNoEntry: false })
   if (!stat?.isFile()) return res.writeHead(404).end()
   res.writeHead(200, {
-    'Content-Type': mime[path.extname(name)], 'Content-Length': archive?.length ?? stat.size,
+    'Content-Type': mime[path.extname(name)], 'Content-Length': override?.length ?? stat.size,
     'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
     'Content-Security-Policy': "connect-src 'self' blob: data:",
     'Cache-Control': 'no-store'
   })
-  if (archive) return res.end(archive)
+  if (override) return res.end(override)
   const stream = fs.createReadStream(file)
   stream.on('error', () => res.destroy())
   res.on('close', () => stream.destroy())
   stream.pipe(res)
 })
 
-// Executed entirely inside the official runner. No edits to the game or the runtime files.
-async function measure({ gameId, warmupMs, windowMs, replacement, replay, capture, pointer, replayTimeout }) {
+// Executed inside the release runner. The source archives and release stay intact on disk.
+async function measure({ gameId, warmupMs, windowMs, native, source, replay, capture, pointer, replayTimeout }) {
   const pause = ms => new Promise(r => setTimeout(r, ms))
   const canvas = document.getElementById('game-canvas')
   // Keep normal SPX timing for this separate control. Deliver the same
@@ -174,7 +178,30 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
     const { maxFPS } = JSON.parse(new TextDecoder().decode(contents['assets/index.json']))
     if (maxFPS !== 90) return { status: 'invalid_fps_setting' }
     phase = 'build_error'
-    await initGame(files)
+    if (native) {
+      // Verify the actual bytes delivered to the stock build entry point
+      // before timing playback. Direct source builds run inside ispx.wasm.
+      const name = source ? 'main.spx' : 'game.wasm'
+      const expected = contents[name]
+      const build = window.ispx_build
+      let built = false
+      window.ispx_build = project => {
+        const input = project[name]
+        if (!input || (source && project['game.wasm']) || input.length !== expected?.length ||
+            !input.every((byte, i) => byte === expected[i])) throw Error('Unexpected SPX build input')
+        const result = build(project)
+        built = result == null
+        return result
+      }
+      try {
+        await initGame(files)
+      } finally {
+        window.ispx_build = build
+      }
+      if (!built) return { status: 'build_error' }
+    } else {
+      await initGame(files)
+    }
     phase = 'start_error'
     await startGame(replay ? {input:{mode:'replay', data:replay.data, captureKey:null}} : undefined)
     phase = 'runtime_error'
@@ -182,9 +209,9 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
     // Only sample at the two accepted draw boundaries. This includes all
     // Go work between draws and excludes warm-up and the final frozen frame.
     let heapStart, heapEnd, readHeap
-    if (replay && replacement && window.ispx_host?.memory) {
+    const memory = gameRunner.logicWasmInstance?.exports?.memory
+    if (replay && native && memory) {
       const {readHeapStats} = await import(new URL('/javascript.js', location.href).href)
-      const memory = window.ispx_host.memory
       // Older native hosts have allocation counters but no pause clock.
       readHeap = readHeapStats ? () => readHeapStats(memory) : () => {
         const data = new DataView(memory.buffer)
@@ -210,7 +237,6 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
     let lastUpdate, lastLogicTick, probeStart, probeEnd
     const progress = {}
     let pendingMs = 0
-    let lastGuest = window.ispx_guest_updates
     // Synchronous readback affects timing. This diagnostic path deliberately
     // returns no FPS sample and never runs during normal measurements.
     const shots = []
@@ -222,7 +248,7 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
         .map(f => f.frame)
       targets = new Set([replay.info.firstTick, last, ...ticks.slice(0, 30)])
     }
-    let tick, firstDraw, lastTick, startUpdates, startGuest, endGuest, endUpdates
+    let tick, firstDraw, lastTick, startUpdates, endUpdates
     window.gdspx_dispatch = function (event, ...args) {
       const start = event === 'OnEngineUpdate' ? performance.now() : 0
       const result = dispatch.call(this, event, ...args)
@@ -271,11 +297,6 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
         const result = draw.apply(this, args)
         if (output && updates > lastDrawn) {
           lastDrawn = updates
-          // Match the player meter. Repeated draws of the last guest state
-          // cannot count as new frames, even when the engine still updates.
-          const guest = window.ispx_guest_updates
-          if (replacement && (!(guest > 0) || guest === lastGuest)) return result
-          lastGuest = guest
           const cost = pendingMs
           pendingMs = 0
           if (targets?.has(tick)) shots.push([tick, canvas.toDataURL('image/png')])
@@ -286,12 +307,10 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
               heapStart = readHeap?.()
               firstDraw = tick
               startUpdates = updates
-              startGuest = window.ispx_guest_updates
             }
             if (tick === replay.info.frames - 2) heapEnd = readHeap?.()
             lastTick = tick
             endUpdates = updates
-            endGuest = window.ispx_guest_updates
           }
           frames++
           draws.push(performance.now())
@@ -300,7 +319,7 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
         return result
       }
     }
-    let before, guestStart, elapsedMs
+    let before, elapsedMs
     if (replay) {
       phase = 'replay_error'
       const done = await gameRunner.waitInputSessionCompleted({timeoutMs:replayTimeout})
@@ -330,7 +349,6 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
       }
       before = startUpdates
       updates = endUpdates
-      guestStart = startGuest
       elapsedMs = draws.at(-1) - draws[0]
       frames--
     } else {
@@ -346,7 +364,6 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
       frames = 0
       draws.length = updatesMs.length = 0
       before = updates
-      guestStart = window.ispx_guest_updates
       const start = performance.now()
       if (pointer) await playPointer(pointer.info.firstTick, path.frames.length - 1)
       else await pause(windowMs)
@@ -361,9 +378,6 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
     const p90 = values => values.sort((a,b) => a-b)[Math.ceil(values.length * 0.9)-1]
     const p90Fps = p90(intervals.map(dt => 1000 / dt))
     const frameTimeP90Ms = p90(intervals.slice())
-    const guestUpdates = (replay ? endGuest : window.ispx_guest_updates) - guestStart
-    if (replacement && window.ispx_guest_error) return { status: 'guest_error' }
-    if (replacement && !(guestUpdates > 0)) return { status: 'inactive_guest' }
     if (capture) return {status:'ok', firstDraw, lastTick, shots}
     if (heapStart && heapEnd) {
       progress.allocBytesPerFrame = Number(heapEnd.totalAlloc - heapStart.totalAlloc) / frames
@@ -377,8 +391,7 @@ async function measure({ gameId, warmupMs, windowMs, replacement, replay, captur
     if (replay) updatesMs.shift() // first draw is time zero
     return { status: 'ok', renderer, buffer, updatesMs, frames, elapsedMs, fps: frames * 1000 / elapsedMs, updates: updates - before, maxFPS,
       p90Fps, frameTimeP90Ms, intervalCount: intervals.length, intervals,
-      ...(replay ? {firstDraw, lastTick, ...progress} : {}),
-      ...(replacement ? {guestUpdates} : {}) }
+      ...(replay ? {firstDraw, lastTick, ...progress} : {}) }
   } catch (e) {
     console.error(phase, String(e))
     return { status: failure || phase }
@@ -424,10 +437,7 @@ async function sample(browser, origin, replay) {
       page.on('console', msg=>console.error(msg.text().slice(0,500)))
       page.on('pageerror', e=>console.error(e))
     }
-    let error, compilerWorkers = 0
-    page.on('worker', worker => {
-      if (new URL(worker.url()).pathname === '/compiler.worker.js') compilerWorkers++
-    })
+    let error
     page.on('pageerror', () => { error = 'runtime_error' })
     page.on('crash', () => { error = 'page_crash' })
     async function launch() {
@@ -437,11 +447,7 @@ async function sample(browser, origin, replay) {
       if (replay && ['30746682', '257', '329220332'].includes(selected)) {
         await page.addScriptTag({ path: path.join(__dirname, 'probes.cjs') })
       }
-      const result = await page.evaluate(measure, { gameId: selected, ...timing, pointer: values.pointer ? inputFor(null, '30746682') : null, replayTimeout, replacement: !original, replay, capture: !!captureDir })
-      if (values.source && result.status === 'ok') {
-        if (compilerWorkers !== 1) return {status:'missing_compiler_worker'}
-        result.compilerWorkers = compilerWorkers
-      }
+      const result = await page.evaluate(measure, { gameId: selected, ...timing, pointer: values.pointer ? inputFor(null, '30746682', false, 60) : null, replayTimeout, native: values.native, source: values.source, replay, capture: !!captureDir })
       if (result.shots) {
         result.ticks = []
         for (const [tick,url] of result.shots) {
@@ -453,7 +459,7 @@ async function sample(browser, origin, replay) {
         delete result.shots
       }
       if (process.env.SPX_TRACE) {
-        console.error(result, await page.evaluate(()=>window.ispx_guest_updates))
+        console.error(result)
         await page.screenshot({path:process.env.SPX_TRACE})
       }
       if (result.status !== 'ok') return result
@@ -501,6 +507,7 @@ async function run() {
       ...(original ? { ixgo: 'v1.2.6', go: 'go1.26.5', target: 'js/wasm' }
         : { player: values.native ? 'native' : 'replacement', hostBytes: host.size, hostSHA256: host.sha }),
       ispxBytes: ispx.size, ispxSHA256: ispx.sha, engineBytes: engine.size, engineSHA256: engine.sha,
+      gameJSSHA256: gameJS ? sha256(gameJS) : release['game.js'].sha,
       ...(values.native ? {nativeSHA256:release['native.js'].sha, javascriptSHA256:release['javascript.js'].sha} : {}),
       chrome: browser.version(), platform: process.platform, headless,
       viewport, ...timing, measuredAt: new Date().toISOString(), games: []
@@ -534,7 +541,7 @@ async function run() {
       }
       const replay = useReplay ? inputFor(replayDir, id, values.auto, hz) : null
       if (replay) row.input = replay.info
-      if (values.pointer) row.pathSHA256 = inputFor(null, id).info.sha256
+      if (values.pointer) row.pathSHA256 = inputFor(null, id, false, 60).info.sha256
       if (values.auto && !replay) throw Error('Missing gameplay input for ' + id)
       if (useReplay && !replay) row.status = 'no_replay'
       if (!row.status) Object.assign(row, await sample(browser, origin, replay))

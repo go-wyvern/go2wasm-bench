@@ -1,0 +1,41 @@
+diff --git a/cmd/ispx/main.go b/cmd/ispx/main.go
+index 0138916..a92c26a 100644
+--- a/cmd/ispx/main.go
++++ b/cmd/ispx/main.go
+@@ -21,0 +22,2 @@ import (
++	"syscall/js"
++
+@@ -26,0 +29,2 @@ func main() {
++	clock := js.Global().Get("performance")
++	start := clock.Call("now").Float()
+@@ -30,0 +35,4 @@ func main() {
++	setup := clock.Call("now").Float() - start
++	if ready := js.Global().Get("ispxBenchReady"); ready.Type() == js.TypeFunction {
++		ready.Invoke(setup)
++	}
+diff --git a/pkg/ispx/ispx.go b/pkg/ispx/ispx.go
+index 87c6c1c..1b83d42 100644
+--- a/pkg/ispx/ispx.go
++++ b/pkg/ispx/ispx.go
+@@ -22,0 +23 @@ import (
++	"syscall/js"
+@@ -161,3 +162,9 @@ func BuildFS(fsys fs.FS) error {
+-	source, err := xgobuild.BuildFSDir(ixgoCtx, parserFS{fsys}, ".")
+-	if err != nil {
+-		return fmt.Errorf("failed to build XGo source: %w", err)
++	// Only the paired benchmark supplies the exact Go bytes used by both hosts.
++	files, _ := fsys.(memfs.FS)
++	source, supplied := files["xgo_autogen.go"]
++	if !supplied {
++		var err error
++		source, err = xgobuild.BuildFSDir(ixgoCtx, parserFS{fsys}, ".")
++		if err != nil {
++			return fmt.Errorf("failed to build XGo source: %w", err)
++		}
+@@ -165,0 +173,2 @@ func BuildFS(fsys fs.FS) error {
++	clock := js.Global().Get("performance")
++	start := clock.Call("now").Float()
+@@ -180,0 +190,3 @@ func BuildFS(fsys fs.FS) error {
++	elapsed := clock.Call("now").Float() - start
++	js.Global().Set("ispxBenchCompileMs", elapsed)
++

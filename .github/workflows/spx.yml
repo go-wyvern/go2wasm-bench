@@ -38,11 +38,20 @@ jobs:
           revision=$(cat games/spx-revision)
           [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          ixgo=$(cat games/ixgo-spx-revision)
+          [[ "$ixgo" =~ ^[a-f0-9]{40}$ ]]
+          echo "ixgo=$ixgo" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
           repository: go-wyvern/spx
           ref: ${{ steps.spx.outputs.revision }}
           path: spx
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: goplus/spx
+          ref: ${{ steps.spx.outputs.ixgo }}
+          path: ixgo-spx
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
@@ -50,15 +59,23 @@ jobs:
           cache-dependency-path: |
             compiler/go.sum
             games/go.sum
-            spx/cmd/ispx/go2wasm/go.sum
+            spx/cmd/ispx/go.sum
+            spx/go.sum
+            ixgo-spx/cmd/ispx/go.sum
       - name: Restore checksummed Favorite projects
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - name: Build original SPX Host, browser compilers and reference Guests
         env:
           GO2WASM_SPX_DIR: ${{ github.workspace }}/spx
+          IXGO_SPX_DIR: ${{ github.workspace }}/ixgo-spx
         run: bash games/ci-build.sh compiler "$RUNNER_TEMP/spx" "$COMPILER_SHA"
+      - name: Exercise build, run and rebuild on the same SPX Host
+        run: node spx/cmd/ispx/tests/go2wasm.mjs "$RUNNER_TEMP/spx/payload/build"
       - name: Verify original SPX web release
         run: |
           cd "$RUNNER_TEMP/spx"

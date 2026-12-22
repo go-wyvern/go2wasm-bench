@@ -28,7 +28,7 @@ if json.load(open(sys.argv[1]))["go2wasm"] != sys.argv[2]:
     raise SystemExit("compiler revision mismatch")' "$work/compiled.json" "$4"
 fi
 revision=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["go2wasm"])' "$work/compiled.json")
-GOFLAGS="-modfile=$work/bench.mod" sh ixcompiler/build.sh "$work/build"
+bash native-original/build-ixgo.sh "$work/build"
 node browser/compile.cjs "$web" "$work/xbp90" "$work/build" "$work/browser-compile.json" "$revision"
 cp -R "$web" "$work/replacement"
 cp "$work/build/ispx-lite.wasm" "$work/replacement/ispx.wasm"

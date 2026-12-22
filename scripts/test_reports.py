@@ -80,7 +80,8 @@ def zipped(report):
 
 class Reports(unittest.TestCase):
     def test_original_host_guest_provenance_rejects_old_or_tampered_artifacts(self):
-        from report import SPX_REVISION, original_provenance
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "games"), *sys.path]):
+            from report import IXGO_SPX_REVISION, SPX_REVISION, original_provenance
 
         with tempfile.TemporaryDirectory() as tmp:
             build = Path(tmp)
@@ -91,7 +92,8 @@ class Reports(unittest.TestCase):
             (build / "1.wasm").write_bytes(guest)
             (build / "1.go").write_bytes(source)
             names = ("native.js", "javascript.js", "compiler.worker.js", "compare.js",
-                     "compare.worker.js", "original-host.js", "ixcompiler.wasm", "compiler_exec.js")
+                     "compare.worker.js", "original-host.js", "ixgo/ispx.wasm", "ixgo/wasm_exec.js")
+            (build / "ixgo").mkdir()
             for name in names:
                 (build / name).write_bytes(name.encode())
 
@@ -104,12 +106,15 @@ class Reports(unittest.TestCase):
                 "compilerSHA": "a" * 40,
                 "spxRepository": "go-wyvern/spx",
                 "spxSHA": SPX_REVISION,
+                "ixgoSpxRepository": "goplus/spx",
+                "ixgoSpxSHA": IXGO_SPX_REVISION,
+                "ixgoBuildPath": "cmd/ispx/build.sh --base",
+                "ixgoGoVersion": "go1.26.5",
                 "spxVersion": "v4.0.4",
-                "hostBuildPath": "cmd/ispx/go2wasm/build.sh",
+                "hostBuildPath": "cmd/ispx/build.sh --go2wasm",
                 "host": digest(host),
                 "hostPackages": ["github.com/goplus/spx/v4",
-                                 "github.com/goplus/spx/v4/pkg/scratchcompat",
-                                 "github.com/goplus/spx/v4/cmd/ispx/go2wasm/control"],
+                                 "github.com/goplus/spx/v4/pkg/scratchcompat"],
                 "hostBuildTags": ["go2wasm_wide", "ispx_bench"],
                 "hostCompileMS": 1.0,
                 "buildCommand": "games/ci-build.sh compiler work sha",
@@ -127,10 +132,14 @@ class Reports(unittest.TestCase):
             }
             self.assertEqual(original_provenance(compiled, build, "b" * 40), provenance)
             for field, value in (("spxSHA", "0" * 40), ("spxRepository", "goplus/spx"),
-                                 ("spxVersion", "dev"), ("hostBuildPath", "games/runner/build.sh")):
+                                 ("ixgoSpxSHA", "0" * 40), ("ixgoSpxRepository", "go-wyvern/spx"),
+                                 ("ixgoBuildPath", "cmd/ispx/build.sh --ai"), ("ixgoGoVersion", "go1.26.0"),
+                                 ("spxVersion", "dev"), ("hostBuildPath", "games/runner/build.sh"),
+                                 ("hostBuildTags", ["go2wasm_wide", "ispx_go2wasm", "ispx_bench"]),
+                                 ("hostPackages", provenance["hostPackages"][:-1])):
                 with patch.dict(provenance, {field: value}), self.assertRaises(ValueError):
                     original_provenance(compiled, build, "b" * 40)
-            for name in ("1.wasm", "native.js", "ispx.wasm"):
+            for name in ("1.wasm", "native.js", "ispx.wasm", "ixgo/ispx.wasm", "ixgo/wasm_exec.js"):
                 original = (build / name).read_bytes()
                 (build / name).write_bytes(original + b"tampered")
                 with self.assertRaises(ValueError):
@@ -367,6 +376,7 @@ class Reports(unittest.TestCase):
                 '<script src="go.wasm.exec.js"></script><script src="game.js"></script>'
             )
             (root / "game.js").write_text(
+                """if (path.endsWith(".spx") || path.endsWith('.json')) {}\n"""
                 "const logicReady = !this.workerMode && !this.minigameMode "
                 "? fetch(this.wasmURL('ispx.wasm')) : null;\n"
                 "fetch(this.assetURLs[this.packName]); await fetch(url); fetch(other);\n"
@@ -396,6 +406,7 @@ class Reports(unittest.TestCase):
             self.assertEqual(html.count("native.js"), 1)
             self.assertLess(html.index("game.js"), html.index("native.js"))
             script = (root / "game.js").read_text()
+            self.assertEqual(script.count('path === "game.wasm"'), 1)
             self.assertEqual(script.count("this.config.fetchAsset || fetch"), 3)
             self.assertIn("fetch(other)", script)
             with zipfile.ZipFile(assets / "72.zip") as z:
@@ -445,8 +456,23 @@ class Reports(unittest.TestCase):
             self.assertNotIn("comparison", render()["games"][0])  # Native timings alone.
             current.write_text(json.dumps(dict(report, browserCompile=browser)))
             result = render()
+            self.assertEqual(result["games"][0]["compilerSHA"], commit)
             self.assertEqual(result["games"][0]["comparison"]["wasmMs"], 72)
             self.assertEqual(result["games"][0]["comparison"]["ixgoTotalMs"], 123)
+            (player / "ixgo").mkdir()
+            reference = player / "ixgo/ispx.wasm"
+            reference.write_bytes(b"ixgo host")
+            browser.update(protocol="paired-ispx-v1", compilerSHA256=recorded["sha256"],
+                           ixgoHostSHA256=hashlib.sha256(reference.read_bytes()).hexdigest())
+            row.update(ixgoPrepareMs=32, wasmPrepareMs=87)
+            current.write_text(json.dumps(dict(report, browserCompile=browser)))
+            result = render()
+            self.assertEqual(result["benchmark"]["protocol"], "paired-ispx-v1")
+            self.assertEqual(result["games"][0]["comparison"]["wasmPrepareMs"], 87)
+            self.assertEqual(result["games"][0]["comparison"]["ixgoPrepareMs"], 32)
+            reference.write_bytes(b"different ixgo host")
+            self.assertNotIn("comparison", render()["games"][0])
+            reference.write_bytes(b"ixgo host")
             (player / "ispx.wasm").write_bytes(b"HOST")
             self.assertNotIn("comparison", render()["games"][0])
             (player / "ispx.wasm").write_bytes(host)
@@ -458,7 +484,9 @@ class Reports(unittest.TestCase):
             build.mkdir()
             (build / "ispx.wasm").write_bytes(b"full host with compiler")
             (build / "ispx-lite.wasm").write_bytes(b"new host")
-            for asset in ("javascript.js", "native.js", "compiler_exec.js", "compiler.worker.js",
+            (build / "ixgo").mkdir()
+            (build / "ixgo/ispx.wasm").write_bytes(b"measured ixgo")
+            for asset in ("javascript.js", "native.js", "ixgo/wasm_exec.js", "compiler.worker.js",
                           "compare.js", "compare.worker.js"):
                 (build / asset).write_text(asset)
             new_guest = guest + bytes.fromhex("000100")
@@ -468,6 +496,8 @@ class Reports(unittest.TestCase):
             updated = json.loads((player / "catalog.json").read_text())
             self.assertEqual(updated["hostBytes"], len(b"new host"))
             self.assertEqual((player / "ispx.wasm").read_bytes(), b"full host with compiler")
+            self.assertEqual((player / "ixgo/ispx.wasm").read_bytes(), b"measured ixgo")
+            self.assertEqual((player / "ixgo/wasm_exec.js").read_text(), "ixgo/wasm_exec.js")
             self.assertEqual((player / "native.js").read_text(), "native.js")
             self.assertEqual((player / "javascript.js").read_text(), "javascript.js")
             self.assertEqual(updated["games"][0]["wasmSHA256"], hashlib.sha256(new_guest).hexdigest())
@@ -490,6 +520,31 @@ class Reports(unittest.TestCase):
                        dict(samples=row["samples"][:1]), dict(wasmSHA256="6"*64)):
             with self.assertRaises(ValueError):
                 validate_builds(dict(report, browserCompile=dict(bench, games=[dict(row, **change)])))
+
+        bench["protocol"] = "paired-ispx-v1"
+        with self.assertRaisesRegex(ValueError, "incompatible browser benchmark"):
+            validate_builds(report)
+        bench["ixgoHostSHA256"] = bench.pop("ixcompilerSHA256")
+        with self.assertRaises(ValueError):
+            validate_builds(report)  # v1 samples lack independent setup timings.
+        row.update(ixgoPrepareMs=35, wasmPrepareMs=100)
+        # The median of the paired totals can differ from the sum of medians.
+        row["samples"] = [dict(times, ixgoPrepareMs=35, wasmPrepareMs=setup,
+                               wasmMs=ms, wasmTotalMs=setup+ms)
+                          for setup, ms in [(100, 90), (60, 135), (120, 80)]]
+        row["wasmTotalMs"] = 195
+        validate_builds(report)
+        report["provenance"] = dict(host=dict(sha256=bench["compilerSHA256"]),
+                                    artifactFiles={"ixgo/ispx.wasm":dict(sha256=bench["ixgoHostSHA256"])})
+        validate_builds(report)
+        with patch.dict(bench, ixgoHostSHA256="6"*64), self.assertRaisesRegex(ValueError, "different SPX Hosts"):
+            validate_builds(report)
+        for k in ("ixgo", "wasm"):
+            sample = row["samples"][0]
+            sample[k+"TotalMs"] += 1
+            with self.assertRaisesRegex(ValueError, "build total differs"):
+                validate_builds(report)
+            sample[k+"TotalMs"] -= 1
 
     def test_game_report_follows_the_favorite_manifest(self):
         check = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_games"]
@@ -605,6 +660,8 @@ class Reports(unittest.TestCase):
         self.assertEqual(measurement["logicHz"], 40)
         validate = runpy.run_path(str(Path(__file__).with_name("site.py")))["check_gameplay"]
         case = dict(id="257", replay=source, runtime={"ixgo": measurement})
+        self.assertEqual(convert(dual, "ok", True), measurement)
+        # Older reports still validate their extra counter when present.
         convert(dict(dual, guestUpdates=3), "ok", True)
         for invalid in (2, 9):
             with self.assertRaises(ValueError):
@@ -630,7 +687,7 @@ class Reports(unittest.TestCase):
             with self.assertRaises(ValueError):
                 convert(dict(timed, updatesMs=costs), "ok", False)
         ix = convert(sample, "ok", False)
-        guest = convert(dict(sample, guestUpdates=4), "ok", True)
+        guest = convert(sample, "ok", True)
         game = dict(row, runtime=dict(ixgo=ix, go2wasm=guest), replay=source)
         check(game, replay=True)
         for change in [dict(lastTick=9), dict(firstDraw=7), dict(intervals=[10, 19, 20, 30])]:
