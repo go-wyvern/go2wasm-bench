@@ -180,7 +180,7 @@ test('every Favorite has an active measurement window and a pinned input', () =>
     assert.equal(info.sha256, createHash('sha256').update(data).digest('hex'))
     digest.update(id).update(data).update(JSON.stringify(info))
   }
-  assert.equal(digest.digest('hex'), '55d6d8e29bf866a85965d253a309e702f0d133f62359ff6eb8a7b4a2e9923f1b')
+  assert.equal(digest.digest('hex'), 'a9b36792b6e70565af7200fed4a778e52872fcdb62080ab4195dc5cf986a6e3f')
   assert.equal(inputFor(undefined, '510460438', true).info.firstTick,93)
   assert.equal(inputFor(undefined, '1094936140', true).info.confirmTick,25)
   assert.equal(inputFor(undefined, '30746682', true).info.kind, 'sand-water')
@@ -227,7 +227,7 @@ test('60 Hz replay preserves every Favorite input edge, duration and single EOF'
     assert.equal(info.sha256, createHash('sha256').update(data).digest('hex'))
     digest.update(id).update(data).update(JSON.stringify(info))
   }
-  assert.equal(digest.digest('hex'), 'e4464a02bee7f62fcc4631089d0f708a4f161c270ddaeaf118b5a27c58ae4791')
+  assert.equal(digest.digest('hex'), '035fb1b5a120d1dee1e7cf9ba7ce676fd8925a3bed02e5090230b95c23cbc71d')
   assert.throws(() => inputFor(undefined, '257', true, 90), /30 or 60 Hz/)
 })
 
@@ -496,4 +496,62 @@ test('only the fixed clock advances decoded samples and fires their ended events
   assert.equal(mix(181).ended, 2)
   assert.deepEqual(done, [0.75])
   assert.equal(new AudioContext().createBufferSource().start, undefined)
+})
+
+test('SPX replay advances logical ticks without freezing an independent work clock', async () => {
+  for (const clock of ['go2wasm', 'ixgo']) {
+    for (const workClock of ['fixed', 'host']) {
+      const window = {AudioContext: class {}}
+      const mem = new WebAssembly.Memory({initial:1})
+      const WebAssemblyAPI = {instantiate: async () => ({exports: {mem}})}
+      class GdspxFuncs {}
+      runInNewContext(readFileSync(new URL('./fixed-replay.js', import.meta.url), 'utf8'),
+        {window, GdspxFuncs, WebAssembly: WebAssemblyAPI})
+      const {info} = inputFor(undefined, '26831455', true, 60)
+      const fixed = window.installFixedReplay(info, workClock)
+      let elapsed = 0n
+      const wall = () => ++elapsed
+      const nano = sp => new DataView(mem.buffer).setBigInt64(sp+8, wall(), true)
+      const go = {'runtime.nanotime1': nano, 'runtime.walltime': wall}
+      const timer = {now: wall}
+      await WebAssemblyAPI.instantiate(null, clock === 'ixgo' ? {gojs: go} : {'go2wasm.clock':timer})
+      const read = () => {
+        if (clock === 'go2wasm') return timer.now()
+        go['runtime.nanotime1'](0)
+        return new DataView(mem.buffer).getBigInt64(8, true)
+      }
+      fixed.advance()
+      const first = read()
+      const second = read()
+      if (workClock === 'host') {
+        assert.equal(timer.now, wall)
+        assert.equal(go['runtime.walltime'], wall)
+        assert.equal(go['runtime.nanotime1'], nano)
+        assert.ok(second > first)
+      } else {
+        assert.equal(second, first)
+      }
+      fixed.advance()
+      assert.ok(read() > second)
+      const result = await fixed.result()
+      assert.equal(result.clock, clock)
+      assert.equal(result.workClock, workClock)
+      assert.equal(result.updates, 2)
+    }
+  }
+  const replay = inputFor(undefined, '26831455', true, 60)
+  assert.equal(replay.workClock, 'host')
+  assert.equal(JSON.parse(replay.data).workClock, undefined)
+})
+
+test('Escape reaches the jump handler while the player is on screen', () => {
+  const {info, data, workClock} = inputFor(undefined, '493120398', true, 60)
+  assert.equal(workClock, 'host')
+  assert.equal(info.kind, 'adapted')
+  assert.equal(info.firstTick, 912)
+  assert.equal(info.frames, 1898)
+  const {frames} = JSON.parse(data)
+  const jumps = frames.slice(0, 1072).flatMap(f =>
+    (f.keyEvents || []).filter(e => e.key === 4194320).map(e => [f.frame,e.pressed]))
+  assert.deepEqual(jumps, [912, 942, 972, 1002].flatMap(t => [[t,true], [t+6,false]]))
 })

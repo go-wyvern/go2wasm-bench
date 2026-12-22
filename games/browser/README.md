@@ -118,3 +118,16 @@ node games/browser/measure.cjs "$work/replacement" "$work/xbp90" "$work/guest-ch
 ```
 
 Check the input SHA-256 values before comparing matching `<id>-<tick>.png` files. The first measured tick, up to 30 capture markers (P), and the last measured tick provide checkpoints. The JSON marks this diagnostic as `screenshots` and omits FPS because synchronous readback disturbs frame timing. Use a separate run without `--capture-dir` for FPS. Keep local recordings and screenshots out of the published results.
+
+### Fixed replay and scheduler time
+
+The correctness runner uses SPX input replay at 60 Hz. SPX sets the logical
+delta for scripts, timers and tweens from the replay. Audio also follows replay
+ticks. This check never produces the FPS used for acceptance.
+
+The default freezes Go time between updates. A fixture with a loop that runs
+until its work deadline can set `"workClock":"host"` in `inputs.json`.
+Both engines then use their own unmodified Go clocks. Only the SPX logical
+delta and the audio timeline are fixed. Real work deadlines can produce
+different scheduling decisions, so every frame and state must still match.
+No reference timing or decisions are passed to the other engine.

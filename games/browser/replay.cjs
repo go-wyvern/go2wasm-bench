@@ -128,7 +128,11 @@ function inputFor(dir, id, bundled = false, hz = 30) {
   }
   if (packed?.description) info.description = packed.description
   if (confirmTick != null) info.confirmTick = confirmTick * scale
-  return { data, info }
+  // Work time is a harness option, never part of the SPX input bytes.
+  if (packed?.workClock != null && packed.workClock !== 'host') {
+    throw Error('Unknown replay work clock for ' + id)
+  }
+  return { data, info, workClock: packed?.workClock ?? 'fixed' }
 }
 
 module.exports = { inputFor }

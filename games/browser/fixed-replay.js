@@ -1,6 +1,9 @@
 // Loaded only for a correctness replay. Leave the browser's render clock alone.
 // Each page runs one engine and one game, so hooks live for just this replay.
-window.installFixedReplay = function (input) {
+window.installFixedReplay = function (input, workClock = 'fixed') {
+  if (input.fixedTimestep !== 1 / 60 || !['fixed', 'host'].includes(workClock)) {
+    throw Error('Expected 60 Hz SPX replay and a known work clock')
+  }
   const names = new Map(), transforms = new Map(), counts = new Map()
   const frames = [], states = []
   const mix = fixedAudioClock(input.fixedTimestep)
@@ -11,7 +14,11 @@ window.installFixedReplay = function (input) {
     return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,'0')).join('')
   }
 
-  // Go logic observes the fixed clock. Both runtimes start at the same epoch.
+  // SPX sets the logical delta in input_session.go. Timers, scripts and
+  // tweens advance by one replay tick. A cooperative loop may need to
+  // observe elapsed work inside that tick to reach its yield deadline.
+  // In that mode leave both Go clocks intact, including monotonic time.
+  // Preserve the frozen Go clock for fixtures verified with that clock.
   const now = () => 1700000000000000000n + BigInt(Math.round(updates * 1e9 * input.fixedTimestep))
   for (const key of ['instantiate','instantiateStreaming']) {
     const instantiate = WebAssembly[key]
@@ -20,11 +27,11 @@ window.installFixedReplay = function (input) {
       const timer = imports?.['go2wasm.clock']
       let memory
       if (timer?.now) {
-        timer.now = now
+        if (workClock === 'fixed') timer.now = now
         clock = 'go2wasm'
       }
-      if (go?.['runtime.nanotime1']) {
-        clock = 'ixgo'
+      if (go?.['runtime.nanotime1']) clock = 'ixgo'
+      if (workClock === 'fixed' && go?.['runtime.nanotime1']) {
         go['runtime.nanotime1'] = sp => new DataView(memory.buffer).setBigInt64((sp>>>0)+8, now(), true)
         go['runtime.walltime'] = sp => {
           const view = new DataView(memory.buffer), t = now()
@@ -110,7 +117,7 @@ window.installFixedReplay = function (input) {
   return {
     advance() { audio = mix(++updates) }, state, draw,
     async result() {
-      return {clock, audio, updates, frames:await Promise.all(frames), states:await Promise.all(states)}
+      return {clock, workClock, audio, updates, frames:await Promise.all(frames), states:await Promise.all(states)}
     }
   }
 }

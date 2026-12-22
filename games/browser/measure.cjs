@@ -170,7 +170,7 @@ async function measure({ gameId, warmupMs, windowMs, native, source, replay, cap
   canvas.addEventListener('webglcontextlost', () => fail('context_lost'))
   try {
     const probe = window.installProbe?.(gameId)
-    const fixed = window.installFixedReplay?.(replay.info)
+    const fixed = window.installFixedReplay?.(replay.info, replay.workClock)
     const chase = gameId === '329220332' && replay?.info.kind === 'adapted'
     await initEngine()
     await pause(350)
