@@ -1,0 +1,5899 @@
+{
+  "go": "go1.26.0",
+  "spx": "v4.0.4",
+  "ixgo": "v1.2.6",
+  "go2wasm": "9550c65574e8c97ae5a5a2f4f400d711775ffefc",
+  "platform": "linux/amd64",
+  "compilerCommitTime": 1797944337,
+  "runs": 3,
+  "targetOrder": "front-to-back",
+  "hosts": {
+    "ixgo": {
+      "status": "ok",
+      "bytes": 49536784,
+      "sha256": "f754641d26c249e465500d67d48cf6b9f66e6bc810fc8b1af2d96d7e9e0a976f"
+    },
+    "go2wasm": {
+      "status": "ok",
+      "bytes": 34519073,
+      "sha256": "abc2b062a3ed046f9a362be4726a57d9b8c4739fa176eb79e5fd0c90c90da2a9",
+      "hostBytes": 34519073,
+      "hostSHA256": "abc2b062a3ed046f9a362be4726a57d9b8c4739fa176eb79e5fd0c90c90da2a9"
+    }
+  },
+  "runtimeConfig": {
+    "chrome": "158.0.8127.88",
+    "platform": "linux",
+    "headless": true,
+    "viewport": {
+      "width": 480,
+      "height": 360
+    },
+    "protocol": "spx-input-replay-v1",
+    "maxFPS": 90,
+    "targetFPS": 60,
+    "engine": {
+      "bytes": 32872915,
+      "sha256": "f9cf8153109c97af35ee456232419edf8ffe87d822398bf633a89028744e26cf"
+    },
+    "measuredAt": {
+      "ixgo": "2026-12-22T13:12:47.872Z",
+      "go2wasm": "2026-12-22T13:13:21.964Z"
+    },
+    "repetitions": 3,
+    "runner": "github-actions",
+    "runId": 51065844388,
+    "attempt": 1,
+    "workload": "gameplay-v3",
+    "artifactId": 17552228841
+  },
+  "games": [
+    {
+      "id": "510460438",
+      "suite": "favorite",
+      "sourceBytes": 5318,
+      "xgoStatus": "ok",
+      "goBytes": 13565,
+      "goSHA256": "beeff83ec5a8d6dfd899f2cc6d86b624e5c6156908027c8a52399d6fe63ee086",
+      "wasmStatus": "ok",
+      "wasmBytes": 58012,
+      "xgoMS": 12.296266,
+      "prepareMS": 153.385942,
+      "compileMS": 187.221748,
+      "preparedMS": 17.184053,
+      "nativeIXGoMS": 50.3984,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "56e41c0ce0ec2ac6698a42084d005329db24f06ec8f391c6fd74854812c16d0e",
+      "replay": {
+        "kind": "recording",
+        "sha256": "65bf479a9b99eec266102d79d55c88e72c16ae8d192086dd583904a34df8912c",
+        "firstTick": 186,
+        "frames": 2914,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Move the pointer across the field to steer the UFO beam over animals."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 76488.96500000008,
+          "fps": 35.639127814057844,
+          "p90Fps": 37.63643206631268,
+          "frameTimeP90Ms": 29.604999999981374,
+          "intervalCount": 2726,
+          "frames": 2726,
+          "updates": 2726,
+          "firstDraw": 186,
+          "lastTick": 2912,
+          "logicElapsedMs": 76492.07499999995,
+          "logicHz": 35.63767880528802,
+          "simulationSpeed": 0.593961313421467,
+          "updateMeanMs": 4.4656144534104865,
+          "updateP90Ms": 6.90500000002794,
+          "overBudget": 2720,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            35.093736064207896,
+            35.639127814057844,
+            35.6399595330878
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 75995.05500000005,
+          "fps": 35.870755011625405,
+          "p90Fps": 37.92907263418749,
+          "frameTimeP90Ms": 29.415000000037253,
+          "intervalCount": 2726,
+          "frames": 2726,
+          "updates": 2726,
+          "firstDraw": 186,
+          "lastTick": 2912,
+          "logicElapsedMs": 75991.23499999999,
+          "logicHz": 35.87255819700786,
+          "simulationSpeed": 0.597875969950131,
+          "updateMeanMs": 2.9842571533397053,
+          "updateP90Ms": 4.7700000000186265,
+          "overBudget": 2717,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 174060.3198826119,
+          "allocsPerFrame": 5554.868305209097,
+          "gcCycles": 10,
+          "gcMs": 253.5199999997858,
+          "gcMsPerFrame": 0.09300073367563676,
+          "fpsSamples": [
+            35.772475507795896,
+            35.870755011625405,
+            36.29980120332639
+          ]
+        }
+      }
+    },
+    {
+      "id": "18756724",
+      "suite": "favorite",
+      "sourceBytes": 16461,
+      "xgoStatus": "ok",
+      "goBytes": 48780,
+      "goSHA256": "a705fec0ff6294be147b7b7e5ef2292a6bfb7ad454987fa2f3453f4f8176c4f7",
+      "wasmStatus": "ok",
+      "wasmBytes": 142007,
+      "xgoMS": 24.545821,
+      "prepareMS": 156.880754,
+      "compileMS": 227.559244,
+      "preparedMS": 64.985258,
+      "nativeIXGoMS": 92.996925,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "602f2d96012bde4aee6086a0bf90d499dd3021427fab3af60f8b882f785d4806",
+      "replay": {
+        "kind": "adapted",
+        "sha256": "f9942bfef41cebe0271285773662946449a49f196a99d5c02b5d8a0eb529a0e3",
+        "firstTick": 476,
+        "frames": 1346,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Click Play, move the ship left and right and fire with Space."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 14515.639999999956,
+          "fps": 59.79757006924962,
+          "p90Fps": 73.2600732599483,
+          "frameTimeP90Ms": 19.330000000016298,
+          "intervalCount": 868,
+          "frames": 868,
+          "updates": 868,
+          "firstDraw": 476,
+          "lastTick": 1344,
+          "logicElapsedMs": 14514.664999999979,
+          "logicHz": 59.80158687782331,
+          "simulationSpeed": 0.9966931146303885,
+          "updateMeanMs": 1.445478110600205,
+          "updateP90Ms": 1.6550000000279397,
+          "overBudget": 480,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.81780379071207,
+            59.79757006924962,
+            59.796704981106956
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 14465.984999999986,
+          "fps": 60.00282732216305,
+          "p90Fps": 72.43752263676248,
+          "frameTimeP90Ms": 19.244999999995343,
+          "intervalCount": 868,
+          "frames": 868,
+          "updates": 868,
+          "firstDraw": 476,
+          "lastTick": 1344,
+          "logicElapsedMs": 14469.369999999995,
+          "logicHz": 59.98879011318394,
+          "simulationSpeed": 0.9998131685530657,
+          "updateMeanMs": 1.5038824884783855,
+          "updateP90Ms": 1.6450000000186265,
+          "overBudget": 481,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 197597.75115207373,
+          "allocsPerFrame": 6386.343317972351,
+          "gcCycles": 4,
+          "gcMs": 80.35000000003492,
+          "gcMsPerFrame": 0.09256912442400336,
+          "fpsSamples": [
+            60.01500375093778,
+            60.00282732216305,
+            59.99291558312527
+          ]
+        }
+      }
+    },
+    {
+      "id": "419979618",
+      "suite": "favorite",
+      "sourceBytes": 6334,
+      "xgoStatus": "ok",
+      "goBytes": 19868,
+      "goSHA256": "6aca5bf6b9940482ba79d20205216b48e66090f54ef204eeb969fcc47ec08295",
+      "wasmStatus": "ok",
+      "wasmBytes": 71985,
+      "xgoMS": 12.877214,
+      "prepareMS": 159.25885,
+      "compileMS": 194.019281,
+      "preparedMS": 34.274387,
+      "nativeIXGoMS": 54.926895,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "8f7f61878a32bd5d64e7ba4cac34262c2c532401608fb882538e503202b682d7",
+      "replay": {
+        "kind": "adapted",
+        "sha256": "3f8041f6bdc6fe96f36a23c3c5a1c12e8ac5d01c838015f482bf4f2ee4905b0f",
+        "firstTick": 78,
+        "frames": 234,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Keep the bee airborne with repeated Up taps and steer past other bees."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 4321,
+          "fps": 35.63989817171951,
+          "p90Fps": 38.65481252399227,
+          "frameTimeP90Ms": 30.010000000009313,
+          "intervalCount": 154,
+          "frames": 154,
+          "updates": 154,
+          "firstDraw": 78,
+          "lastTick": 232,
+          "logicElapsedMs": 4318.770000000019,
+          "logicHz": 35.658300858809184,
+          "simulationSpeed": 0.5943050143134864,
+          "updateMeanMs": 3.064772727264261,
+          "updateP90Ms": 4.425000000046566,
+          "overBudget": 153,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            35.36380514543329,
+            35.63989817171951,
+            36.419878631937245
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 4248.324999999953,
+          "fps": 36.249580717106554,
+          "p90Fps": 39.17727717902162,
+          "frameTimeP90Ms": 29.479999999981374,
+          "intervalCount": 154,
+          "frames": 154,
+          "updates": 154,
+          "firstDraw": 78,
+          "lastTick": 232,
+          "logicElapsedMs": 4244.584999999963,
+          "logicHz": 36.28152104387151,
+          "simulationSpeed": 0.6046920173978585,
+          "updateMeanMs": 2.1863636363754293,
+          "updateP90Ms": 2.7549999998882413,
+          "overBudget": 153,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 95533.03896103895,
+          "allocsPerFrame": 3058.8766233766232,
+          "gcCycles": 0,
+          "gcMs": 0,
+          "gcMsPerFrame": 0,
+          "fpsSamples": [
+            36.27878597989802,
+            35.613276814600674,
+            36.249580717106554
+          ]
+        }
+      }
+    },
+    {
+      "id": "205995624",
+      "suite": "favorite",
+      "sourceBytes": 2769,
+      "xgoStatus": "ok",
+      "goBytes": 8558,
+      "goSHA256": "323013ba96244637396d04d42aac93eb8b529f06c3a908dd97720945b956660b",
+      "wasmStatus": "ok",
+      "wasmBytes": 37974,
+      "xgoMS": 9.522203,
+      "prepareMS": 155.022065,
+      "compileMS": 194.025119,
+      "preparedMS": 17.173819,
+      "nativeIXGoMS": 49.93804,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "aeb896600fbe79db5a7f2e261689f9489afcd04f150a151ecf5983f38a6c3700",
+      "replay": {
+        "kind": "adapted",
+        "sha256": "5ac770cbc0a552795a4df5513c9662026c46dd4a00ef29aada14b3b33ce2ec9e",
+        "firstTick": 92,
+        "frames": 288,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Use Right and Down to guide the mouse through the beetle maze toward the cheese."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3234.0599999999977,
+          "fps": 59.98651849378185,
+          "p90Fps": 62.073246430842154,
+          "frameTimeP90Ms": 17.43499999999767,
+          "intervalCount": 194,
+          "frames": 194,
+          "updates": 194,
+          "firstDraw": 92,
+          "lastTick": 286,
+          "logicElapsedMs": 3235.5599999999977,
+          "logicHz": 59.95870884792745,
+          "simulationSpeed": 0.9993118141321241,
+          "updateMeanMs": 1.2965463917536215,
+          "updateP90Ms": 1.4500000000116415,
+          "overBudget": 94,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.89216323392986,
+            59.98651849378185,
+            60.04286565408766
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3233.4949999999953,
+          "fps": 59.99700014999259,
+          "p90Fps": 63.47191367817864,
+          "frameTimeP90Ms": 17.54500000004191,
+          "intervalCount": 194,
+          "frames": 194,
+          "updates": 194,
+          "firstDraw": 92,
+          "lastTick": 286,
+          "logicElapsedMs": 3233.109999999986,
+          "logicHz": 60.00414461617478,
+          "simulationSpeed": 1.0000690769362464,
+          "updateMeanMs": 1.3052835051551193,
+          "updateP90Ms": 1.599999999976717,
+          "overBudget": 101,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 111812.61855670103,
+          "allocsPerFrame": 3607.438144329897,
+          "gcCycles": 1,
+          "gcMs": 16.339999999967404,
+          "gcMsPerFrame": 0.08422680412354332,
+          "fpsSamples": [
+            59.99700014999259,
+            59.92000370639263,
+            60.00627900754572
+          ]
+        }
+      }
+    },
+    {
+      "id": "196338878",
+      "suite": "favorite",
+      "sourceBytes": 5522,
+      "xgoStatus": "ok",
+      "goBytes": 14675,
+      "goSHA256": "a9c4712ed2e02c6a722d0f5219f38328ea5b7e217636de7f0613186ef59e1129",
+      "wasmStatus": "ok",
+      "wasmBytes": 55249,
+      "xgoMS": 11.157856,
+      "prepareMS": 144.929964,
+      "compileMS": 192.180071,
+      "preparedMS": 22.94698,
+      "nativeIXGoMS": 46.048495,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "789648bce1b8042bc74f67204132b808ca7d3bd8fa4a98bb7e60f45f847ed27b",
+      "replay": {
+        "kind": "recording",
+        "sha256": "7772f3c763d0f3a879677377332129f69e27be23280bd8cf17a39ce4137ab019",
+        "firstTick": 66,
+        "frames": 504,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Move right and jump across the chessboard pillars."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7299.834999999992,
+          "fps": 59.72737739962622,
+          "p90Fps": 72.38508867187392,
+          "frameTimeP90Ms": 19.404999999998836,
+          "intervalCount": 436,
+          "frames": 436,
+          "updates": 436,
+          "firstDraw": 66,
+          "lastTick": 502,
+          "logicElapsedMs": 7299.5500000000175,
+          "logicHz": 59.72970936564568,
+          "simulationSpeed": 0.9954951560940947,
+          "updateMeanMs": 2.5414334862391383,
+          "updateP90Ms": 4.399999999994179,
+          "overBudget": 232,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.72737739962622,
+            59.72443201859671,
+            59.81751541913107
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7266.4550000000745,
+          "fps": 60.00174775733085,
+          "p90Fps": 80.22462896130085,
+          "frameTimeP90Ms": 19.505000000004657,
+          "intervalCount": 436,
+          "frames": 436,
+          "updates": 436,
+          "firstDraw": 66,
+          "lastTick": 502,
+          "logicElapsedMs": 7260.959999999963,
+          "logicHz": 60.04715629889191,
+          "simulationSpeed": 1.0007859383148652,
+          "updateMeanMs": 2.006582568810266,
+          "updateP90Ms": 2.2449999999953434,
+          "overBudget": 236,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 105910.09174311926,
+          "allocsPerFrame": 3377.1926605504586,
+          "gcCycles": 1,
+          "gcMs": 16.229999999981374,
+          "gcMsPerFrame": 0.037224770642159115,
+          "fpsSamples": [
+            60.00595930742657,
+            59.94845258056794,
+            60.00174775733085
+          ]
+        }
+      }
+    },
+    {
+      "id": "512092081",
+      "suite": "favorite",
+      "sourceBytes": 8992,
+      "xgoStatus": "ok",
+      "goBytes": 26039,
+      "goSHA256": "ff23f585a0990fb7047c8c4ac584f3b6b2dc936c4af5033202a08b767bfe74a9",
+      "wasmStatus": "ok",
+      "wasmBytes": 78843,
+      "xgoMS": 16.50591,
+      "prepareMS": 145.640063,
+      "compileMS": 200.587589,
+      "preparedMS": 28.996961,
+      "nativeIXGoMS": 52.828213,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "aae41f5c13e3d995355757eb2954c289854e5e2c1b8769dbd3ecced380651ebf",
+      "replay": {
+        "kind": "recording",
+        "sha256": "29a476538f932e2a11f47dcdc143b8079cd8ff110281d7ef2560160148b1b939",
+        "firstTick": 258,
+        "frames": 676,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Aim the laser with the pointer and hold the mouse button to split the beam through the prism."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 30651.404999999795,
+          "fps": 13.571971660026769,
+          "p90Fps": 62.48047485113623,
+          "frameTimeP90Ms": 98.19499999983236,
+          "intervalCount": 416,
+          "frames": 416,
+          "updates": 416,
+          "firstDraw": 258,
+          "lastTick": 674,
+          "logicElapsedMs": 30648.97999999998,
+          "logicHz": 13.573045497762086,
+          "simulationSpeed": 0.22621742496270145,
+          "updateMeanMs": 62.5721153846165,
+          "updateP90Ms": 87.43999999994412,
+          "overBudget": 360,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            13.390351768725441,
+            13.571971660026769,
+            13.715655018965384
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 23834.570000000065,
+          "fps": 17.45363981812967,
+          "p90Fps": 61.29328838425707,
+          "frameTimeP90Ms": 83.00500000012107,
+          "intervalCount": 416,
+          "frames": 416,
+          "updates": 416,
+          "firstDraw": 258,
+          "lastTick": 674,
+          "logicElapsedMs": 23829.344999999972,
+          "logicHz": 17.457466833435852,
+          "simulationSpeed": 0.2909577805572642,
+          "updateMeanMs": 46.456574519224745,
+          "updateP90Ms": 73.48999999999069,
+          "overBudget": 365,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 7298237.75,
+          "allocsPerFrame": 243459.49759615384,
+          "gcCycles": 61,
+          "gcMs": 931.3099999984261,
+          "gcMsPerFrame": 2.238725961534678,
+          "fpsSamples": [
+            17.572996050088996,
+            17.32441847632574,
+            17.45363981812967
+          ]
+        }
+      }
+    },
+    {
+      "id": "527174167",
+      "suite": "favorite",
+      "sourceBytes": 27182,
+      "xgoStatus": "ok",
+      "goBytes": 61797,
+      "goSHA256": "49ea78449bd6fd63d4b80425dfa5c0bcdf825c1c4dccac79206e7fd8e1385fc6",
+      "wasmStatus": "ok",
+      "wasmBytes": 182995,
+      "xgoMS": 33.932932,
+      "prepareMS": 156.821745,
+      "compileMS": 209.130593,
+      "preparedMS": 38.772607,
+      "nativeIXGoMS": 64.163747,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "6dfd612837c3e7ee37cba89d5f31fc4d22a87cb631d2d39dff7df91c489b2e33",
+      "replay": {
+        "kind": "recording",
+        "sha256": "113f00c9a0a7c500304fb2ba8ba2f9692bedff2c414a334902f1590fd036d8f4",
+        "firstTick": 146,
+        "frames": 2550,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Drop ten pieces into the board and wait for the AI to reply to each move."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 58171.17500000005,
+          "fps": 41.291928519580324,
+          "p90Fps": 56.38567803745269,
+          "frameTimeP90Ms": 21.71999999997206,
+          "intervalCount": 2402,
+          "frames": 2402,
+          "updates": 2402,
+          "firstDraw": 146,
+          "lastTick": 2548,
+          "logicElapsedMs": 58167.38500000001,
+          "logicHz": 41.29461896903221,
+          "simulationSpeed": 0.6882436494838701,
+          "updateMeanMs": 15.508222314738495,
+          "updateP90Ms": 13.790000000037253,
+          "overBudget": 2327,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            41.732630399701996,
+            41.291928519580324,
+            41.226090004861355
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 48689.38500000001,
+          "fps": 49.333134932799,
+          "p90Fps": 57.45475438083279,
+          "frameTimeP90Ms": 21.669999999925494,
+          "intervalCount": 2402,
+          "frames": 2402,
+          "updates": 2402,
+          "firstDraw": 146,
+          "lastTick": 2548,
+          "logicElapsedMs": 48682.53500000015,
+          "logicHz": 49.34007647711839,
+          "simulationSpeed": 0.8223346079519731,
+          "updateMeanMs": 11.394356786011606,
+          "updateP90Ms": 12.994999999878928,
+          "overBudget": 2287,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 1759411.067443797,
+          "allocsPerFrame": 54410.122814321396,
+          "gcCycles": 84,
+          "gcMs": 1771.5649999997113,
+          "gcMsPerFrame": 0.7375374687758998,
+          "fpsSamples": [
+            49.42107185293013,
+            49.023859843192994,
+            49.333134932799
+          ]
+        }
+      }
+    },
+    {
+      "id": "715491086",
+      "suite": "favorite",
+      "sourceBytes": 14135,
+      "xgoStatus": "ok",
+      "goBytes": 31386,
+      "goSHA256": "8e0b12eefd8a6ea512b29a25379fddc4d5a43dd72045f37310676df359aa398e",
+      "wasmStatus": "ok",
+      "wasmBytes": 96750,
+      "xgoMS": 20.993843,
+      "prepareMS": 148.563618,
+      "compileMS": 219.351,
+      "preparedMS": 24.105627,
+      "nativeIXGoMS": 48.808879,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "3239facabd1f8ae8d58149633f3e0dbd8877448883d7184422ae810bdac14723",
+      "replay": {
+        "kind": "recording",
+        "sha256": "c7e755b57174316f344c473e6d7530b63646680993254bb8bf3a5ed004cfb57d",
+        "firstTick": 352,
+        "frames": 2920,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Start the boat run and alternate Up and Down to navigate obstacles and collect coins."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 42931.57499999995,
+          "fps": 59.769528604529484,
+          "p90Fps": 70.67137809233793,
+          "frameTimeP90Ms": 19.235000000102445,
+          "intervalCount": 2566,
+          "frames": 2566,
+          "updates": 2566,
+          "firstDraw": 352,
+          "lastTick": 2918,
+          "logicElapsedMs": 42932.05000000005,
+          "logicHz": 59.76886731474498,
+          "simulationSpeed": 0.996147788579083,
+          "updateMeanMs": 3.093104052999157,
+          "updateP90Ms": 5.375,
+          "overBudget": 1334,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.76918055545048,
+            59.769528604529484,
+            59.76972351378449
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 42764.5149999999,
+          "fps": 60.00301885804168,
+          "p90Fps": 70.97232079446779,
+          "frameTimeP90Ms": 19.170000000158325,
+          "intervalCount": 2566,
+          "frames": 2566,
+          "updates": 2566,
+          "firstDraw": 352,
+          "lastTick": 2918,
+          "logicElapsedMs": 42759.445000000065,
+          "logicHz": 60.010133433677545,
+          "simulationSpeed": 1.0001688905612924,
+          "updateMeanMs": 2.3272622759182284,
+          "updateP90Ms": 4.810000000055879,
+          "overBudget": 1347,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 295269.17537022603,
+          "allocsPerFrame": 8816.913484021823,
+          "gcCycles": 15,
+          "gcMs": 325.8699999998789,
+          "gcMsPerFrame": 0.12699532346059195,
+          "fpsSamples": [
+            60.00988081630744,
+            60.00301885804168,
+            60.00188938139586
+          ]
+        }
+      }
+    },
+    {
+      "id": "660416660",
+      "suite": "favorite",
+      "sourceBytes": 6591,
+      "xgoStatus": "ok",
+      "goBytes": 19141,
+      "goSHA256": "162adc6eb9d0f1e6ec03c29a3e2c6e54e624717ca0a926f7a735b7b3fcb99ec6",
+      "wasmStatus": "ok",
+      "wasmBytes": 77256,
+      "xgoMS": 11.922281,
+      "prepareMS": 153.498525,
+      "compileMS": 194.422257,
+      "preparedMS": 27.882099,
+      "nativeIXGoMS": 49.006977,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "e35447fb5404c63a298439a20f09512dcdddb0e5b2c3cd30d6f382194fa4cc22",
+      "replay": {
+        "kind": "recording",
+        "sha256": "1c3b43c8f71e964060ad2258d697c4625bbfd687da0b70abc1d561e793f916ed",
+        "firstTick": 116,
+        "frames": 254,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Tap Space to fly the bee between the honeycomb columns."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 2266.339999999851,
+          "fps": 60.00864830520087,
+          "p90Fps": 70.87172218350395,
+          "frameTimeP90Ms": 19.260000000009313,
+          "intervalCount": 136,
+          "frames": 136,
+          "updates": 136,
+          "firstDraw": 116,
+          "lastTick": 252,
+          "logicElapsedMs": 2264.809999999823,
+          "logicHz": 60.04918734905384,
+          "simulationSpeed": 1.0008197891508972,
+          "updateMeanMs": 1.3505514705783057,
+          "updateP90Ms": 1.7050000000745058,
+          "overBudget": 66,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.956135033555086,
+            60.00864830520087,
+            60.15716058202375
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 2266.5449999999255,
+          "fps": 60.00322076111635,
+          "p90Fps": 84.45945945886155,
+          "frameTimeP90Ms": 19.385000000009313,
+          "intervalCount": 136,
+          "frames": 136,
+          "updates": 136,
+          "firstDraw": 116,
+          "lastTick": 252,
+          "logicElapsedMs": 2265.589999999851,
+          "logicHz": 60.028513543937315,
+          "simulationSpeed": 1.0004752257322886,
+          "updateMeanMs": 1.0514338235165377,
+          "updateP90Ms": 1.1699999999254942,
+          "overBudget": 75,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 90655.70588235294,
+          "allocsPerFrame": 2838.9926470588234,
+          "gcCycles": 0,
+          "gcMs": 0,
+          "gcMsPerFrame": 0,
+          "fpsSamples": [
+            59.99739717173689,
+            60.0192414627057,
+            60.00322076111635
+          ]
+        }
+      }
+    },
+    {
+      "id": "70814570",
+      "suite": "favorite",
+      "sourceBytes": 17467,
+      "xgoStatus": "ok",
+      "goBytes": 45767,
+      "goSHA256": "b604cf69777932a81784e64d9fe364d6ea600dd0fb91febfa147119e7920aabe",
+      "wasmStatus": "ok",
+      "wasmBytes": 139733,
+      "xgoMS": 22.789078,
+      "prepareMS": 151.391456,
+      "compileMS": 202.967055,
+      "preparedMS": 47.540534,
+      "nativeIXGoMS": 67.022578,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "69042c1b5f838b6b382a5443293cad8ce585ef5bc08a324e5edb6d4ada9f04bc",
+      "replay": {
+        "kind": "recording",
+        "sha256": "be838f862672daba337ee87868a4c8524d65016e1bbf67c868d286ffbddaf755",
+        "firstTick": 952,
+        "frames": 1560,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Choose a race and use the arrow keys to accelerate and steer around the track."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 10129.985000000102,
+          "fps": 59.82239855241581,
+          "p90Fps": 73.52941176420235,
+          "frameTimeP90Ms": 19.429999999934807,
+          "intervalCount": 606,
+          "frames": 606,
+          "updates": 606,
+          "firstDraw": 952,
+          "lastTick": 1558,
+          "logicElapsedMs": 10128.049999999814,
+          "logicHz": 59.833827834579324,
+          "simulationSpeed": 0.9972304639096554,
+          "updateMeanMs": 1.8162211221147162,
+          "updateP90Ms": 1.8049999999348074,
+          "overBudget": 315,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.80554316460231,
+            59.82239855241581,
+            59.898646745259256
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 10099.580000000075,
+          "fps": 60.002495153263354,
+          "p90Fps": 76.1324704986137,
+          "frameTimeP90Ms": 19.454999999841675,
+          "intervalCount": 606,
+          "frames": 606,
+          "updates": 606,
+          "firstDraw": 952,
+          "lastTick": 1558,
+          "logicElapsedMs": 10099.475000000093,
+          "logicHz": 60.003118974005524,
+          "simulationSpeed": 1.000051982900092,
+          "updateMeanMs": 1.4827887788714638,
+          "updateP90Ms": 1.5549999999348074,
+          "overBudget": 325,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 204486.00660066007,
+          "allocsPerFrame": 6199.349834983498,
+          "gcCycles": 3,
+          "gcMs": 64.24500000011176,
+          "gcMsPerFrame": 0.10601485148533293,
+          "fpsSamples": [
+            60.002495153263354,
+            60.0384602809931,
+            59.98568658369686
+          ]
+        }
+      }
+    },
+    {
+      "id": "750895434",
+      "suite": "favorite",
+      "sourceBytes": 7045,
+      "xgoStatus": "ok",
+      "goBytes": 20584,
+      "goSHA256": "8165bf855e289986a891640e604b330c336d79d46fd382d589393882e51e1c66",
+      "wasmStatus": "ok",
+      "wasmBytes": 78856,
+      "xgoMS": 12.529683,
+      "prepareMS": 144.565937,
+      "compileMS": 193.405568,
+      "preparedMS": 28.425805,
+      "nativeIXGoMS": 52.182112,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "920c448b5f39d6cfe977b3c94acb8da6e1121882a5df137246e7cd391be3a5eb",
+      "replay": {
+        "kind": "recording",
+        "sha256": "f43c1497bcce491888ca859a39cb3f50a0042fd1b45f9ad047c3a86e3d4b1eaf",
+        "firstTick": 804,
+        "frames": 3354,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Select keyboard controls and steer around the track using WASD."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 42729.56500000006,
+          "fps": 59.630843421878886,
+          "p90Fps": 78.33920877390565,
+          "frameTimeP90Ms": 19.520000000018626,
+          "intervalCount": 2548,
+          "frames": 2548,
+          "updates": 2548,
+          "firstDraw": 804,
+          "lastTick": 3352,
+          "logicElapsedMs": 42725.76000000001,
+          "logicHz": 59.63615392681135,
+          "simulationSpeed": 0.9939358987801892,
+          "updateMeanMs": 2.4062970957605114,
+          "updateP90Ms": 10.175000000046566,
+          "overBudget": 1407,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.63177147083118,
+            59.630843421878886,
+            59.629503732987104
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 42644.49500000011,
+          "fps": 59.74979888963378,
+          "p90Fps": 74.48789571668763,
+          "frameTimeP90Ms": 19.460000000195578,
+          "intervalCount": 2548,
+          "frames": 2548,
+          "updates": 2548,
+          "firstDraw": 804,
+          "lastTick": 3352,
+          "logicElapsedMs": 42646.80000000005,
+          "logicHz": 59.746569496421706,
+          "simulationSpeed": 0.9957761582736951,
+          "updateMeanMs": 2.366711145996451,
+          "updateP90Ms": 10.375,
+          "overBudget": 1398,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 325455.5321821036,
+          "allocsPerFrame": 10556.31907378336,
+          "gcCycles": 17,
+          "gcMs": 318.125,
+          "gcMsPerFrame": 0.12485282574568289,
+          "fpsSamples": [
+            59.74431403187125,
+            59.784770134832584,
+            59.74979888963378
+          ]
+        }
+      }
+    },
+    {
+      "id": "355959735",
+      "suite": "favorite",
+      "sourceBytes": 2905,
+      "xgoStatus": "ok",
+      "goBytes": 8622,
+      "goSHA256": "697a49a15de4de52fd6242f2e6bae4f67923be315afaf215a0ecafc7a2d6f4be",
+      "wasmStatus": "ok",
+      "wasmBytes": 42237,
+      "xgoMS": 8.652452,
+      "prepareMS": 140.344308,
+      "compileMS": 183.324119,
+      "preparedMS": 18.069279,
+      "nativeIXGoMS": 39.656694,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "af2ffaa42c4a90f5372f34864b0b756532f759d9f5552b4761f4ba35856546d5",
+      "replay": {
+        "kind": "recording",
+        "sha256": "16f9c14a167a931ebd1f17a4f028f0235904eb71db07fb749ced40d571ff5c60",
+        "firstTick": 140,
+        "frames": 544,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Move the square left and right and jump among the falling dots."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 6750.98000000004,
+          "fps": 59.54691022636678,
+          "p90Fps": 67.0915800068454,
+          "frameTimeP90Ms": 18.459999999962747,
+          "intervalCount": 402,
+          "frames": 402,
+          "updates": 402,
+          "firstDraw": 140,
+          "lastTick": 542,
+          "logicElapsedMs": 6749.650000000023,
+          "logicHz": 59.558643781529206,
+          "simulationSpeed": 0.9926440630254868,
+          "updateMeanMs": 5.908830845770073,
+          "updateP90Ms": 9.10999999998603,
+          "overBudget": 200,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.52526381019439,
+            59.54691022636678,
+            59.707699619771965
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 6700.055000000022,
+          "fps": 59.999507466729554,
+          "p90Fps": 70.42253521120988,
+          "frameTimeP90Ms": 19.43000000002212,
+          "intervalCount": 402,
+          "frames": 402,
+          "updates": 402,
+          "firstDraw": 140,
+          "lastTick": 542,
+          "logicElapsedMs": 6699.2699999999895,
+          "logicHz": 60.00653802578499,
+          "simulationSpeed": 1.0001089670964165,
+          "updateMeanMs": 5.165758706468047,
+          "updateP90Ms": 8.209999999991851,
+          "overBudget": 196,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 302936.4975124378,
+          "allocsPerFrame": 9792.691542288558,
+          "gcCycles": 3,
+          "gcMs": 39.15499999996973,
+          "gcMsPerFrame": 0.09740049751236252,
+          "fpsSamples": [
+            59.999507466729554,
+            60.053555222754675,
+            59.99332909997325
+          ]
+        }
+      }
+    },
+    {
+      "id": "471782939",
+      "suite": "favorite",
+      "sourceBytes": 11337,
+      "xgoStatus": "ok",
+      "goBytes": 27246,
+      "goSHA256": "d2a6bc419e8a6378b6710d2d0972a8d184eeeeac6104a3608259095d96882c62",
+      "wasmStatus": "ok",
+      "wasmBytes": 69828,
+      "xgoMS": 15.045615,
+      "prepareMS": 144.858875,
+      "compileMS": 176.780565,
+      "preparedMS": 13.300779,
+      "nativeIXGoMS": 39.67584,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "2661924625c64a163f21c8bbf558015078693c1ecf2bfea6f0c64b74bc004c2f",
+      "replay": {
+        "kind": "recording",
+        "sha256": "3129efedcab58969ff547550dac8a3d54915b18313a6a71069e6be3fc330c935",
+        "firstTick": 122,
+        "frames": 4866,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Click the die on successive turns to move the two players around the board."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 97587.7649999999,
+          "fps": 48.59215701886404,
+          "p90Fps": 52.41090146794014,
+          "frameTimeP90Ms": 22.06500000017695,
+          "intervalCount": 4742,
+          "frames": 4742,
+          "updates": 4742,
+          "firstDraw": 122,
+          "lastTick": 4864,
+          "logicElapsedMs": 97581.47999999998,
+          "logicHz": 48.59528672858826,
+          "simulationSpeed": 0.809921445476471,
+          "updateMeanMs": 1.1771204133290414,
+          "updateP90Ms": 1.3399999998509884,
+          "overBudget": 4735,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            47.9245617674279,
+            48.59215701886404,
+            49.332597679089496
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 96800.93500000006,
+          "fps": 48.98713013464175,
+          "p90Fps": 52.60389268803314,
+          "frameTimeP90Ms": 21.900000000023283,
+          "intervalCount": 4742,
+          "frames": 4742,
+          "updates": 4742,
+          "firstDraw": 122,
+          "lastTick": 4864,
+          "logicElapsedMs": 96795.77500000002,
+          "logicHz": 48.98974154605404,
+          "simulationSpeed": 0.816495692434234,
+          "updateMeanMs": 0.9141364403215877,
+          "updateP90Ms": 0.9449999999487773,
+          "overBudget": 4732,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 55374.746520455505,
+          "allocsPerFrame": 1723.2488401518347,
+          "gcCycles": 6,
+          "gcMs": 138.12000000022817,
+          "gcMsPerFrame": 0.02912695065378072,
+          "fpsSamples": [
+            48.98713013464175,
+            48.8499629839457,
+            49.65569035415178
+          ]
+        }
+      }
+    },
+    {
+      "id": "101488138",
+      "suite": "favorite",
+      "sourceBytes": 28814,
+      "xgoStatus": "ok",
+      "goBytes": 66969,
+      "goSHA256": "0213fcc2047d9f8cf7892cdf1213fe8ec3d944cffbc71271de73634f4e072e84",
+      "wasmStatus": "ok",
+      "wasmBytes": 201203,
+      "xgoMS": 26.439672,
+      "prepareMS": 150.166659,
+      "compileMS": 225.163112,
+      "preparedMS": 55.821095,
+      "nativeIXGoMS": 80.192169,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "cb806378cc41d6d0fce497ad8c64a2d8d350bfef2915048b3d96d337a3f59611",
+      "replay": {
+        "kind": "recording",
+        "sha256": "b424892574ad0f2ad0009a215a752c6b4a58b2803619ed9caa3e00b39242ad20",
+        "firstTick": 248,
+        "frames": 392,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Choose a level and steer with the pointer to avoid obstacles."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 2402.7949999999983,
+          "fps": 59.097842304482946,
+          "p90Fps": 66.22516556288838,
+          "frameTimeP90Ms": 18.635000000009313,
+          "intervalCount": 142,
+          "frames": 142,
+          "updates": 142,
+          "firstDraw": 248,
+          "lastTick": 390,
+          "logicElapsedMs": 2404.970000000001,
+          "logicHz": 59.044395564185805,
+          "simulationSpeed": 0.9840732594030968,
+          "updateMeanMs": 7.8688028169014785,
+          "updateP90Ms": 9.289999999993597,
+          "overBudget": 72,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.097842304482946,
+            58.83461878688856,
+            59.20984050870426
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 2366.37000000001,
+          "fps": 60.00752206966764,
+          "p90Fps": 69.68641114986818,
+          "frameTimeP90Ms": 18.70999999999185,
+          "intervalCount": 142,
+          "frames": 142,
+          "updates": 142,
+          "firstDraw": 248,
+          "lastTick": 390,
+          "logicElapsedMs": 2365.1150000000052,
+          "logicHz": 60.03936383643065,
+          "simulationSpeed": 1.0006560639405109,
+          "updateMeanMs": 6.848978873239592,
+          "updateP90Ms": 8.52499999999418,
+          "overBudget": 74,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 472513.2957746479,
+          "allocsPerFrame": 14870.338028169013,
+          "gcCycles": 1,
+          "gcMs": 15.360000000000582,
+          "gcMsPerFrame": 0.10816901408451114,
+          "fpsSamples": [
+            60.12796246660171,
+            60.00752206966764,
+            60.00207049398204
+          ]
+        }
+      }
+    },
+    {
+      "id": "122887581",
+      "suite": "favorite",
+      "sourceBytes": 12081,
+      "xgoStatus": "ok",
+      "goBytes": 39845,
+      "goSHA256": "26414d25d3b9302754d803a31b9d96a45273ab4d7df8d2e86819cd415af4d7d0",
+      "wasmStatus": "ok",
+      "wasmBytes": 102781,
+      "xgoMS": 16.322867,
+      "prepareMS": 141.270318,
+      "compileMS": 197.179551,
+      "preparedMS": 34.919734,
+      "nativeIXGoMS": 56.290323,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "554cc0a1ac3ab4fb3e0b7338bff21e52ac26f5aea941100e24778b8db65d0551",
+      "replay": {
+        "kind": "adapted",
+        "sha256": "1e08afa6ed03c757009d9480409647b3bf439a11e19b05d0729b3fc2230f39bf",
+        "firstTick": 204,
+        "frames": 844,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Play the music animation and press T to change the backdrop."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 10631.604999999981,
+          "fps": 60.00975393649417,
+          "p90Fps": 77.70007770010581,
+          "frameTimeP90Ms": 19.339999999967404,
+          "intervalCount": 638,
+          "frames": 638,
+          "updates": 638,
+          "firstDraw": 204,
+          "lastTick": 842,
+          "logicElapsedMs": 10626.505000000005,
+          "logicHz": 60.03855453886294,
+          "simulationSpeed": 1.0006425756477157,
+          "updateMeanMs": 0.6174059561138088,
+          "updateP90Ms": 0.875,
+          "overBudget": 374,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            60.03197314180822,
+            59.95401019969953,
+            60.00975393649417
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 10629.979999999981,
+          "fps": 60.0189275991113,
+          "p90Fps": 76.71653241322825,
+          "frameTimeP90Ms": 19.43500000005588,
+          "intervalCount": 638,
+          "frames": 638,
+          "updates": 638,
+          "firstDraw": 204,
+          "lastTick": 842,
+          "logicElapsedMs": 10632.170000000042,
+          "logicHz": 60.006564981560444,
+          "simulationSpeed": 1.0001094163593407,
+          "updateMeanMs": 0.6034796238268527,
+          "updateP90Ms": 0.7900000000372529,
+          "overBudget": 342,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 43082.1065830721,
+          "allocsPerFrame": 1365.9921630094043,
+          "gcCycles": 1,
+          "gcMs": 20.444999999948777,
+          "gcMsPerFrame": 0.03204545454537426,
+          "fpsSamples": [
+            60.01539893543229,
+            60.03911953289926,
+            60.0189275991113
+          ]
+        }
+      }
+    },
+    {
+      "id": "211393717",
+      "suite": "favorite",
+      "sourceBytes": 4073,
+      "xgoStatus": "ok",
+      "goBytes": 10188,
+      "goSHA256": "c8453f522921101172571b5c5b6e9ab87cf9d7973ebd88bc7a7a5c580c2908b1",
+      "wasmStatus": "ok",
+      "wasmBytes": 33888,
+      "xgoMS": 9.105937,
+      "prepareMS": 150.606429,
+      "compileMS": 179.439274,
+      "preparedMS": 6.724487,
+      "nativeIXGoMS": 30.669307,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "af69a9f4317137755d508d4878952a1342c54e9db5407d6143ec182dcb04dc4a",
+      "replay": {
+        "kind": "recording",
+        "sha256": "335e23cff807efbc1181000a49cb4960672da080ef8fc91079b9fa941b156f6e",
+        "firstTick": 70,
+        "frames": 1126,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Use Up and Right to jump through the maze."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 17582.939999999944,
+          "fps": 59.944468899968,
+          "p90Fps": 64.70397929490208,
+          "frameTimeP90Ms": 17.964999999967404,
+          "intervalCount": 1054,
+          "frames": 1054,
+          "updates": 1054,
+          "firstDraw": 70,
+          "lastTick": 1124,
+          "logicElapsedMs": 17583.140000000014,
+          "logicHz": 59.94378705964914,
+          "simulationSpeed": 0.999063117660819,
+          "updateMeanMs": 1.3670351043611055,
+          "updateP90Ms": 1.7399999999906868,
+          "overBudget": 521,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.945440549223086,
+            59.944468899968,
+            59.90699070248031
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 17565.554999999935,
+          "fps": 60.00379720424455,
+          "p90Fps": 64.53694740240726,
+          "frameTimeP90Ms": 17.82999999995809,
+          "intervalCount": 1054,
+          "frames": 1054,
+          "updates": 1054,
+          "firstDraw": 70,
+          "lastTick": 1124,
+          "logicElapsedMs": 17565.679999999935,
+          "logicHz": 60.003370208269985,
+          "simulationSpeed": 1.000056170137833,
+          "updateMeanMs": 1.2697438330138173,
+          "updateP90Ms": 1.665000000037253,
+          "overBudget": 530,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 87263.40796963946,
+          "allocsPerFrame": 2809.9003795066415,
+          "gcCycles": 2,
+          "gcMs": 42.03000000002794,
+          "gcMsPerFrame": 0.039876660341582486,
+          "fpsSamples": [
+            59.996914769657934,
+            60.01271426859218,
+            60.00379720424455
+          ]
+        }
+      }
+    },
+    {
+      "id": "1113579491",
+      "suite": "favorite",
+      "sourceBytes": 51838,
+      "xgoStatus": "ok",
+      "goBytes": 111068,
+      "goSHA256": "f3a17487d15da7489ad0a54b11e3edc7914851dbe00a6e5a6570ae4c20d76108",
+      "wasmStatus": "ok",
+      "wasmBytes": 306335,
+      "xgoMS": 45.892863,
+      "prepareMS": 143.398126,
+      "compileMS": 248.297138,
+      "preparedMS": 96.571321,
+      "nativeIXGoMS": 99.992483,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "c9882e467da2453cff03c06e84ce4d0b67f519d24ca37bcd8ba8ca35b3816045",
+      "replay": {
+        "kind": "recording",
+        "sha256": "e55d0f9e4007b4e3f2ce0f5d27f4fde7f17761ff05c46793e4ca36fc90a3b6d0",
+        "firstTick": 552,
+        "frames": 1432,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Start the level, select plant cards and place them on the lawn."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 14832.639999999985,
+          "fps": 59.193778046254806,
+          "p90Fps": 62.01550387596899,
+          "frameTimeP90Ms": 17.589999999996508,
+          "intervalCount": 878,
+          "frames": 878,
+          "updates": 878,
+          "firstDraw": 552,
+          "lastTick": 1430,
+          "logicElapsedMs": 14827.815000000002,
+          "logicHz": 59.213039817397224,
+          "simulationSpeed": 0.9868839969566204,
+          "updateMeanMs": 4.101668564919792,
+          "updateP90Ms": 5.970000000001164,
+          "overBudget": 453,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.28068492822343,
+            59.193778046254806,
+            58.99338340155985
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 14630.680000000022,
+          "fps": 60.01088124407059,
+          "p90Fps": 63.43165239448867,
+          "frameTimeP90Ms": 17.869999999995343,
+          "intervalCount": 878,
+          "frames": 878,
+          "updates": 878,
+          "firstDraw": 552,
+          "lastTick": 1430,
+          "logicElapsedMs": 14625.575000000012,
+          "logicHz": 60.03182780847928,
+          "simulationSpeed": 1.0005304634746546,
+          "updateMeanMs": 3.8864464692480465,
+          "updateP90Ms": 6.024999999994179,
+          "overBudget": 437,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 447073.24829157174,
+          "allocsPerFrame": 13330.910022779044,
+          "gcCycles": 7,
+          "gcMs": 128.10500000001048,
+          "gcMsPerFrame": 0.1459054669703992,
+          "fpsSamples": [
+            60.02095264463053,
+            59.92470508581933,
+            60.01088124407059
+          ]
+        }
+      }
+    },
+    {
+      "id": "716748426",
+      "suite": "favorite",
+      "sourceBytes": 3773,
+      "xgoStatus": "ok",
+      "goBytes": 9618,
+      "goSHA256": "cd9fa0a7a4566293b97676928d5d72b4d1282897c29f9af9ac5400c18dd6d2aa",
+      "wasmStatus": "ok",
+      "wasmBytes": 38588,
+      "xgoMS": 10.561546,
+      "prepareMS": 141.470872,
+      "compileMS": 183.215033,
+      "preparedMS": 12.04629,
+      "nativeIXGoMS": 38.481559,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "803108f5362130cc6c846ce23239754957f84a58c69195f11ae75059bd3d09f2",
+      "replay": {
+        "kind": "recording",
+        "sha256": "3dbe4ce7c93913c9a4ac49f7623b5abf3f109de50077b34ebf26f101fb59fd07",
+        "firstTick": 282,
+        "frames": 1818,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Click Start, run right and jump over gaps with Up."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 25666.255000000005,
+          "fps": 59.76719236990358,
+          "p90Fps": 62.93266205154946,
+          "frameTimeP90Ms": 18.55999999999767,
+          "intervalCount": 1534,
+          "frames": 1534,
+          "updates": 1534,
+          "firstDraw": 282,
+          "lastTick": 1816,
+          "logicElapsedMs": 25665.359999999986,
+          "logicHz": 59.76927656576806,
+          "simulationSpeed": 0.9961546094294677,
+          "updateMeanMs": 4.802943285527441,
+          "updateP90Ms": 6.264999999955762,
+          "overBudget": 777,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.76719236990358,
+            59.86500324691555,
+            59.76569044177542
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 25565.36499999999,
+          "fps": 60.00305491433432,
+          "p90Fps": 67.81959986491768,
+          "frameTimeP90Ms": 19.03000000002794,
+          "intervalCount": 1534,
+          "frames": 1534,
+          "updates": 1534,
+          "firstDraw": 282,
+          "lastTick": 1816,
+          "logicElapsedMs": 25561.060000000056,
+          "logicHz": 60.013160643572554,
+          "simulationSpeed": 1.0002193440595426,
+          "updateMeanMs": 3.8330704041700834,
+          "updateP90Ms": 5.8950000000186265,
+          "overBudget": 805,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 295591.77574967407,
+          "allocsPerFrame": 9389.597131681878,
+          "gcCycles": 9,
+          "gcMs": 182.00499999988824,
+          "gcMsPerFrame": 0.11864732724894932,
+          "fpsSamples": [
+            60.00220999013333,
+            60.00338350239442,
+            60.00305491433432
+          ]
+        }
+      }
+    },
+    {
+      "id": "833444730",
+      "suite": "favorite",
+      "sourceBytes": 10511,
+      "xgoStatus": "ok",
+      "goBytes": 27945,
+      "goSHA256": "bb92383e3d6e1d17dce383e31d863fdff6ad659711f5622635fd76397452775a",
+      "wasmStatus": "ok",
+      "wasmBytes": 101344,
+      "xgoMS": 21.121762,
+      "prepareMS": 144.812093,
+      "compileMS": 206.707812,
+      "preparedMS": 47.817453,
+      "nativeIXGoMS": 75.250457,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "5036e046b8649dea81030ba26c57afe97fbca03e884a9f0b2c8b59d46a9006be",
+      "replay": {
+        "kind": "recording",
+        "sha256": "562e0aea74b306d39141c54d879ff53744c45964482199fa20f68702bd4e0fab",
+        "firstTick": 290,
+        "frames": 1582,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Move the cursor over the silhouettes, rotate with A and D and resize with W."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 21533.030000000028,
+          "fps": 59.90796464779914,
+          "p90Fps": 61.293288384913104,
+          "frameTimeP90Ms": 17.19000000000233,
+          "intervalCount": 1290,
+          "frames": 1290,
+          "updates": 1290,
+          "firstDraw": 290,
+          "lastTick": 1580,
+          "logicElapsedMs": 21532.61499999999,
+          "logicHz": 59.90911925931897,
+          "simulationSpeed": 0.9984853209886495,
+          "updateMeanMs": 1.8198410852709352,
+          "updateP90Ms": 1.8900000000139698,
+          "overBudget": 646,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.81902657750077,
+            59.90796464779914,
+            59.908354150325344
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 21501.58500000002,
+          "fps": 59.99557707024849,
+          "p90Fps": 61.9770684846249,
+          "frameTimeP90Ms": 17.439999999973224,
+          "intervalCount": 1290,
+          "frames": 1290,
+          "updates": 1290,
+          "firstDraw": 290,
+          "lastTick": 1580,
+          "logicElapsedMs": 21499.255000000005,
+          "logicHz": 60.00207914181211,
+          "simulationSpeed": 1.000034652363535,
+          "updateMeanMs": 1.681325581395374,
+          "updateP90Ms": 1.7200000000011642,
+          "overBudget": 659,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 98561.95348837209,
+          "allocsPerFrame": 3163.9387596899223,
+          "gcCycles": 2,
+          "gcMs": 29.589999999967404,
+          "gcMsPerFrame": 0.02293798449609876,
+          "fpsSamples": [
+            59.99557707024849,
+            59.99002491446186,
+            60.01828464020431
+          ]
+        }
+      }
+    },
+    {
+      "id": "734029562",
+      "suite": "favorite",
+      "sourceBytes": 9237,
+      "xgoStatus": "ok",
+      "goBytes": 23204,
+      "goSHA256": "1e6da39809c28cdc024112c8fe680d01a51cf0de7782e6c4a26e01b1ea7c0b90",
+      "wasmStatus": "ok",
+      "wasmBytes": 83119,
+      "xgoMS": 14.152456,
+      "prepareMS": 145.469398,
+      "compileMS": 192.621934,
+      "preparedMS": 20.649773,
+      "nativeIXGoMS": 45.546309,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "8a8deebc0e82a28139477fb392c8aa99e64dd4eb6604eeb009aa4532834b8098",
+      "replay": {
+        "kind": "recording",
+        "sha256": "9dea57a719b53380546b9f01b30e3b7ad7d24f375994ad56a2946a31c1b03c85",
+        "firstTick": 418,
+        "frames": 1464,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Start the game and click the movement controls to collect coins on the grid."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 21495.244999999995,
+          "fps": 48.56888116418307,
+          "p90Fps": 51.02040816302288,
+          "frameTimeP90Ms": 21.755000000004657,
+          "intervalCount": 1044,
+          "frames": 1044,
+          "updates": 1044,
+          "firstDraw": 418,
+          "lastTick": 1462,
+          "logicElapsedMs": 21491.95000000007,
+          "logicHz": 48.5763274156136,
+          "simulationSpeed": 0.8096054569268932,
+          "updateMeanMs": 1.2720019157125768,
+          "updateP90Ms": 1.3149999999441206,
+          "overBudget": 1042,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            48.60110064733967,
+            48.56888116418307,
+            48.456358643889985
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 21538.130000000005,
+          "fps": 48.47217469668907,
+          "p90Fps": 51.124744376132064,
+          "frameTimeP90Ms": 21.815000000060536,
+          "intervalCount": 1044,
+          "frames": 1044,
+          "updates": 1044,
+          "firstDraw": 418,
+          "lastTick": 1462,
+          "logicElapsedMs": 21537.75,
+          "logicHz": 48.47302991259533,
+          "simulationSpeed": 0.8078838318765889,
+          "updateMeanMs": 1.2560632183937752,
+          "updateP90Ms": 1.440000000060536,
+          "overBudget": 1039,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 137541.25670498086,
+          "allocsPerFrame": 4324.560344827586,
+          "gcCycles": 3,
+          "gcMs": 69.02499999990687,
+          "gcMsPerFrame": 0.06611590038305255,
+          "fpsSamples": [
+            48.47217469668907,
+            48.50560683464436,
+            48.44702684215863
+          ]
+        }
+      }
+    },
+    {
+      "id": "896264643",
+      "suite": "favorite",
+      "sourceBytes": 42454,
+      "xgoStatus": "ok",
+      "goBytes": 124273,
+      "goSHA256": "6109d2580497be0fe6fe4c48d0d6c8de9a03a897977dc3f4e31cde025bf7a189",
+      "wasmStatus": "ok",
+      "wasmBytes": 294244,
+      "xgoMS": 47.692263,
+      "prepareMS": 149.34718,
+      "compileMS": 245.8712,
+      "preparedMS": 95.721937,
+      "nativeIXGoMS": 113.142975,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "3a05a4797f02b505075fef6f6458b413d8542aa989c5d3ca6c7d0eefe3c65872",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "b8ecaa7c81191fa223c162ca0d5d6e7482cf227b2939f06ffd4b36b6154f565d",
+        "firstTick": 1208,
+        "frames": 1864,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Select Spooky, advance through all five tutorial panels, then rotate aim and fire at incoming enemies."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 25811.964999999967,
+          "fps": 25.33708688974283,
+          "p90Fps": 27.9134682484208,
+          "frameTimeP90Ms": 45.589999999967404,
+          "intervalCount": 654,
+          "frames": 654,
+          "updates": 654,
+          "firstDraw": 1208,
+          "lastTick": 1862,
+          "logicElapsedMs": 25821.25,
+          "logicHz": 25.32797598876894,
+          "simulationSpeed": 0.422132933146149,
+          "updateMeanMs": 20.803730886849372,
+          "updateP90Ms": 30.40999999997439,
+          "overBudget": 652,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            25.29530528416607,
+            25.33708688974283,
+            25.871240733675183
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 26117.86499999999,
+          "fps": 25.040331589124925,
+          "p90Fps": 27.04530087898931,
+          "frameTimeP90Ms": 46.14000000001397,
+          "intervalCount": 654,
+          "frames": 654,
+          "updates": 654,
+          "firstDraw": 1208,
+          "lastTick": 1862,
+          "logicElapsedMs": 26105.61499999999,
+          "logicHz": 25.05208170732619,
+          "simulationSpeed": 0.41753469512210317,
+          "updateMeanMs": 22.546307339448703,
+          "updateP90Ms": 32.57999999995809,
+          "overBudget": 652,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 2091836.4525993883,
+          "allocsPerFrame": 67404.21865443425,
+          "gcCycles": 27,
+          "gcMs": 678.0399999999208,
+          "gcMsPerFrame": 1.0367584097858116,
+          "fpsSamples": [
+            24.777011630988465,
+            25.040331589124925,
+            26.19265175968366
+          ]
+        }
+      }
+    },
+    {
+      "id": "976295365",
+      "suite": "favorite",
+      "sourceBytes": 13502,
+      "xgoStatus": "ok",
+      "goBytes": 30253,
+      "goSHA256": "c60ceb1f589b04e706b8243876c42249c4f4fec4a9e8fc3c07fd7e3f07c0be62",
+      "wasmStatus": "ok",
+      "wasmBytes": 102103,
+      "xgoMS": 18.624658,
+      "prepareMS": 157.445073,
+      "compileMS": 193.597259,
+      "preparedMS": 33.728176,
+      "nativeIXGoMS": 61.491666,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "af7ec9ac525c1138d8590151779e8bb8138fb35fe79a1d075dfc10711045143e",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "79b4f8c108b38591ffad0e5ad68232b740e4a7d6ffa67c0a559d237dab9e7693",
+        "firstTick": 384,
+        "frames": 1006,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Start the spider cave, steer toward the lower light and climb toward the upper passage."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 14943.85500000001,
+          "fps": 41.48862525767277,
+          "p90Fps": 44.6927374301676,
+          "frameTimeP90Ms": 26.019999999989523,
+          "intervalCount": 620,
+          "frames": 620,
+          "updates": 620,
+          "firstDraw": 384,
+          "lastTick": 1004,
+          "logicElapsedMs": 14944.485000000015,
+          "logicHz": 41.48687626238036,
+          "simulationSpeed": 0.6914479377063394,
+          "updateMeanMs": 6.5717499999994144,
+          "updateP90Ms": 9.77499999999418,
+          "overBudget": 615,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            39.10778736969854,
+            41.522635026418804,
+            41.48862525767277
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 14842.285000000003,
+          "fps": 41.77254378284744,
+          "p90Fps": 44.74272930647604,
+          "frameTimeP90Ms": 25.925000000017462,
+          "intervalCount": 620,
+          "frames": 620,
+          "updates": 620,
+          "firstDraw": 384,
+          "lastTick": 1004,
+          "logicElapsedMs": 14842.125,
+          "logicHz": 41.772994096195795,
+          "simulationSpeed": 0.69621656826993,
+          "updateMeanMs": 5.941032258064754,
+          "updateP90Ms": 9.029999999998836,
+          "overBudget": 612,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 393334.09032258065,
+          "allocsPerFrame": 12424.443548387097,
+          "gcCycles": 5,
+          "gcMs": 94.22999999998137,
+          "gcMsPerFrame": 0.1519838709677119,
+          "fpsSamples": [
+            42.1925853336532,
+            41.77254378284744,
+            41.74038557344557
+          ]
+        }
+      }
+    },
+    {
+      "id": "1094936140",
+      "suite": "favorite",
+      "sourceBytes": 17085,
+      "xgoStatus": "ok",
+      "goBytes": 43040,
+      "goSHA256": "147d2d013ba573d733f80650f95e46e1384392cf837e20094993c511368bc270",
+      "wasmStatus": "ok",
+      "wasmBytes": 142078,
+      "xgoMS": 20.971073,
+      "prepareMS": 148.780148,
+      "compileMS": 207.614317,
+      "preparedMS": 39.353667,
+      "nativeIXGoMS": 60.597905,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "1fa6e5663474a6f07866b770e703284645caa336e97a85542df922919a4d7954",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "4306f5c39ac2b998abb705ff6b9cebddd2fbeb3d423608d0f1301fe0b7b9f575",
+        "firstTick": 326,
+        "frames": 682,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Select pointer controls, confirm the prompt with Enter, click Play and steer the missile through the falling items.",
+        "confirmTick": 50
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8990.065000000002,
+          "fps": 39.37680094637802,
+          "p90Fps": 45.03490204911402,
+          "frameTimeP90Ms": 28.105000000010477,
+          "intervalCount": 354,
+          "frames": 354,
+          "updates": 354,
+          "firstDraw": 326,
+          "lastTick": 680,
+          "logicElapsedMs": 8990.5,
+          "logicHz": 39.37489572326344,
+          "simulationSpeed": 0.6562482620543907,
+          "updateMeanMs": 17.453573446328182,
+          "updateP90Ms": 19.78000000002794,
+          "overBudget": 354,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            39.553161012650264,
+            39.37680094637802,
+            38.804322626153755
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8680.184999999998,
+          "fps": 40.78254092510702,
+          "p90Fps": 45.568466621083694,
+          "frameTimeP90Ms": 27.255000000004657,
+          "intervalCount": 354,
+          "frames": 354,
+          "updates": 354,
+          "firstDraw": 326,
+          "lastTick": 680,
+          "logicElapsedMs": 8681.069999999978,
+          "logicHz": 40.77838330989162,
+          "simulationSpeed": 0.6796397218315271,
+          "updateMeanMs": 16.384180790959878,
+          "updateP90Ms": 19.05999999999767,
+          "overBudget": 354,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 1671961.0169491526,
+          "allocsPerFrame": 53817.3813559322,
+          "gcCycles": 12,
+          "gcMs": 215.14499999998952,
+          "gcMsPerFrame": 0.607754237288106,
+          "fpsSamples": [
+            40.78254092510702,
+            41.226740082872716,
+            40.678269932495915
+          ]
+        }
+      }
+    },
+    {
+      "id": "382035329",
+      "suite": "favorite",
+      "sourceBytes": 25959,
+      "xgoStatus": "ok",
+      "goBytes": 60467,
+      "goSHA256": "6563c26b2d9aa0448ede824c9a87766fa8f865901ee995c11d721acd4f365afc",
+      "wasmStatus": "ok",
+      "wasmBytes": 193045,
+      "xgoMS": 25.643098,
+      "prepareMS": 148.890689,
+      "compileMS": 244.881098,
+      "preparedMS": 41.046152,
+      "nativeIXGoMS": 55.963489,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "e9f6a769541dc50de7e8173c3d6938f85613872f78665cfdd66f5962431ffac6",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "4d6eb538de5fc07bf2f9551d9fb1eec5ae6ed9898c8c6fb9f7b2f236ad6a4b4d",
+        "firstTick": 224,
+        "frames": 688,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Slide the 2048 board left, down, right and up to spawn and merge tiles."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 9598.125,
+          "fps": 48.13440125024419,
+          "p90Fps": 53.02226935316759,
+          "frameTimeP90Ms": 22.580000000016298,
+          "intervalCount": 462,
+          "frames": 462,
+          "updates": 462,
+          "firstDraw": 224,
+          "lastTick": 686,
+          "logicElapsedMs": 9589.559999999998,
+          "logicHz": 48.17739291479485,
+          "simulationSpeed": 0.8029565485799142,
+          "updateMeanMs": 11.14568181818155,
+          "updateP90Ms": 14.60999999998603,
+          "overBudget": 452,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            48.15339043644477,
+            48.13440125024419,
+            47.97276143986833
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 9360.520000000019,
+          "fps": 49.35623234606614,
+          "p90Fps": 53.47593582892694,
+          "frameTimeP90Ms": 22.254999999975553,
+          "intervalCount": 462,
+          "frames": 462,
+          "updates": 462,
+          "firstDraw": 224,
+          "lastTick": 686,
+          "logicElapsedMs": 9367.565000000002,
+          "logicHz": 49.31911334482332,
+          "simulationSpeed": 0.821985222413722,
+          "updateMeanMs": 9.061114718614437,
+          "updateP90Ms": 12.924999999988358,
+          "overBudget": 450,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 646812.0692640693,
+          "allocsPerFrame": 20453.597402597403,
+          "gcCycles": 6,
+          "gcMs": 116.72000000003027,
+          "gcMsPerFrame": 0.25264069264075817,
+          "fpsSamples": [
+            49.35623234606614,
+            49.2309266123528,
+            49.698928837480864
+          ]
+        }
+      }
+    },
+    {
+      "id": "826557177",
+      "suite": "favorite",
+      "sourceBytes": 7817,
+      "xgoStatus": "ok",
+      "goBytes": 19924,
+      "goSHA256": "89c6a1e29d458023d28983b73af4ec30f7a07db4ac4cc78d33e543b587b45cfc",
+      "wasmStatus": "ok",
+      "wasmBytes": 69933,
+      "xgoMS": 17.281499,
+      "prepareMS": 143.807719,
+      "compileMS": 188.509297,
+      "preparedMS": 29.982826,
+      "nativeIXGoMS": 46.049281,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "868d41fe668bad768c499a17fb3b67227c432348a28ab0d1f6687ec8c985534f",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "71e9e725b5aa1bd07b454fd2ee8202bea50c3f8442a0a3d33393a062eb6397f8",
+        "firstTick": 312,
+        "frames": 526,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Start the easy round and fly the red saucer between the yellow ones using directional keys."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3669.7300000000396,
+          "fps": 57.76991767786669,
+          "p90Fps": 62.69592476484452,
+          "frameTimeP90Ms": 18.445000000006985,
+          "intervalCount": 212,
+          "frames": 212,
+          "updates": 212,
+          "firstDraw": 312,
+          "lastTick": 524,
+          "logicElapsedMs": 3670.1599999999744,
+          "logicHz": 57.76314929049455,
+          "simulationSpeed": 0.9627191548415759,
+          "updateMeanMs": 2.9775000000001866,
+          "updateP90Ms": 4.619999999995343,
+          "overBudget": 134,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            57.517339985810565,
+            57.76991767786669,
+            57.91542708529671
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3651.9649999999674,
+          "fps": 58.050939699586905,
+          "p90Fps": 61.804697157010615,
+          "frameTimeP90Ms": 18.584999999962747,
+          "intervalCount": 212,
+          "frames": 212,
+          "updates": 212,
+          "firstDraw": 312,
+          "lastTick": 524,
+          "logicElapsedMs": 3652.1449999999604,
+          "logicHz": 58.04807859490855,
+          "simulationSpeed": 0.9674679765818092,
+          "updateMeanMs": 2.651084905663804,
+          "updateP90Ms": 4.300000000046566,
+          "overBudget": 157,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 173393.84905660377,
+          "allocsPerFrame": 5195.745283018868,
+          "gcCycles": 0,
+          "gcMs": 0,
+          "gcMsPerFrame": 0,
+          "fpsSamples": [
+            57.46503306949998,
+            58.050939699586905,
+            58.368035241077884
+          ]
+        }
+      }
+    },
+    {
+      "id": "1069291610",
+      "suite": "favorite",
+      "sourceBytes": 20074,
+      "xgoStatus": "ok",
+      "goBytes": 54278,
+      "goSHA256": "ccd09fa289e027f83b27e982e81dd89094efc07d2dfaa0e78602ace683123177",
+      "wasmStatus": "ok",
+      "wasmBytes": 162578,
+      "xgoMS": 23.674253,
+      "prepareMS": 146.523477,
+      "compileMS": 212.11336,
+      "preparedMS": 53.370168,
+      "nativeIXGoMS": 74.110685,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "6bf7cd9e2e0f5683a6f2db62926bdb87627ff14600d6161a9cfbf918bdcfeaaf",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "e041fb6d6e3f321b7f8aea08bccac648ca946ba4bac260e7e9618d9ad4a66742",
+        "firstTick": 216,
+        "frames": 858,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Dodge monster attacks with the arrow keys and tap Space in pairs to attack and stop the punch gauge."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 12655.920000000042,
+          "fps": 50.56921978015015,
+          "p90Fps": 54.749520941649884,
+          "frameTimeP90Ms": 21.335000000020955,
+          "intervalCount": 640,
+          "frames": 640,
+          "updates": 640,
+          "firstDraw": 216,
+          "lastTick": 856,
+          "logicElapsedMs": 12657.679999999993,
+          "logicHz": 50.56218833151102,
+          "simulationSpeed": 0.8427031388585169,
+          "updateMeanMs": 3.6805546875009894,
+          "updateP90Ms": 4.600000000034925,
+          "overBudget": 626,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            50.56921978015015,
+            50.95667170129175,
+            50.36877419324361
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 12600.025000000023,
+          "fps": 50.7935500127975,
+          "p90Fps": 54.48106782863919,
+          "frameTimeP90Ms": 21.529999999911524,
+          "intervalCount": 640,
+          "frames": 640,
+          "updates": 640,
+          "firstDraw": 216,
+          "lastTick": 856,
+          "logicElapsedMs": 12598.130000000005,
+          "logicHz": 50.80119033539103,
+          "simulationSpeed": 0.8466865055898505,
+          "updateMeanMs": 3.324406249997628,
+          "updateP90Ms": 4.6450000000186265,
+          "overBudget": 630,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 155620.0875,
+          "allocsPerFrame": 4889.1078125,
+          "gcCycles": 1,
+          "gcMs": 26.64499999990221,
+          "gcMsPerFrame": 0.041632812499847204,
+          "fpsSamples": [
+            50.741459578084914,
+            51.27044559224393,
+            50.7935500127975
+          ]
+        }
+      }
+    },
+    {
+      "id": "617415544",
+      "suite": "favorite",
+      "sourceBytes": 15142,
+      "xgoStatus": "ok",
+      "goBytes": 40072,
+      "goSHA256": "b759220dcec61b0e245137fc4a52fe84751492b603484ec6f109ef1a70e77b65",
+      "wasmStatus": "ok",
+      "wasmBytes": 126887,
+      "xgoMS": 22.351282,
+      "prepareMS": 143.227297,
+      "compileMS": 209.535702,
+      "preparedMS": 54.12127,
+      "nativeIXGoMS": 72.68507,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "370d28077a459ffa8cf4b26583f293748f2d46d1125d72f09010daef0cc1997d",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "d616f89f891e7a3d0282f62846c4c755c74a8c5fe029319dc4a55e1793edca27",
+        "firstTick": 176,
+        "frames": 396,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Press Play and alternate gravity with single key presses to pass the approaching cacti."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3751.9549999998417,
+          "fps": 58.103042280626816,
+          "p90Fps": 62.03473945366421,
+          "frameTimeP90Ms": 18.179999999934807,
+          "intervalCount": 218,
+          "frames": 218,
+          "updates": 218,
+          "firstDraw": 176,
+          "lastTick": 394,
+          "logicElapsedMs": 3745.7450000001118,
+          "logicHz": 58.199370218739794,
+          "simulationSpeed": 0.9699895036456633,
+          "updateMeanMs": 5.487201834856874,
+          "updateP90Ms": 7.660000000149012,
+          "overBudget": 129,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            58.103042280626816,
+            56.5576375511567,
+            58.12666814205045
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3732.155000000028,
+          "fps": 58.41129320727525,
+          "p90Fps": 61.690314620746335,
+          "frameTimeP90Ms": 18.179999999934807,
+          "intervalCount": 218,
+          "frames": 218,
+          "updates": 218,
+          "firstDraw": 176,
+          "lastTick": 394,
+          "logicElapsedMs": 3730.695000000065,
+          "logicHz": 58.43415234962821,
+          "simulationSpeed": 0.9739025391604701,
+          "updateMeanMs": 5.159908256868388,
+          "updateP90Ms": 7.4500000001862645,
+          "overBudget": 131,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 465596.0366972477,
+          "allocsPerFrame": 14709.105504587156,
+          "gcCycles": 2,
+          "gcMs": 49.03000000002794,
+          "gcMsPerFrame": 0.2249082568808621,
+          "fpsSamples": [
+            58.80575756921638,
+            57.7240314675431,
+            58.41129320727525
+          ]
+        }
+      }
+    },
+    {
+      "id": "939292384",
+      "suite": "favorite",
+      "sourceBytes": 7087,
+      "xgoStatus": "ok",
+      "goBytes": 18323,
+      "goSHA256": "7f8e0bf8d66d2dce2886caab1a49cd3ece9db101cb4db2a2673da558229d6e91",
+      "wasmStatus": "ok",
+      "wasmBytes": 82046,
+      "xgoMS": 14.27405,
+      "prepareMS": 141.51016,
+      "compileMS": 193.224161,
+      "preparedMS": 26.338647,
+      "nativeIXGoMS": 54.299023,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "00ce862a7e3203b3a3e097eb2a631747f60866b49e8108f097b09f9e29bd7b40",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "d465cf081cfc9439d63ee63716da0926addab3b6f5add771bb7d8cdaea0dfc18",
+        "firstTick": 128,
+        "frames": 360,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Click Play, steer the balloon around the screen, collect coins and reverse direction to avoid obstacles."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 4554.864999999991,
+          "fps": 50.49545925071335,
+          "p90Fps": 54.274084124693225,
+          "frameTimeP90Ms": 21.21500000002561,
+          "intervalCount": 230,
+          "frames": 230,
+          "updates": 230,
+          "firstDraw": 128,
+          "lastTick": 358,
+          "logicElapsedMs": 4563.084999999963,
+          "logicHz": 50.404496081050844,
+          "simulationSpeed": 0.8400749346841807,
+          "updateMeanMs": 7.081804347826603,
+          "updateP90Ms": 10.540000000037253,
+          "overBudget": 228,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            49.79756208456944,
+            50.49545925071335,
+            51.442802872297875
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 4541.34500000003,
+          "fps": 50.64578885770592,
+          "p90Fps": 55.6947925370278,
+          "frameTimeP90Ms": 21.59499999997206,
+          "intervalCount": 230,
+          "frames": 230,
+          "updates": 230,
+          "firstDraw": 128,
+          "lastTick": 358,
+          "logicElapsedMs": 4540.990000000049,
+          "logicHz": 50.64974818266447,
+          "simulationSpeed": 0.8441624697110744,
+          "updateMeanMs": 6.689673913046262,
+          "updateP90Ms": 10.169999999983702,
+          "overBudget": 227,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 373175.2,
+          "allocsPerFrame": 12160.05652173913,
+          "gcCycles": 2,
+          "gcMs": 32.36000000004424,
+          "gcMsPerFrame": 0.14069565217410537,
+          "fpsSamples": [
+            49.995000499950095,
+            50.64578885770592,
+            52.1245868276636
+          ]
+        }
+      }
+    },
+    {
+      "id": "1115168891",
+      "suite": "favorite",
+      "sourceBytes": 76517,
+      "xgoStatus": "ok",
+      "goBytes": 142151,
+      "goSHA256": "383f193267424aa94cff08316797f81462d86f266f543df093eacea6450e56cd",
+      "wasmStatus": "ok",
+      "wasmBytes": 343160,
+      "xgoMS": 64.627018,
+      "prepareMS": 161.937373,
+      "compileMS": 233.85822,
+      "preparedMS": 56.090077,
+      "nativeIXGoMS": 81.944364,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "bbb8597c193e225b6791a88433a33a137fba0be849524cbe9226b8e48965e08b",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "3543b4404cf43a52766a5bc60cb5c2ac214db18b99b1a211876205d86aad6275",
+        "firstTick": 394,
+        "frames": 842,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Start a two-player grid and take alternating turns placing and activating red and blue cells."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8963.805000000051,
+          "fps": 49.755656219651975,
+          "p90Fps": 53.14908317847302,
+          "frameTimeP90Ms": 21.34000000008382,
+          "intervalCount": 446,
+          "frames": 446,
+          "updates": 446,
+          "firstDraw": 394,
+          "lastTick": 840,
+          "logicElapsedMs": 8964.155000000028,
+          "logicHz": 49.753713540205254,
+          "simulationSpeed": 0.8292285590034209,
+          "updateMeanMs": 3.008475336323977,
+          "updateP90Ms": 5.060000000055879,
+          "overBudget": 443,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            49.648812575175924,
+            50.06153865149238,
+            49.755656219651975
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8881.344999999972,
+          "fps": 50.21761906558088,
+          "p90Fps": 53.05039787804961,
+          "frameTimeP90Ms": 21.085000000020955,
+          "intervalCount": 446,
+          "frames": 446,
+          "updates": 446,
+          "firstDraw": 394,
+          "lastTick": 840,
+          "logicElapsedMs": 8881.799999999988,
+          "logicHz": 50.21504649958349,
+          "simulationSpeed": 0.8369174416597248,
+          "updateMeanMs": 3.2476569506747706,
+          "updateP90Ms": 5.554999999993015,
+          "overBudget": 440,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 489752.43049327354,
+          "allocsPerFrame": 15791.910313901346,
+          "gcCycles": 4,
+          "gcMs": 95.01999999996042,
+          "gcMsPerFrame": 0.21304932735417134,
+          "fpsSamples": [
+            50.21761906558088,
+            50.33834478267332,
+            50.119370631060164
+          ]
+        }
+      }
+    },
+    {
+      "id": "860211589",
+      "suite": "favorite",
+      "sourceBytes": 24391,
+      "xgoStatus": "ok",
+      "goBytes": 59651,
+      "goSHA256": "053b31913f0ff63ae0d7eda0354e002a910d3bb2b7b23af8220a118aa1652607",
+      "wasmStatus": "ok",
+      "wasmBytes": 179758,
+      "xgoMS": 26.934612,
+      "prepareMS": 141.967226,
+      "compileMS": 212.200242,
+      "preparedMS": 49.685218,
+      "nativeIXGoMS": 65.643269,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "01f427b5c20fd456809ab7c4ce5767338aaa512a23f8fa432aa6d2185d6ff547",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "1abebc68695034db11721aa16a07cf1a8ee1efc4927eeaa3a8ce52a493f9d9f3",
+        "firstTick": 520,
+        "frames": 810,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Press Play, move the falling piece with A and D and drop pieces into different columns with Space."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 6438.540000000008,
+          "fps": 44.730637691153525,
+          "p90Fps": 53.304904051146245,
+          "frameTimeP90Ms": 22.41500000000815,
+          "intervalCount": 288,
+          "frames": 288,
+          "updates": 288,
+          "firstDraw": 520,
+          "lastTick": 808,
+          "logicElapsedMs": 6436.520000000019,
+          "logicHz": 44.74467569431916,
+          "simulationSpeed": 0.7457445949053194,
+          "updateMeanMs": 11.968940972223814,
+          "updateP90Ms": 15.080000000016298,
+          "overBudget": 281,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            44.730637691153525,
+            44.478901865333675,
+            45.25199705862029
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 6154.869999999995,
+          "fps": 46.79221494523852,
+          "p90Fps": 53.879310344834344,
+          "frameTimeP90Ms": 21.59499999997206,
+          "intervalCount": 288,
+          "frames": 288,
+          "updates": 288,
+          "firstDraw": 520,
+          "lastTick": 808,
+          "logicElapsedMs": 6147.510000000009,
+          "logicHz": 46.84823611510995,
+          "simulationSpeed": 0.7808039352518324,
+          "updateMeanMs": 7.917552083331127,
+          "updateP90Ms": 9.51500000001397,
+          "overBudget": 284,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 594950.0833333334,
+          "allocsPerFrame": 18361.20138888889,
+          "gcCycles": 3,
+          "gcMs": 58.710000000020955,
+          "gcMsPerFrame": 0.20385416666673942,
+          "fpsSamples": [
+            46.774279992788884,
+            46.79221494523852,
+            46.91042714550061
+          ]
+        }
+      }
+    },
+    {
+      "id": "720243438",
+      "suite": "favorite",
+      "sourceBytes": 17494,
+      "xgoStatus": "ok",
+      "goBytes": 48045,
+      "goSHA256": "42877a0755524d3f2ba9fd68cb98b9f81d37cd29381b4f42e8a8ba1351ac1910",
+      "wasmStatus": "ok",
+      "wasmBytes": 159205,
+      "xgoMS": 23.141968,
+      "prepareMS": 146.128232,
+      "compileMS": 223.908552,
+      "preparedMS": 55.623686,
+      "nativeIXGoMS": 75.448132,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "93b97eb9dd9ce1de466d2c82cb1770281b93b1207a9ab8e03c3d7ea7ba55282f",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "bbba614de4f03dcea922cfa7971b82330b223134296cf0210a97a2279eb38569",
+        "firstTick": 328,
+        "frames": 738,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Launch pinballs with Space, then alternate the left and right flippers."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8693.26000000001,
+          "fps": 46.93291124388314,
+          "p90Fps": 49.566294919340365,
+          "frameTimeP90Ms": 22.535000000032596,
+          "intervalCount": 408,
+          "frames": 408,
+          "updates": 408,
+          "firstDraw": 328,
+          "lastTick": 736,
+          "logicElapsedMs": 8697.880000000005,
+          "logicHz": 46.90798217496675,
+          "simulationSpeed": 0.7817997029161124,
+          "updateMeanMs": 4.900428921568342,
+          "updateP90Ms": 7.215000000083819,
+          "overBudget": 406,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            47.06389904793621,
+            46.93291124388314,
+            46.627692163519
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8659.339999999967,
+          "fps": 47.11675485660588,
+          "p90Fps": 49.726504226787405,
+          "frameTimeP90Ms": 22.690000000060536,
+          "intervalCount": 408,
+          "frames": 408,
+          "updates": 408,
+          "firstDraw": 328,
+          "lastTick": 736,
+          "logicElapsedMs": 8655.844999999972,
+          "logicHz": 47.13577934909894,
+          "simulationSpeed": 0.7855963224849823,
+          "updateMeanMs": 4.397598039220754,
+          "updateP90Ms": 6.89000000001397,
+          "overBudget": 404,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 469359.03921568627,
+          "allocsPerFrame": 14970.348039215687,
+          "gcCycles": 4,
+          "gcMs": 106.54500000015832,
+          "gcMsPerFrame": 0.261139705882741,
+          "fpsSamples": [
+            47.59857600926806,
+            47.11675485660588,
+            46.8902188497528
+          ]
+        }
+      }
+    },
+    {
+      "id": "1049220990",
+      "suite": "favorite",
+      "sourceBytes": 117304,
+      "xgoStatus": "ok",
+      "goBytes": 130579,
+      "goSHA256": "6546ff7f8457c3442220793952294779fb6831a7568803e7306435de9749d642",
+      "wasmStatus": "ok",
+      "wasmBytes": 221593,
+      "xgoMS": 74.156114,
+      "prepareMS": 150.024358,
+      "compileMS": 225.046854,
+      "preparedMS": 54.40906,
+      "nativeIXGoMS": 78.322204,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "4e632eb00d47737713f2308e2e19c44d78046ce713100427d79ff457a275389e",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "5a6aaa800771643b8382089a01ce503fa4a6f78176b6c2bc595ce5799a70aa7f",
+        "firstTick": 196,
+        "frames": 626,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Click Play and move with WASD while firing pencil shots in each direction."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8770.640000000014,
+          "fps": 48.79917543075526,
+          "p90Fps": 53.76344086028235,
+          "frameTimeP90Ms": 22.60999999998603,
+          "intervalCount": 428,
+          "frames": 428,
+          "updates": 428,
+          "firstDraw": 196,
+          "lastTick": 624,
+          "logicElapsedMs": 8770.26000000001,
+          "logicHz": 48.801289813528854,
+          "simulationSpeed": 0.8133548302254808,
+          "updateMeanMs": 9.876425233642923,
+          "updateP90Ms": 13.135000000009313,
+          "overBudget": 419,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            49.39539687989577,
+            48.79917543075526,
+            46.29837463498108
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8655.88500000001,
+          "fps": 49.44612826995732,
+          "p90Fps": 55.035773252839874,
+          "frameTimeP90Ms": 22.305000000051223,
+          "intervalCount": 428,
+          "frames": 428,
+          "updates": 428,
+          "firstDraw": 196,
+          "lastTick": 624,
+          "logicElapsedMs": 8653.755000000005,
+          "logicHz": 49.45829873852446,
+          "simulationSpeed": 0.8243049789754077,
+          "updateMeanMs": 9.329228971961877,
+          "updateP90Ms": 12.570000000065193,
+          "overBudget": 413,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 528085.738317757,
+          "allocsPerFrame": 16775.6238317757,
+          "gcCycles": 4,
+          "gcMs": 117.65000000002328,
+          "gcMsPerFrame": 0.27488317757014785,
+          "fpsSamples": [
+            49.44612826995732,
+            49.6391016946303,
+            49.086452941804225
+          ]
+        }
+      }
+    },
+    {
+      "id": "802123159",
+      "suite": "favorite",
+      "sourceBytes": 5628,
+      "xgoStatus": "ok",
+      "goBytes": 15572,
+      "goSHA256": "24552a7d43e630b7a6b0bbffa91669298dc16a2324f94f2839f6bec19a0289a6",
+      "wasmStatus": "ok",
+      "wasmBytes": 58368,
+      "xgoMS": 12.390502,
+      "prepareMS": 148.591061,
+      "compileMS": 197.708395,
+      "preparedMS": 17.935722,
+      "nativeIXGoMS": 51.00153,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "7fe47e74788241e47d7e3bb13b4c44d17c19f15ef5df95bd307ef8b8e48f9169",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "981e16352fa2b7eeffd9b8bf901d667fd01b192ffb1a9da0e33e43c995317edd",
+        "firstTick": 100,
+        "frames": 504,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Time Space taps as the pointer crosses the frog target bar."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8786.214999999967,
+          "fps": 45.75348998402628,
+          "p90Fps": 48.43787842088146,
+          "frameTimeP90Ms": 23.03499999991618,
+          "intervalCount": 402,
+          "frames": 402,
+          "updates": 402,
+          "firstDraw": 100,
+          "lastTick": 502,
+          "logicElapsedMs": 8763.215000000084,
+          "logicHz": 45.87357493796468,
+          "simulationSpeed": 0.7645595822994113,
+          "updateMeanMs": 2.046554726369816,
+          "updateP90Ms": 2.3549999999813735,
+          "overBudget": 400,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            45.582960137020606,
+            45.75348998402628,
+            45.960216973382174
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8794.824999999953,
+          "fps": 45.70869801275206,
+          "p90Fps": 47.84688995209981,
+          "frameTimeP90Ms": 23.289999999920838,
+          "intervalCount": 402,
+          "frames": 402,
+          "updates": 402,
+          "firstDraw": 100,
+          "lastTick": 502,
+          "logicElapsedMs": 8785.29999999993,
+          "logicHz": 45.758255267321914,
+          "simulationSpeed": 0.7626375877886986,
+          "updateMeanMs": 2.426480099499754,
+          "updateP90Ms": 3.1649999999208376,
+          "overBudget": 399,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 365962.2686567164,
+          "allocsPerFrame": 11309.58208955224,
+          "gcCycles": 3,
+          "gcMs": 66.36999999999534,
+          "gcMsPerFrame": 0.1650995024875506,
+          "fpsSamples": [
+            45.79774372061049,
+            45.70869801275206,
+            45.52772236243621
+          ]
+        }
+      }
+    },
+    {
+      "id": "909137127",
+      "suite": "favorite",
+      "sourceBytes": 12218,
+      "xgoStatus": "ok",
+      "goBytes": 24704,
+      "goSHA256": "e1545e9e1cd7e2e79d7dfa8cd767cb92bb092b36984dd4b93f44eba6a013a3c3",
+      "wasmStatus": "ok",
+      "wasmBytes": 76985,
+      "xgoMS": 14.269654,
+      "prepareMS": 144.436321,
+      "compileMS": 184.727594,
+      "preparedMS": 24.456075,
+      "nativeIXGoMS": 51.179763,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "d65200902a5ffa8b8f634e8657da8cb729da2712d5a2d4312d053edd5d1be09a",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "76e1c3c32758b150057cd7704de4d24fc9b0d93b702ee73f099e328ba599becc",
+        "firstTick": 130,
+        "frames": 718,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Emerge from the flower with Space, approach Sprout, interact with Q and advance the dialogue."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 9799.484999999986,
+          "fps": 59.79906086901514,
+          "p90Fps": 66.55574043250918,
+          "frameTimeP90Ms": 19.03000000002794,
+          "intervalCount": 586,
+          "frames": 586,
+          "updates": 586,
+          "firstDraw": 130,
+          "lastTick": 716,
+          "logicElapsedMs": 9797.490000000049,
+          "logicHz": 59.811237367937814,
+          "simulationSpeed": 0.9968539561322969,
+          "updateMeanMs": 1.3334470989756524,
+          "updateP90Ms": 1.5650000000023283,
+          "overBudget": 309,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.797108207765405,
+            59.79906086901514,
+            60.002529116841586
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 9800.075000000012,
+          "fps": 59.79546074902481,
+          "p90Fps": 64.47453255984219,
+          "frameTimeP90Ms": 18.79999999998836,
+          "intervalCount": 586,
+          "frames": 586,
+          "updates": 586,
+          "firstDraw": 130,
+          "lastTick": 716,
+          "logicElapsedMs": 9800.60500000004,
+          "logicHz": 59.79222711250965,
+          "simulationSpeed": 0.9965371185418275,
+          "updateMeanMs": 1.6014163822525478,
+          "updateP90Ms": 1.804999999993015,
+          "overBudget": 300,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 100677.26962457338,
+          "allocsPerFrame": 3158.3225255972698,
+          "gcCycles": 2,
+          "gcMs": 27.28000000002794,
+          "gcMsPerFrame": 0.04655290102393846,
+          "fpsSamples": [
+            59.699667882393584,
+            59.79546074902481,
+            59.829160181346055
+          ]
+        }
+      }
+    },
+    {
+      "id": "1056850833",
+      "suite": "favorite",
+      "sourceBytes": 15528,
+      "xgoStatus": "ok",
+      "goBytes": 40676,
+      "goSHA256": "8044ba35219751753e057f27880d64940c4935302efca1897fc2210e555d9703",
+      "wasmStatus": "ok",
+      "wasmBytes": 128361,
+      "xgoMS": 18.869929,
+      "prepareMS": 145.914344,
+      "compileMS": 210.017214,
+      "preparedMS": 45.334125,
+      "nativeIXGoMS": 73.330866,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "16d5c6cda4bc8296d0b8d74a74a8d074a371932fb27eba24cc954253e7dbb8ff",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "0c662e8bf222ad691ccd7b465bfefb4e0855ef1a4963bd7db2f76c3b22a85cda",
+        "firstTick": 168,
+        "frames": 696,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Inspect the painting, turn to the adjacent rooms with the arrows and interact with objects along the way."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 16243.904999999912,
+          "fps": 32.38137627620962,
+          "p90Fps": 34.68007629607264,
+          "frameTimeP90Ms": 33.07000000006519,
+          "intervalCount": 526,
+          "frames": 526,
+          "updates": 526,
+          "firstDraw": 168,
+          "lastTick": 694,
+          "logicElapsedMs": 16243.81500000006,
+          "logicHz": 32.381555687503095,
+          "simulationSpeed": 0.5396925947917183,
+          "updateMeanMs": 7.150760456272968,
+          "updateP90Ms": 10.475000000093132,
+          "overBudget": 522,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            32.41402196080803,
+            32.38137627620962,
+            31.80494258482287
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 16184.969999999972,
+          "fps": 32.49928791959459,
+          "p90Fps": 34.82500435316508,
+          "frameTimeP90Ms": 33.45999999996275,
+          "intervalCount": 526,
+          "frames": 526,
+          "updates": 526,
+          "firstDraw": 168,
+          "lastTick": 694,
+          "logicElapsedMs": 16181.179999999935,
+          "logicHz": 32.5068999912245,
+          "simulationSpeed": 0.5417816665204084,
+          "updateMeanMs": 6.577614068441197,
+          "updateP90Ms": 9.180000000051223,
+          "overBudget": 518,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 408336.1064638783,
+          "allocsPerFrame": 12011.060836501902,
+          "gcCycles": 4,
+          "gcMs": 118.13500000000931,
+          "gcMsPerFrame": 0.22459125475286942,
+          "fpsSamples": [
+            32.560768236042215,
+            32.49928791959459,
+            32.48691336339297
+          ]
+        }
+      }
+    },
+    {
+      "id": "257",
+      "suite": "favorite",
+      "sourceBytes": 12629,
+      "xgoStatus": "ok",
+      "goBytes": 30680,
+      "goSHA256": "3ccdfddf595d96eeba177c6cbc20e3f09d642e710457adc668383b9a5f6f087c",
+      "wasmStatus": "ok",
+      "wasmBytes": 99662,
+      "xgoMS": 20.566464,
+      "prepareMS": 142.683145,
+      "compileMS": 193.512627,
+      "preparedMS": 26.076329,
+      "nativeIXGoMS": 56.856832,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "f6f35310f0a40b10bfe78718d7ba9dea533e461b451ffe595429d143f3204b5a",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "b7dc947c3c96c97f0d70bad4339bdf58bb337d0d0f5a58453e726f6e4bfc591d",
+        "firstTick": 164,
+        "frames": 594,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Select Math and change lanes left and right as numbers fall."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7166.630000000005,
+          "fps": 59.72123578306676,
+          "p90Fps": 85.21516830005883,
+          "frameTimeP90Ms": 19.494999999995343,
+          "intervalCount": 428,
+          "frames": 428,
+          "updates": 428,
+          "firstDraw": 164,
+          "lastTick": 592,
+          "logicElapsedMs": 7167.069999999949,
+          "logicHz": 59.7175693833049,
+          "simulationSpeed": 0.9952928230550816,
+          "activityCount": 364,
+          "activityHz": 50.78783938206305,
+          "updateMeanMs": 1.2919392523341637,
+          "updateP90Ms": 1.5050000000046566,
+          "overBudget": 252,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.70811381649925,
+            59.80639774747827,
+            59.72123578306676
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7132.869999999995,
+          "fps": 60.003897449413806,
+          "p90Fps": 85.21516830005883,
+          "frameTimeP90Ms": 19.529999999911524,
+          "intervalCount": 428,
+          "frames": 428,
+          "updates": 428,
+          "firstDraw": 164,
+          "lastTick": 592,
+          "logicElapsedMs": 7136.724999999977,
+          "logicHz": 59.97148552031939,
+          "simulationSpeed": 0.9995247586719899,
+          "activityCount": 364,
+          "activityHz": 51.00378675092583,
+          "updateMeanMs": 1.1596962616794686,
+          "updateP90Ms": 1.375,
+          "overBudget": 250,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 133540.57943925232,
+          "allocsPerFrame": 4159.67523364486,
+          "gcCycles": 1,
+          "gcMs": 18.294999999925494,
+          "gcMsPerFrame": 0.04274532710262966,
+          "fpsSamples": [
+            60.00600060006005,
+            59.98350453625267,
+            60.003897449413806
+          ]
+        }
+      }
+    },
+    {
+      "id": "814038650",
+      "suite": "favorite",
+      "sourceBytes": 7221,
+      "xgoStatus": "ok",
+      "goBytes": 20993,
+      "goSHA256": "c24bdce36aa955991d4945e0a2e0d13eb926a7f5c2a45fe5d11221e02f3cb653",
+      "wasmStatus": "ok",
+      "wasmBytes": 67707,
+      "xgoMS": 11.914143,
+      "prepareMS": 146.853595,
+      "compileMS": 181.379113,
+      "preparedMS": 25.277977,
+      "nativeIXGoMS": 45.6714,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "de7c5be8e0bd69ae983d126cc9868a0668f27f56538ba66fa1347a39540feab2",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "8ea08ccc44900ef08ff61fb997e45c39f45d580f650b620c1c1ca0699c9f1a87",
+        "firstTick": 118,
+        "frames": 624,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Run right and jump from island to island with the arrow keys to reach the first leaf."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8433.23000000004,
+          "fps": 59.76357813079895,
+          "p90Fps": 67.72773450721665,
+          "frameTimeP90Ms": 18.78499999997439,
+          "intervalCount": 504,
+          "frames": 504,
+          "updates": 504,
+          "firstDraw": 118,
+          "lastTick": 622,
+          "logicElapsedMs": 8433.724999999977,
+          "logicHz": 59.76007043151174,
+          "simulationSpeed": 0.996001173858529,
+          "updateMeanMs": 1.816865079364294,
+          "updateP90Ms": 1.9799999999813735,
+          "overBudget": 265,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            60.004250301063,
+            59.75716537617662,
+            59.76357813079895
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8398.960000000021,
+          "fps": 60.0074294912702,
+          "p90Fps": 75.90132827297651,
+          "frameTimeP90Ms": 19.51999999996042,
+          "intervalCount": 504,
+          "frames": 504,
+          "updates": 504,
+          "firstDraw": 118,
+          "lastTick": 622,
+          "logicElapsedMs": 8398.880000000005,
+          "logicHz": 60.00800106680887,
+          "simulationSpeed": 1.0001333511134811,
+          "updateMeanMs": 1.890148809523366,
+          "updateP90Ms": 2.525000000023283,
+          "overBudget": 274,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 111988.03174603175,
+          "allocsPerFrame": 3533.2063492063494,
+          "gcCycles": 1,
+          "gcMs": 16.460000000020955,
+          "gcMsPerFrame": 0.032658730158771736,
+          "fpsSamples": [
+            59.99400059994003,
+            60.0074294912702,
+            60.06202834474922
+          ]
+        }
+      }
+    },
+    {
+      "id": "575280087",
+      "suite": "favorite",
+      "sourceBytes": 21161,
+      "xgoStatus": "ok",
+      "goBytes": 74175,
+      "goSHA256": "3732bb2156dae48d6ab7ff4e057d5ed47004d90c77016c06e0cb754504dd4a3f",
+      "wasmStatus": "ok",
+      "wasmBytes": 150709,
+      "xgoMS": 23.590617,
+      "prepareMS": 148.255174,
+      "compileMS": 230.485325,
+      "preparedMS": 61.20956,
+      "nativeIXGoMS": 85.188755,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "f42fd65057dbba82f2a9ffe4108abaca0c28043be7487b06d16d100df529720c",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "1f26d1b906fdb262f13cee6d243506f92fc9906f92d36a436fac912d0cbae1de",
+        "firstTick": 612,
+        "frames": 810,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Press Start, then steer the bouncing footballer over the trampoline to avoid the balls."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3299.8649999999907,
+          "fps": 59.39636924540869,
+          "p90Fps": 73.42143905960312,
+          "frameTimeP90Ms": 19.265000000130385,
+          "intervalCount": 196,
+          "frames": 196,
+          "updates": 196,
+          "firstDraw": 612,
+          "lastTick": 808,
+          "logicElapsedMs": 3296.8350000001956,
+          "logicHz": 59.450958267547016,
+          "simulationSpeed": 0.9908493044591169,
+          "updateMeanMs": 2.833520408159084,
+          "updateP90Ms": 5.429999999934807,
+          "overBudget": 99,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            59.39636924540869,
+            59.28139456456336,
+            59.65170707359276
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 3284.024999999907,
+          "fps": 59.68285868713105,
+          "p90Fps": 67.81959986384676,
+          "frameTimeP90Ms": 18.554999999934807,
+          "intervalCount": 196,
+          "frames": 196,
+          "updates": 196,
+          "firstDraw": 612,
+          "lastTick": 808,
+          "logicElapsedMs": 3283.469999999972,
+          "logicHz": 59.69294679104778,
+          "simulationSpeed": 0.994882446517463,
+          "updateMeanMs": 3.0327295918321733,
+          "updateP90Ms": 5.694999999832362,
+          "overBudget": 86,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 392094.4081632653,
+          "allocsPerFrame": 12199.84693877551,
+          "gcCycles": 2,
+          "gcMs": 47.08500000019558,
+          "gcMsPerFrame": 0.24022959183773254,
+          "fpsSamples": [
+            60.010961185766405,
+            59.43031795220138,
+            59.68285868713105
+          ]
+        }
+      }
+    },
+    {
+      "id": "1094335519",
+      "suite": "favorite",
+      "sourceBytes": 16995,
+      "xgoStatus": "ok",
+      "goBytes": 41028,
+      "goSHA256": "4f3fb3a19cbd8f70ec9c0020280ec4ef93004680134eb83dba13fc1c982ccfd4",
+      "wasmStatus": "ok",
+      "wasmBytes": 126509,
+      "xgoMS": 19.341712,
+      "prepareMS": 137.766662,
+      "compileMS": 198.462882,
+      "preparedMS": 27.295669,
+      "nativeIXGoMS": 48.003816,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "7510bf943cf8b6c2526fe84308c9a6752b6e0710fa4d7e852433152b2be06f69",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "1de4d521d3f4ec858cee0e4b0f205510aff58048428ab639d73d295b75738e51",
+        "firstTick": 448,
+        "frames": 838,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Press Start, clear the Space prompts and move around the arena to dodge the boss attacks."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 12172.545000000042,
+          "fps": 31.87501052573629,
+          "p90Fps": 38.40983291717872,
+          "frameTimeP90Ms": 37.98999999999069,
+          "intervalCount": 388,
+          "frames": 388,
+          "updates": 388,
+          "firstDraw": 448,
+          "lastTick": 836,
+          "logicElapsedMs": 12174.054999999993,
+          "logicHz": 31.87105693213972,
+          "simulationSpeed": 0.5311842822023286,
+          "updateMeanMs": 16.28208762886586,
+          "updateP90Ms": 22.654999999969732,
+          "overBudget": 385,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            31.87501052573629,
+            32.01342583673225,
+            30.728036680406063
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 11796.770000000019,
+          "fps": 32.89035897114205,
+          "p90Fps": 39.02439024390244,
+          "frameTimeP90Ms": 36.955000000074506,
+          "intervalCount": 388,
+          "frames": 388,
+          "updates": 388,
+          "firstDraw": 448,
+          "lastTick": 836,
+          "logicElapsedMs": 11799.13500000001,
+          "logicHz": 32.883766479491904,
+          "simulationSpeed": 0.5480627746581984,
+          "updateMeanMs": 14.998865979382787,
+          "updateP90Ms": 21.714999999967404,
+          "overBudget": 384,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 983539.7113402062,
+          "allocsPerFrame": 30493.134020618556,
+          "gcCycles": 8,
+          "gcMs": 234.3149999998277,
+          "gcMsPerFrame": 0.6039046391748136,
+          "fpsSamples": [
+            32.895587455420284,
+            32.89035897114205,
+            32.52933613745136
+          ]
+        }
+      }
+    },
+    {
+      "id": "376411458",
+      "suite": "favorite",
+      "sourceBytes": 2005,
+      "xgoStatus": "ok",
+      "goBytes": 5504,
+      "goSHA256": "1da591c69e0f1487293bac4d3666d02cb59fb9f4b5bd13f432019098293a85ee",
+      "wasmStatus": "ok",
+      "wasmBytes": 22927,
+      "xgoMS": 8.071854,
+      "prepareMS": 139.687855,
+      "compileMS": 171.330166,
+      "preparedMS": 5.776003,
+      "nativeIXGoMS": 27.060834,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "d900ba987a37a96c18c25a11ede2501634090ecb53e579c68d3bd015ddcc0ea4",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "c8cd0e2e364690a136984211a17fcea6893c4c6024bbd133a7857ca087ba47d7",
+        "firstTick": 80,
+        "frames": 582,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Guide the square right and jump to climb the staircase, then move back across the steps."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8332.844999999972,
+          "fps": 60.00351620604987,
+          "p90Fps": 82.57638315411619,
+          "frameTimeP90Ms": 19.69000000000233,
+          "intervalCount": 500,
+          "frames": 500,
+          "updates": 500,
+          "firstDraw": 80,
+          "lastTick": 580,
+          "logicElapsedMs": 8327.585000000021,
+          "logicHz": 60.04141656914925,
+          "simulationSpeed": 1.0006902761524874,
+          "updateMeanMs": 4.82075999999966,
+          "updateP90Ms": 7.619999999995343,
+          "overBudget": 266,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            60.00823312958536,
+            59.98789444290132,
+            60.00351620604987
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8333.145000000019,
+          "fps": 60.00135603064616,
+          "p90Fps": 75.07507507503571,
+          "frameTimeP90Ms": 19.60500000003958,
+          "intervalCount": 500,
+          "frames": 500,
+          "updates": 500,
+          "firstDraw": 80,
+          "lastTick": 580,
+          "logicElapsedMs": 8327.130000000005,
+          "logicHz": 60.04469727264973,
+          "simulationSpeed": 1.000744954544162,
+          "updateMeanMs": 3.481260000000126,
+          "updateP90Ms": 6.659999999974389,
+          "overBudget": 257,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 79492.256,
+          "allocsPerFrame": 2552.662,
+          "gcCycles": 1,
+          "gcMs": 15.479999999981374,
+          "gcMsPerFrame": 0.030959999999962746,
+          "fpsSamples": [
+            59.95311666276967,
+            60.043471473346365,
+            60.00135603064616
+          ]
+        }
+      }
+    },
+    {
+      "id": "405198495",
+      "suite": "favorite",
+      "sourceBytes": 22159,
+      "xgoStatus": "ok",
+      "goBytes": 46871,
+      "goSHA256": "e6ae047c0b00b3fc2b298720df48dbb3031431a0968d8fc6bdbeaaa862404ac7",
+      "wasmStatus": "ok",
+      "wasmBytes": 157595,
+      "xgoMS": 26.720549,
+      "prepareMS": 144.529842,
+      "compileMS": 192.509439,
+      "preparedMS": 28.228025,
+      "nativeIXGoMS": 59.644308,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "7227a8e14d19887f79d7756367e0f7df54cc8e28b8f46a8a06c9ff7328774145",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "d79f0185f1dcd136194ca4372f6909c1d8b83c27d063079cfec0db1ae2527402",
+        "firstTick": 104,
+        "frames": 634,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Rotate the tutorial pipe, advance to the next puzzle and turn pipes across its rows."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 14700.705000000016,
+          "fps": 35.916644813973164,
+          "p90Fps": 41.3223140495669,
+          "frameTimeP90Ms": 30.80999999999767,
+          "intervalCount": 528,
+          "frames": 528,
+          "updates": 528,
+          "firstDraw": 104,
+          "lastTick": 632,
+          "logicElapsedMs": 14701.584999999963,
+          "logicHz": 35.91449493370962,
+          "simulationSpeed": 0.598574915561827,
+          "updateMeanMs": 19.007935606059508,
+          "updateP90Ms": 21.550000000046566,
+          "overBudget": 528,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            34.696518815468714,
+            36.727764833791255,
+            35.916644813973164
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 12323.830000000016,
+          "fps": 42.84382371389408,
+          "p90Fps": 49.297510475712485,
+          "frameTimeP90Ms": 26.35000000000582,
+          "intervalCount": 528,
+          "frames": 528,
+          "updates": 528,
+          "firstDraw": 104,
+          "lastTick": 632,
+          "logicElapsedMs": 12323.774999999994,
+          "logicHz": 42.84401492237567,
+          "simulationSpeed": 0.7140669153729279,
+          "updateMeanMs": 14.38374053030395,
+          "updateP90Ms": 17.19499999997788,
+          "overBudget": 520,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 1130992.0909090908,
+          "allocsPerFrame": 35958.767045454544,
+          "gcCycles": 12,
+          "gcMs": 197.35499999992317,
+          "gcMsPerFrame": 0.3737784090907636,
+          "fpsSamples": [
+            42.84382371389408,
+            42.407492632902894,
+            43.72122255468563
+          ]
+        }
+      }
+    },
+    {
+      "id": "1052759656",
+      "suite": "favorite",
+      "sourceBytes": 17004,
+      "xgoStatus": "ok",
+      "goBytes": 44474,
+      "goSHA256": "ed754d39bdf08a0de863ad32929c3d6b94f47624a93439f1594149d1d14efc96",
+      "wasmStatus": "ok",
+      "wasmBytes": 137817,
+      "xgoMS": 18.760805,
+      "prepareMS": 139.005054,
+      "compileMS": 191.625426,
+      "preparedMS": 43.685874,
+      "nativeIXGoMS": 55.940644,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "9e0c254db7120ac91fbb9da2e74b0b9e8afaada1a3b7cc098891b4f90dd4004a",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "d36a951f5c5996141a3d90f1fb449e53bc631ce4fb3bbf5c67432879dfdda422",
+        "firstTick": 320,
+        "frames": 592,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Click Play and use right and jumping controls to travel through the opening platforms."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 8134.939999999944,
+          "fps": 33.19016489365648,
+          "p90Fps": 37.43215422052106,
+          "frameTimeP90Ms": 34.32999999995809,
+          "intervalCount": 270,
+          "frames": 270,
+          "updates": 270,
+          "firstDraw": 320,
+          "lastTick": 590,
+          "logicElapsedMs": 8128.744999999995,
+          "logicHz": 33.215459458994,
+          "simulationSpeed": 0.5535909909832333,
+          "updateMeanMs": 12.146685185188135,
+          "updateP90Ms": 20.14499999990221,
+          "overBudget": 258,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            33.19016489365648,
+            33.2110878291816,
+            33.11091789596093
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 7911.905000000028,
+          "fps": 34.12578892188405,
+          "p90Fps": 36.69724770642202,
+          "frameTimeP90Ms": 33.97499999997672,
+          "intervalCount": 270,
+          "frames": 270,
+          "updates": 270,
+          "firstDraw": 320,
+          "lastTick": 590,
+          "logicElapsedMs": 7933.75,
+          "logicHz": 34.0318260595557,
+          "simulationSpeed": 0.5671971009925949,
+          "updateMeanMs": 11.033703703702324,
+          "updateP90Ms": 18.020000000018626,
+          "overBudget": 258,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 825038.4,
+          "allocsPerFrame": 24666.381481481483,
+          "gcCycles": 4,
+          "gcMs": 117.0350000000326,
+          "gcMsPerFrame": 0.4334629629630837,
+          "fpsSamples": [
+            34.16951623558224,
+            34.12578892188405,
+            34.02277761956542
+          ]
+        }
+      }
+    },
+    {
+      "id": "891470179",
+      "suite": "favorite",
+      "sourceBytes": 7707,
+      "xgoStatus": "ok",
+      "goBytes": 21472,
+      "goSHA256": "878f264f3b1c2678937014f0be9d4790a3bf54e037f8d1df6ca628d24a9fd088",
+      "wasmStatus": "ok",
+      "wasmBytes": 76017,
+      "xgoMS": 13.02209,
+      "prepareMS": 143.243942,
+      "compileMS": 184.825641,
+      "preparedMS": 25.28581,
+      "nativeIXGoMS": 47.191619,
+      "ixgoStatus": "ok",
+      "wasmSHA256": "e6b0e3d4b009080006a6a4aca5fa51ea8a4f66734da14308200683dd1adc25b3",
+      "replay": {
+        "kind": "scripted",
+        "sha256": "b93bfa9f986185d340261355697187e1870ee92d7236f486d9c5ba08b42e7974",
+        "firstTick": 272,
+        "frames": 618,
+        "fixedTimestep": 0.016666666666666666,
+        "description": "Change terrain type, paint several adjacent map tiles and switch to a raised block."
+      },
+      "runtime": {
+        "ixgo": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 18936.60500000001,
+          "fps": 18.16587503409401,
+          "p90Fps": 19.09307875894988,
+          "frameTimeP90Ms": 59.139999999984866,
+          "intervalCount": 344,
+          "frames": 344,
+          "updates": 344,
+          "firstDraw": 272,
+          "lastTick": 616,
+          "logicElapsedMs": 18928.274999999994,
+          "logicHz": 18.173869515315058,
+          "simulationSpeed": 0.30289782525525094,
+          "updateMeanMs": 13.243851744187088,
+          "updateP90Ms": 18.244999999995343,
+          "overBudget": 342,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "fpsSamples": [
+            18.583454566964996,
+            18.16587503409401,
+            18.148657553297166
+          ]
+        },
+        "go2wasm": {
+          "status": "ok",
+          "maxFPS": 90,
+          "elapsedMs": 18807.859999999986,
+          "fps": 18.290225469564334,
+          "p90Fps": 19.26411096128864,
+          "frameTimeP90Ms": 60.14000000001397,
+          "intervalCount": 344,
+          "frames": 344,
+          "updates": 344,
+          "firstDraw": 272,
+          "lastTick": 616,
+          "logicElapsedMs": 18803.04999999996,
+          "logicHz": 18.29490428414543,
+          "simulationSpeed": 0.30491507140242385,
+          "updateMeanMs": 13.890392441859571,
+          "updateP90Ms": 20.21500000002561,
+          "overBudget": 339,
+          "buffer": [
+            480,
+            360
+          ],
+          "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+          "allocBytesPerFrame": 1443618.8604651163,
+          "allocsPerFrame": 47077.851744186046,
+          "gcCycles": 10,
+          "gcMs": 231.47500000009313,
+          "gcMsPerFrame": 0.6728924418607358,
+          "fpsSamples": [
+            18.517083085721172,
+            18.228009615275077,
+            18.290225469564334
+          ]
+        }
+      }
+    }
+  ],
+  "browserCompile": {
+    "protocol": "paired-ispx-v1",
+    "go2wasm": "9550c65574e8c97ae5a5a2f4f400d711775ffefc",
+    "ixgo": "v1.2.6",
+    "spx": "v4.0.4",
+    "harnessPlatform": "linux/x64",
+    "headless": true,
+    "compilerSHA256": "abc2b062a3ed046f9a362be4726a57d9b8c4739fa176eb79e5fd0c90c90da2a9",
+    "ixgoHostSHA256": "9be4e3fa87079fec8e227b685885942d335ffa76d9189f96d07f1f0319fe6718",
+    "runs": 3,
+    "browser": "Chrome 158.0.8127.88",
+    "measuredAt": "2026-12-22T13:12:29.863Z",
+    "games": [
+      {
+        "id": "510460438",
+        "goBytes": 13565,
+        "goSHA256": "beeff83ec5a8d6dfd899f2cc6d86b624e5c6156908027c8a52399d6fe63ee086",
+        "wasmBytes": 58012,
+        "wasmSHA256": "56e41c0ce0ec2ac6698a42084d005329db24f06ec8f391c6fd74854812c16d0e",
+        "xgoMs": 453.6,
+        "ixgoPrepareMs": 544.8,
+        "ixgoMs": 806.8,
+        "ixgoTotalMs": 1351.6,
+        "wasmPrepareMs": 20.3,
+        "wasmMs": 628,
+        "wasmTotalMs": 648.3,
+        "samples": [
+          {
+            "xgoMs": 459.3,
+            "ixgoPrepareMs": 544.8,
+            "ixgoMs": 806.8,
+            "ixgoTotalMs": 1351.6,
+            "wasmPrepareMs": 22.1,
+            "wasmMs": 592.9,
+            "wasmTotalMs": 615
+          },
+          {
+            "xgoMs": 453.6,
+            "ixgoPrepareMs": 529.5,
+            "ixgoMs": 830.5,
+            "ixgoTotalMs": 1360,
+            "wasmPrepareMs": 19.7,
+            "wasmMs": 640.1,
+            "wasmTotalMs": 659.8
+          },
+          {
+            "xgoMs": 451.7,
+            "ixgoPrepareMs": 547.8,
+            "ixgoMs": 783.1,
+            "ixgoTotalMs": 1330.9,
+            "wasmPrepareMs": 20.3,
+            "wasmMs": 628,
+            "wasmTotalMs": 648.3
+          }
+        ]
+      },
+      {
+        "id": "18756724",
+        "goBytes": 48780,
+        "goSHA256": "a705fec0ff6294be147b7b7e5ef2292a6bfb7ad454987fa2f3453f4f8176c4f7",
+        "wasmBytes": 142007,
+        "wasmSHA256": "602f2d96012bde4aee6086a0bf90d499dd3021427fab3af60f8b882f785d4806",
+        "xgoMs": 501.1,
+        "ixgoPrepareMs": 331.4,
+        "ixgoMs": 830.4,
+        "ixgoTotalMs": 1161.8,
+        "wasmPrepareMs": 12.3,
+        "wasmMs": 622,
+        "wasmTotalMs": 675.9,
+        "samples": [
+          {
+            "xgoMs": 522.8,
+            "ixgoPrepareMs": 326.3,
+            "ixgoMs": 885.4,
+            "ixgoTotalMs": 1211.7,
+            "wasmPrepareMs": 53.9,
+            "wasmMs": 622,
+            "wasmTotalMs": 675.9
+          },
+          {
+            "xgoMs": 501.1,
+            "ixgoPrepareMs": 341.1,
+            "ixgoMs": 707.6,
+            "ixgoTotalMs": 1048.7,
+            "wasmPrepareMs": 12.3,
+            "wasmMs": 698.9,
+            "wasmTotalMs": 711.2
+          },
+          {
+            "xgoMs": 487.2,
+            "ixgoPrepareMs": 331.4,
+            "ixgoMs": 830.4,
+            "ixgoTotalMs": 1161.8,
+            "wasmPrepareMs": 11.4,
+            "wasmMs": 595.7,
+            "wasmTotalMs": 607.1
+          }
+        ]
+      },
+      {
+        "id": "419979618",
+        "goBytes": 19868,
+        "goSHA256": "6aca5bf6b9940482ba79d20205216b48e66090f54ef204eeb969fcc47ec08295",
+        "wasmBytes": 71985,
+        "wasmSHA256": "8f7f61878a32bd5d64e7ba4cac34262c2c532401608fb882538e503202b682d7",
+        "xgoMs": 528.4,
+        "ixgoPrepareMs": 548.3,
+        "ixgoMs": 938.1,
+        "ixgoTotalMs": 1486.4,
+        "wasmPrepareMs": 20.1,
+        "wasmMs": 794.1,
+        "wasmTotalMs": 814.2,
+        "samples": [
+          {
+            "xgoMs": 522,
+            "ixgoPrepareMs": 548.3,
+            "ixgoMs": 938.1,
+            "ixgoTotalMs": 1486.4,
+            "wasmPrepareMs": 20.5,
+            "wasmMs": 795.4,
+            "wasmTotalMs": 815.9
+          },
+          {
+            "xgoMs": 530.5,
+            "ixgoPrepareMs": 568.5,
+            "ixgoMs": 922.6,
+            "ixgoTotalMs": 1491.1,
+            "wasmPrepareMs": 18,
+            "wasmMs": 721.5,
+            "wasmTotalMs": 739.5
+          },
+          {
+            "xgoMs": 528.4,
+            "ixgoPrepareMs": 518,
+            "ixgoMs": 943.4,
+            "ixgoTotalMs": 1461.4,
+            "wasmPrepareMs": 20.1,
+            "wasmMs": 794.1,
+            "wasmTotalMs": 814.2
+          }
+        ]
+      },
+      {
+        "id": "205995624",
+        "goBytes": 8558,
+        "goSHA256": "323013ba96244637396d04d42aac93eb8b529f06c3a908dd97720945b956660b",
+        "wasmBytes": 37974,
+        "wasmSHA256": "aeb896600fbe79db5a7f2e261689f9489afcd04f150a151ecf5983f38a6c3700",
+        "xgoMs": 231.8,
+        "ixgoPrepareMs": 328,
+        "ixgoMs": 512.4,
+        "ixgoTotalMs": 840.4,
+        "wasmPrepareMs": 15,
+        "wasmMs": 390,
+        "wasmTotalMs": 404.5,
+        "samples": [
+          {
+            "xgoMs": 234.8,
+            "ixgoPrepareMs": 328,
+            "ixgoMs": 512.4,
+            "ixgoTotalMs": 840.4,
+            "wasmPrepareMs": 15.6,
+            "wasmMs": 386,
+            "wasmTotalMs": 401.6
+          },
+          {
+            "xgoMs": 231.8,
+            "ixgoPrepareMs": 326.9,
+            "ixgoMs": 511.8,
+            "ixgoTotalMs": 838.7,
+            "wasmPrepareMs": 15,
+            "wasmMs": 392.6,
+            "wasmTotalMs": 407.6
+          },
+          {
+            "xgoMs": 227,
+            "ixgoPrepareMs": 330.9,
+            "ixgoMs": 531.7,
+            "ixgoTotalMs": 862.6,
+            "wasmPrepareMs": 14.5,
+            "wasmMs": 390,
+            "wasmTotalMs": 404.5
+          }
+        ]
+      },
+      {
+        "id": "196338878",
+        "goBytes": 14675,
+        "goSHA256": "a9c4712ed2e02c6a722d0f5219f38328ea5b7e217636de7f0613186ef59e1129",
+        "wasmBytes": 55249,
+        "wasmSHA256": "789648bce1b8042bc74f67204132b808ca7d3bd8fa4a98bb7e60f45f847ed27b",
+        "xgoMs": 293.8,
+        "ixgoPrepareMs": 321,
+        "ixgoMs": 575.2,
+        "ixgoTotalMs": 898,
+        "wasmPrepareMs": 13.2,
+        "wasmMs": 451,
+        "wasmTotalMs": 463.7,
+        "samples": [
+          {
+            "xgoMs": 293.8,
+            "ixgoPrepareMs": 308.2,
+            "ixgoMs": 555.6,
+            "ixgoTotalMs": 863.8,
+            "wasmPrepareMs": 12.7,
+            "wasmMs": 451,
+            "wasmTotalMs": 463.7
+          },
+          {
+            "xgoMs": 286.8,
+            "ixgoPrepareMs": 330.7,
+            "ixgoMs": 575.2,
+            "ixgoTotalMs": 905.9,
+            "wasmPrepareMs": 13.3,
+            "wasmMs": 431.8,
+            "wasmTotalMs": 445.1
+          },
+          {
+            "xgoMs": 309.1,
+            "ixgoPrepareMs": 321,
+            "ixgoMs": 577,
+            "ixgoTotalMs": 898,
+            "wasmPrepareMs": 13.2,
+            "wasmMs": 451.7,
+            "wasmTotalMs": 464.9
+          }
+        ]
+      },
+      {
+        "id": "512092081",
+        "goBytes": 26039,
+        "goSHA256": "ff23f585a0990fb7047c8c4ac584f3b6b2dc936c4af5033202a08b767bfe74a9",
+        "wasmBytes": 78843,
+        "wasmSHA256": "aae41f5c13e3d995355757eb2954c289854e5e2c1b8769dbd3ecced380651ebf",
+        "xgoMs": 584.8,
+        "ixgoPrepareMs": 542.1,
+        "ixgoMs": 923.3,
+        "ixgoTotalMs": 1463.3,
+        "wasmPrepareMs": 18.2,
+        "wasmMs": 836.1,
+        "wasmTotalMs": 854.3,
+        "samples": [
+          {
+            "xgoMs": 575.7,
+            "ixgoPrepareMs": 542.1,
+            "ixgoMs": 923.3,
+            "ixgoTotalMs": 1465.4,
+            "wasmPrepareMs": 19.7,
+            "wasmMs": 823.4,
+            "wasmTotalMs": 843.1
+          },
+          {
+            "xgoMs": 585.5,
+            "ixgoPrepareMs": 499.3,
+            "ixgoMs": 964,
+            "ixgoTotalMs": 1463.3,
+            "wasmPrepareMs": 17.3,
+            "wasmMs": 844.1,
+            "wasmTotalMs": 861.4
+          },
+          {
+            "xgoMs": 584.8,
+            "ixgoPrepareMs": 544.6,
+            "ixgoMs": 913.4,
+            "ixgoTotalMs": 1458,
+            "wasmPrepareMs": 18.2,
+            "wasmMs": 836.1,
+            "wasmTotalMs": 854.3
+          }
+        ]
+      },
+      {
+        "id": "527174167",
+        "goBytes": 61797,
+        "goSHA256": "49ea78449bd6fd63d4b80425dfa5c0bcdf825c1c4dccac79206e7fd8e1385fc6",
+        "wasmBytes": 182995,
+        "wasmSHA256": "6dfd612837c3e7ee37cba89d5f31fc4d22a87cb631d2d39dff7df91c489b2e33",
+        "xgoMs": 663.2,
+        "ixgoPrepareMs": 319.3,
+        "ixgoMs": 720.9,
+        "ixgoTotalMs": 1036.7,
+        "wasmPrepareMs": 14.3,
+        "wasmMs": 569.8,
+        "wasmTotalMs": 584.1,
+        "samples": [
+          {
+            "xgoMs": 691.4,
+            "ixgoPrepareMs": 315.8,
+            "ixgoMs": 720.9,
+            "ixgoTotalMs": 1036.7,
+            "wasmPrepareMs": 39.4,
+            "wasmMs": 534.6,
+            "wasmTotalMs": 574
+          },
+          {
+            "xgoMs": 663.2,
+            "ixgoPrepareMs": 337.3,
+            "ixgoMs": 619.9,
+            "ixgoTotalMs": 957.2,
+            "wasmPrepareMs": 11.3,
+            "wasmMs": 641.7,
+            "wasmTotalMs": 653
+          },
+          {
+            "xgoMs": 662.2,
+            "ixgoPrepareMs": 319.3,
+            "ixgoMs": 726.2,
+            "ixgoTotalMs": 1045.5,
+            "wasmPrepareMs": 14.3,
+            "wasmMs": 569.8,
+            "wasmTotalMs": 584.1
+          }
+        ]
+      },
+      {
+        "id": "715491086",
+        "goBytes": 31386,
+        "goSHA256": "8e0b12eefd8a6ea512b29a25379fddc4d5a43dd72045f37310676df359aa398e",
+        "wasmBytes": 96750,
+        "wasmSHA256": "3239facabd1f8ae8d58149633f3e0dbd8877448883d7184422ae810bdac14723",
+        "xgoMs": 438.1,
+        "ixgoPrepareMs": 323.7,
+        "ixgoMs": 581.6,
+        "ixgoTotalMs": 905.3,
+        "wasmPrepareMs": 14.7,
+        "wasmMs": 491,
+        "wasmTotalMs": 506,
+        "samples": [
+          {
+            "xgoMs": 459.8,
+            "ixgoPrepareMs": 323.7,
+            "ixgoMs": 581.6,
+            "ixgoTotalMs": 905.3,
+            "wasmPrepareMs": 15,
+            "wasmMs": 491,
+            "wasmTotalMs": 506
+          },
+          {
+            "xgoMs": 438.1,
+            "ixgoPrepareMs": 317.6,
+            "ixgoMs": 588.3,
+            "ixgoTotalMs": 905.9,
+            "wasmPrepareMs": 14.7,
+            "wasmMs": 494.3,
+            "wasmTotalMs": 509
+          },
+          {
+            "xgoMs": 437.1,
+            "ixgoPrepareMs": 325.7,
+            "ixgoMs": 574.4,
+            "ixgoTotalMs": 900.1,
+            "wasmPrepareMs": 10.8,
+            "wasmMs": 485.9,
+            "wasmTotalMs": 496.7
+          }
+        ]
+      },
+      {
+        "id": "660416660",
+        "goBytes": 19141,
+        "goSHA256": "162adc6eb9d0f1e6ec03c29a3e2c6e54e624717ca0a926f7a735b7b3fcb99ec6",
+        "wasmBytes": 77256,
+        "wasmSHA256": "e35447fb5404c63a298439a20f09512dcdddb0e5b2c3cd30d6f382194fa4cc22",
+        "xgoMs": 321.9,
+        "ixgoPrepareMs": 313.3,
+        "ixgoMs": 611,
+        "ixgoTotalMs": 931.1,
+        "wasmPrepareMs": 14.1,
+        "wasmMs": 492.4,
+        "wasmTotalMs": 506.5,
+        "samples": [
+          {
+            "xgoMs": 321.9,
+            "ixgoPrepareMs": 310.8,
+            "ixgoMs": 611,
+            "ixgoTotalMs": 921.8,
+            "wasmPrepareMs": 14.1,
+            "wasmMs": 482.5,
+            "wasmTotalMs": 496.6
+          },
+          {
+            "xgoMs": 331.4,
+            "ixgoPrepareMs": 331.8,
+            "ixgoMs": 599.3,
+            "ixgoTotalMs": 931.1,
+            "wasmPrepareMs": 12.9,
+            "wasmMs": 508.7,
+            "wasmTotalMs": 521.6
+          },
+          {
+            "xgoMs": 319,
+            "ixgoPrepareMs": 313.3,
+            "ixgoMs": 622.8,
+            "ixgoTotalMs": 936.1,
+            "wasmPrepareMs": 14.1,
+            "wasmMs": 492.4,
+            "wasmTotalMs": 506.5
+          }
+        ]
+      },
+      {
+        "id": "70814570",
+        "goBytes": 45767,
+        "goSHA256": "b604cf69777932a81784e64d9fe364d6ea600dd0fb91febfa147119e7920aabe",
+        "wasmBytes": 139733,
+        "wasmSHA256": "69042c1b5f838b6b382a5443293cad8ce585ef5bc08a324e5edb6d4ada9f04bc",
+        "xgoMs": 514.7,
+        "ixgoPrepareMs": 328.2,
+        "ixgoMs": 669.7,
+        "ixgoTotalMs": 997.9,
+        "wasmPrepareMs": 13,
+        "wasmMs": 652.8,
+        "wasmTotalMs": 664.3,
+        "samples": [
+          {
+            "xgoMs": 508,
+            "ixgoPrepareMs": 328.2,
+            "ixgoMs": 669.7,
+            "ixgoTotalMs": 997.9,
+            "wasmPrepareMs": 15.2,
+            "wasmMs": 654.4,
+            "wasmTotalMs": 669.6
+          },
+          {
+            "xgoMs": 520.7,
+            "ixgoPrepareMs": 326.4,
+            "ixgoMs": 756.1,
+            "ixgoTotalMs": 1082.5,
+            "wasmPrepareMs": 13,
+            "wasmMs": 550.7,
+            "wasmTotalMs": 563.7
+          },
+          {
+            "xgoMs": 514.7,
+            "ixgoPrepareMs": 335.6,
+            "ixgoMs": 643.9,
+            "ixgoTotalMs": 979.5,
+            "wasmPrepareMs": 11.5,
+            "wasmMs": 652.8,
+            "wasmTotalMs": 664.3
+          }
+        ]
+      },
+      {
+        "id": "750895434",
+        "goBytes": 20584,
+        "goSHA256": "8165bf855e289986a891640e604b330c336d79d46fd382d589393882e51e1c66",
+        "wasmBytes": 78856,
+        "wasmSHA256": "920c448b5f39d6cfe977b3c94acb8da6e1121882a5df137246e7cd391be3a5eb",
+        "xgoMs": 331.6,
+        "ixgoPrepareMs": 313.3,
+        "ixgoMs": 602.8,
+        "ixgoTotalMs": 916.1,
+        "wasmPrepareMs": 12.7,
+        "wasmMs": 501.9,
+        "wasmTotalMs": 514.6,
+        "samples": [
+          {
+            "xgoMs": 374.7,
+            "ixgoPrepareMs": 319.2,
+            "ixgoMs": 651.4,
+            "ixgoTotalMs": 970.6,
+            "wasmPrepareMs": 12.7,
+            "wasmMs": 501.9,
+            "wasmTotalMs": 514.6
+          },
+          {
+            "xgoMs": 331.6,
+            "ixgoPrepareMs": 310.2,
+            "ixgoMs": 574.5,
+            "ixgoTotalMs": 884.7,
+            "wasmPrepareMs": 10.4,
+            "wasmMs": 510,
+            "wasmTotalMs": 520.4
+          },
+          {
+            "xgoMs": 323.2,
+            "ixgoPrepareMs": 313.3,
+            "ixgoMs": 602.8,
+            "ixgoTotalMs": 916.1,
+            "wasmPrepareMs": 14.4,
+            "wasmMs": 496.6,
+            "wasmTotalMs": 511
+          }
+        ]
+      },
+      {
+        "id": "355959735",
+        "goBytes": 8622,
+        "goSHA256": "697a49a15de4de52fd6242f2e6bae4f67923be315afaf215a0ecafc7a2d6f4be",
+        "wasmBytes": 42237,
+        "wasmSHA256": "af2ffaa42c4a90f5372f34864b0b756532f759d9f5552b4761f4ba35856546d5",
+        "xgoMs": 270.6,
+        "ixgoPrepareMs": 366.1,
+        "ixgoMs": 572.1,
+        "ixgoTotalMs": 937.8,
+        "wasmPrepareMs": 16.4,
+        "wasmMs": 444.6,
+        "wasmTotalMs": 475,
+        "samples": [
+          {
+            "xgoMs": 293.8,
+            "ixgoPrepareMs": 366.1,
+            "ixgoMs": 580.6,
+            "ixgoTotalMs": 946.7,
+            "wasmPrepareMs": 35.2,
+            "wasmMs": 439.8,
+            "wasmTotalMs": 475
+          },
+          {
+            "xgoMs": 270.6,
+            "ixgoPrepareMs": 365.7,
+            "ixgoMs": 572.1,
+            "ixgoTotalMs": 937.8,
+            "wasmPrepareMs": 12.5,
+            "wasmMs": 470,
+            "wasmTotalMs": 482.5
+          },
+          {
+            "xgoMs": 263.2,
+            "ixgoPrepareMs": 376,
+            "ixgoMs": 555,
+            "ixgoTotalMs": 931,
+            "wasmPrepareMs": 16.4,
+            "wasmMs": 444.6,
+            "wasmTotalMs": 461
+          }
+        ]
+      },
+      {
+        "id": "471782939",
+        "goBytes": 27246,
+        "goSHA256": "d2a6bc419e8a6378b6710d2d0972a8d184eeeeac6104a3608259095d96882c62",
+        "wasmBytes": 69828,
+        "wasmSHA256": "2661924625c64a163f21c8bbf558015078693c1ecf2bfea6f0c64b74bc004c2f",
+        "xgoMs": 577.3,
+        "ixgoPrepareMs": 534.8,
+        "ixgoMs": 705.7,
+        "ixgoTotalMs": 1240.8,
+        "wasmPrepareMs": 19,
+        "wasmMs": 627.4,
+        "wasmTotalMs": 646.6,
+        "samples": [
+          {
+            "xgoMs": 572.8,
+            "ixgoPrepareMs": 534.8,
+            "ixgoMs": 705.7,
+            "ixgoTotalMs": 1240.5,
+            "wasmPrepareMs": 18.6,
+            "wasmMs": 633.7,
+            "wasmTotalMs": 652.3
+          },
+          {
+            "xgoMs": 585,
+            "ixgoPrepareMs": 554.8,
+            "ixgoMs": 686,
+            "ixgoTotalMs": 1240.8,
+            "wasmPrepareMs": 19,
+            "wasmMs": 623.7,
+            "wasmTotalMs": 642.7
+          },
+          {
+            "xgoMs": 577.3,
+            "ixgoPrepareMs": 534.6,
+            "ixgoMs": 767.2,
+            "ixgoTotalMs": 1301.8,
+            "wasmPrepareMs": 19.2,
+            "wasmMs": 627.4,
+            "wasmTotalMs": 646.6
+          }
+        ]
+      },
+      {
+        "id": "101488138",
+        "goBytes": 66969,
+        "goSHA256": "0213fcc2047d9f8cf7892cdf1213fe8ec3d944cffbc71271de73634f4e072e84",
+        "wasmBytes": 201203,
+        "wasmSHA256": "cb806378cc41d6d0fce497ad8c64a2d8d350bfef2915048b3d96d337a3f59611",
+        "xgoMs": 681.3,
+        "ixgoPrepareMs": 351.7,
+        "ixgoMs": 901.3,
+        "ixgoTotalMs": 1258,
+        "wasmPrepareMs": 12.7,
+        "wasmMs": 787.7,
+        "wasmTotalMs": 799.6,
+        "samples": [
+          {
+            "xgoMs": 681.3,
+            "ixgoPrepareMs": 351.7,
+            "ixgoMs": 901.3,
+            "ixgoTotalMs": 1253,
+            "wasmPrepareMs": 12.7,
+            "wasmMs": 768.4,
+            "wasmTotalMs": 781.1
+          },
+          {
+            "xgoMs": 671.7,
+            "ixgoPrepareMs": 359.3,
+            "ixgoMs": 898.7,
+            "ixgoTotalMs": 1258,
+            "wasmPrepareMs": 11.9,
+            "wasmMs": 787.7,
+            "wasmTotalMs": 799.6
+          },
+          {
+            "xgoMs": 681.9,
+            "ixgoPrepareMs": 345.4,
+            "ixgoMs": 1017.7,
+            "ixgoTotalMs": 1363.1,
+            "wasmPrepareMs": 16.8,
+            "wasmMs": 829.2,
+            "wasmTotalMs": 846
+          }
+        ]
+      },
+      {
+        "id": "122887581",
+        "goBytes": 39845,
+        "goSHA256": "26414d25d3b9302754d803a31b9d96a45273ab4d7df8d2e86819cd415af4d7d0",
+        "wasmBytes": 102781,
+        "wasmSHA256": "554cc0a1ac3ab4fb3e0b7338bff21e52ac26f5aea941100e24778b8db65d0551",
+        "xgoMs": 377.4,
+        "ixgoPrepareMs": 327.5,
+        "ixgoMs": 651.5,
+        "ixgoTotalMs": 978.2,
+        "wasmPrepareMs": 15.2,
+        "wasmMs": 572.4,
+        "wasmTotalMs": 584.3,
+        "samples": [
+          {
+            "xgoMs": 377.4,
+            "ixgoPrepareMs": 326.7,
+            "ixgoMs": 651.5,
+            "ixgoTotalMs": 978.2,
+            "wasmPrepareMs": 11.9,
+            "wasmMs": 572.4,
+            "wasmTotalMs": 584.3
+          },
+          {
+            "xgoMs": 372.4,
+            "ixgoPrepareMs": 354.7,
+            "ixgoMs": 680.3,
+            "ixgoTotalMs": 1035,
+            "wasmPrepareMs": 15.3,
+            "wasmMs": 527.2,
+            "wasmTotalMs": 542.5
+          },
+          {
+            "xgoMs": 377.6,
+            "ixgoPrepareMs": 327.5,
+            "ixgoMs": 644.6,
+            "ixgoTotalMs": 972.1,
+            "wasmPrepareMs": 15.2,
+            "wasmMs": 573.1,
+            "wasmTotalMs": 588.3
+          }
+        ]
+      },
+      {
+        "id": "211393717",
+        "goBytes": 10188,
+        "goSHA256": "c8453f522921101172571b5c5b6e9ab87cf9d7973ebd88bc7a7a5c580c2908b1",
+        "wasmBytes": 33888,
+        "wasmSHA256": "af69a9f4317137755d508d4878952a1342c54e9db5407d6143ec182dcb04dc4a",
+        "xgoMs": 249.7,
+        "ixgoPrepareMs": 328.9,
+        "ixgoMs": 385.1,
+        "ixgoTotalMs": 713.6,
+        "wasmPrepareMs": 13.3,
+        "wasmMs": 267,
+        "wasmTotalMs": 281.4,
+        "samples": [
+          {
+            "xgoMs": 249.7,
+            "ixgoPrepareMs": 318.5,
+            "ixgoMs": 385.1,
+            "ixgoTotalMs": 703.6,
+            "wasmPrepareMs": 14.5,
+            "wasmMs": 267,
+            "wasmTotalMs": 281.5
+          },
+          {
+            "xgoMs": 250.9,
+            "ixgoPrepareMs": 328.9,
+            "ixgoMs": 405.8,
+            "ixgoTotalMs": 734.7,
+            "wasmPrepareMs": 13.3,
+            "wasmMs": 252.4,
+            "wasmTotalMs": 265.7
+          },
+          {
+            "xgoMs": 244.5,
+            "ixgoPrepareMs": 332.8,
+            "ixgoMs": 380.8,
+            "ixgoTotalMs": 713.6,
+            "wasmPrepareMs": 12.6,
+            "wasmMs": 268.8,
+            "wasmTotalMs": 281.4
+          }
+        ]
+      },
+      {
+        "id": "1113579491",
+        "goBytes": 111068,
+        "goSHA256": "f3a17487d15da7489ad0a54b11e3edc7914851dbe00a6e5a6570ae4c20d76108",
+        "wasmBytes": 306335,
+        "wasmSHA256": "c9882e467da2453cff03c06e84ce4d0b67f519d24ca37bcd8ba8ca35b3816045",
+        "xgoMs": 926.2,
+        "ixgoPrepareMs": 353.6,
+        "ixgoMs": 1110.4,
+        "ixgoTotalMs": 1464,
+        "wasmPrepareMs": 16.2,
+        "wasmMs": 955.5,
+        "wasmTotalMs": 974.9,
+        "samples": [
+          {
+            "xgoMs": 902.3,
+            "ixgoPrepareMs": 347.9,
+            "ixgoMs": 1119.3,
+            "ixgoTotalMs": 1467.2,
+            "wasmPrepareMs": 19.4,
+            "wasmMs": 955.5,
+            "wasmTotalMs": 974.9
+          },
+          {
+            "xgoMs": 942.7,
+            "ixgoPrepareMs": 373.8,
+            "ixgoMs": 904,
+            "ixgoTotalMs": 1277.8,
+            "wasmPrepareMs": 11.8,
+            "wasmMs": 1086.7,
+            "wasmTotalMs": 1098.5
+          },
+          {
+            "xgoMs": 926.2,
+            "ixgoPrepareMs": 353.6,
+            "ixgoMs": 1110.4,
+            "ixgoTotalMs": 1464,
+            "wasmPrepareMs": 16.2,
+            "wasmMs": 946.1,
+            "wasmTotalMs": 962.3
+          }
+        ]
+      },
+      {
+        "id": "716748426",
+        "goBytes": 9618,
+        "goSHA256": "cd9fa0a7a4566293b97676928d5d72b4d1282897c29f9af9ac5400c18dd6d2aa",
+        "wasmBytes": 38588,
+        "wasmSHA256": "803108f5362130cc6c846ce23239754957f84a58c69195f11ae75059bd3d09f2",
+        "xgoMs": 221.3,
+        "ixgoPrepareMs": 321.7,
+        "ixgoMs": 418.5,
+        "ixgoTotalMs": 760.1,
+        "wasmPrepareMs": 13.6,
+        "wasmMs": 322.9,
+        "wasmTotalMs": 336.5,
+        "samples": [
+          {
+            "xgoMs": 227.4,
+            "ixgoPrepareMs": 321.7,
+            "ixgoMs": 415.5,
+            "ixgoTotalMs": 737.2,
+            "wasmPrepareMs": 10.7,
+            "wasmMs": 314.1,
+            "wasmTotalMs": 324.8
+          },
+          {
+            "xgoMs": 215.5,
+            "ixgoPrepareMs": 341.6,
+            "ixgoMs": 418.5,
+            "ixgoTotalMs": 760.1,
+            "wasmPrepareMs": 13.6,
+            "wasmMs": 322.9,
+            "wasmTotalMs": 336.5
+          },
+          {
+            "xgoMs": 221.3,
+            "ixgoPrepareMs": 307.2,
+            "ixgoMs": 459.4,
+            "ixgoTotalMs": 766.6,
+            "wasmPrepareMs": 14.1,
+            "wasmMs": 327.5,
+            "wasmTotalMs": 341.6
+          }
+        ]
+      },
+      {
+        "id": "833444730",
+        "goBytes": 27945,
+        "goSHA256": "bb92383e3d6e1d17dce383e31d863fdff6ad659711f5622635fd76397452775a",
+        "wasmBytes": 101344,
+        "wasmSHA256": "5036e046b8649dea81030ba26c57afe97fbca03e884a9f0b2c8b59d46a9006be",
+        "xgoMs": 512.1,
+        "ixgoPrepareMs": 368,
+        "ixgoMs": 887.7,
+        "ixgoTotalMs": 1248,
+        "wasmPrepareMs": 15.1,
+        "wasmMs": 710.2,
+        "wasmTotalMs": 726.7,
+        "samples": [
+          {
+            "xgoMs": 512.1,
+            "ixgoPrepareMs": 368,
+            "ixgoMs": 880,
+            "ixgoTotalMs": 1248,
+            "wasmPrepareMs": 81.4,
+            "wasmMs": 710.2,
+            "wasmTotalMs": 791.6
+          },
+          {
+            "xgoMs": 497.8,
+            "ixgoPrepareMs": 376.8,
+            "ixgoMs": 887.7,
+            "ixgoTotalMs": 1264.5,
+            "wasmPrepareMs": 12.1,
+            "wasmMs": 714.6,
+            "wasmTotalMs": 726.7
+          },
+          {
+            "xgoMs": 529.7,
+            "ixgoPrepareMs": 342.6,
+            "ixgoMs": 901.8,
+            "ixgoTotalMs": 1244.4,
+            "wasmPrepareMs": 15.1,
+            "wasmMs": 706.7,
+            "wasmTotalMs": 721.8
+          }
+        ]
+      },
+      {
+        "id": "734029562",
+        "goBytes": 23204,
+        "goSHA256": "1e6da39809c28cdc024112c8fe680d01a51cf0de7782e6c4a26e01b1ea7c0b90",
+        "wasmBytes": 83119,
+        "wasmSHA256": "8a8deebc0e82a28139477fb392c8aa99e64dd4eb6604eeb009aa4532834b8098",
+        "xgoMs": 360.6,
+        "ixgoPrepareMs": 321.5,
+        "ixgoMs": 579.8,
+        "ixgoTotalMs": 900.4,
+        "wasmPrepareMs": 13.9,
+        "wasmMs": 462.5,
+        "wasmTotalMs": 473,
+        "samples": [
+          {
+            "xgoMs": 342.4,
+            "ixgoPrepareMs": 341.8,
+            "ixgoMs": 504.1,
+            "ixgoTotalMs": 845.9,
+            "wasmPrepareMs": 10.5,
+            "wasmMs": 462.5,
+            "wasmTotalMs": 473
+          },
+          {
+            "xgoMs": 360.6,
+            "ixgoPrepareMs": 320.6,
+            "ixgoMs": 579.8,
+            "ixgoTotalMs": 900.4,
+            "wasmPrepareMs": 13.9,
+            "wasmMs": 439.7,
+            "wasmTotalMs": 453.6
+          },
+          {
+            "xgoMs": 367.6,
+            "ixgoPrepareMs": 321.5,
+            "ixgoMs": 600.1,
+            "ixgoTotalMs": 921.6,
+            "wasmPrepareMs": 14.4,
+            "wasmMs": 472.2,
+            "wasmTotalMs": 486.6
+          }
+        ]
+      },
+      {
+        "id": "896264643",
+        "goBytes": 124273,
+        "goSHA256": "6109d2580497be0fe6fe4c48d0d6c8de9a03a897977dc3f4e31cde025bf7a189",
+        "wasmBytes": 294244,
+        "wasmSHA256": "3a05a4797f02b505075fef6f6458b413d8542aa989c5d3ca6c7d0eefe3c65872",
+        "xgoMs": 1014,
+        "ixgoPrepareMs": 347.6,
+        "ixgoMs": 1193.5,
+        "ixgoTotalMs": 1540.1,
+        "wasmPrepareMs": 12.2,
+        "wasmMs": 966.9,
+        "wasmTotalMs": 979,
+        "samples": [
+          {
+            "xgoMs": 1024.7,
+            "ixgoPrepareMs": 347.6,
+            "ixgoMs": 1207,
+            "ixgoTotalMs": 1554.6,
+            "wasmPrepareMs": 12.2,
+            "wasmMs": 929,
+            "wasmTotalMs": 941.2
+          },
+          {
+            "xgoMs": 995.6,
+            "ixgoPrepareMs": 382.8,
+            "ixgoMs": 950.7,
+            "ixgoTotalMs": 1333.5,
+            "wasmPrepareMs": 16.1,
+            "wasmMs": 1071.6,
+            "wasmTotalMs": 1087.7
+          },
+          {
+            "xgoMs": 1014,
+            "ixgoPrepareMs": 346.6,
+            "ixgoMs": 1193.5,
+            "ixgoTotalMs": 1540.1,
+            "wasmPrepareMs": 12.1,
+            "wasmMs": 966.9,
+            "wasmTotalMs": 979
+          }
+        ]
+      },
+      {
+        "id": "976295365",
+        "goBytes": 30253,
+        "goSHA256": "c60ceb1f589b04e706b8243876c42249c4f4fec4a9e8fc3c07fd7e3f07c0be62",
+        "wasmBytes": 102103,
+        "wasmSHA256": "af7ec9ac525c1138d8590151779e8bb8138fb35fe79a1d075dfc10711045143e",
+        "xgoMs": 497.5,
+        "ixgoPrepareMs": 347,
+        "ixgoMs": 771,
+        "ixgoTotalMs": 1119.7,
+        "wasmPrepareMs": 16.2,
+        "wasmMs": 654,
+        "wasmTotalMs": 670.1,
+        "samples": [
+          {
+            "xgoMs": 501.5,
+            "ixgoPrepareMs": 342.9,
+            "ixgoMs": 743.2,
+            "ixgoTotalMs": 1086.1,
+            "wasmPrepareMs": 19.6,
+            "wasmMs": 636,
+            "wasmTotalMs": 655.6
+          },
+          {
+            "xgoMs": 497.5,
+            "ixgoPrepareMs": 347,
+            "ixgoMs": 772.7,
+            "ixgoTotalMs": 1119.7,
+            "wasmPrepareMs": 16.1,
+            "wasmMs": 654,
+            "wasmTotalMs": 670.1
+          },
+          {
+            "xgoMs": 494.6,
+            "ixgoPrepareMs": 354.2,
+            "ixgoMs": 771,
+            "ixgoTotalMs": 1125.2,
+            "wasmPrepareMs": 16.2,
+            "wasmMs": 656.4,
+            "wasmTotalMs": 672.6
+          }
+        ]
+      },
+      {
+        "id": "1094936140",
+        "goBytes": 43040,
+        "goSHA256": "147d2d013ba573d733f80650f95e46e1384392cf837e20094993c511368bc270",
+        "wasmBytes": 142078,
+        "wasmSHA256": "1fa6e5663474a6f07866b770e703284645caa336e97a85542df922919a4d7954",
+        "xgoMs": 580.1,
+        "ixgoPrepareMs": 355.9,
+        "ixgoMs": 770.8,
+        "ixgoTotalMs": 1129.1,
+        "wasmPrepareMs": 15,
+        "wasmMs": 680.8,
+        "wasmTotalMs": 714.3,
+        "samples": [
+          {
+            "xgoMs": 593.5,
+            "ixgoPrepareMs": 363.3,
+            "ixgoMs": 765.8,
+            "ixgoTotalMs": 1129.1,
+            "wasmPrepareMs": 33.5,
+            "wasmMs": 680.8,
+            "wasmTotalMs": 714.3
+          },
+          {
+            "xgoMs": 576,
+            "ixgoPrepareMs": 355.9,
+            "ixgoMs": 796,
+            "ixgoTotalMs": 1151.9,
+            "wasmPrepareMs": 13.9,
+            "wasmMs": 666.3,
+            "wasmTotalMs": 680.2
+          },
+          {
+            "xgoMs": 580.1,
+            "ixgoPrepareMs": 350.9,
+            "ixgoMs": 770.8,
+            "ixgoTotalMs": 1121.7,
+            "wasmPrepareMs": 15,
+            "wasmMs": 711.1,
+            "wasmTotalMs": 726.1
+          }
+        ]
+      },
+      {
+        "id": "382035329",
+        "goBytes": 60467,
+        "goSHA256": "6563c26b2d9aa0448ede824c9a87766fa8f865901ee995c11d721acd4f365afc",
+        "wasmBytes": 193045,
+        "wasmSHA256": "e9f6a769541dc50de7e8173c3d6938f85613872f78665cfdd66f5962431ffac6",
+        "xgoMs": 683.7,
+        "ixgoPrepareMs": 350.3,
+        "ixgoMs": 803.7,
+        "ixgoTotalMs": 1152.7,
+        "wasmPrepareMs": 14.6,
+        "wasmMs": 757.5,
+        "wasmTotalMs": 772.1,
+        "samples": [
+          {
+            "xgoMs": 717.7,
+            "ixgoPrepareMs": 349,
+            "ixgoMs": 803.7,
+            "ixgoTotalMs": 1152.7,
+            "wasmPrepareMs": 13.3,
+            "wasmMs": 729.4,
+            "wasmTotalMs": 742.7
+          },
+          {
+            "xgoMs": 682.7,
+            "ixgoPrepareMs": 357.6,
+            "ixgoMs": 821.6,
+            "ixgoTotalMs": 1179.2,
+            "wasmPrepareMs": 14.6,
+            "wasmMs": 757.5,
+            "wasmTotalMs": 772.1
+          },
+          {
+            "xgoMs": 683.7,
+            "ixgoPrepareMs": 350.3,
+            "ixgoMs": 786.9,
+            "ixgoTotalMs": 1137.2,
+            "wasmPrepareMs": 14.8,
+            "wasmMs": 765.5,
+            "wasmTotalMs": 780.3
+          }
+        ]
+      },
+      {
+        "id": "826557177",
+        "goBytes": 19924,
+        "goSHA256": "89c6a1e29d458023d28983b73af4ec30f7a07db4ac4cc78d33e543b587b45cfc",
+        "wasmBytes": 69933,
+        "wasmSHA256": "868d41fe668bad768c499a17fb3b67227c432348a28ab0d1f6687ec8c985534f",
+        "xgoMs": 439.4,
+        "ixgoPrepareMs": 356,
+        "ixgoMs": 631.5,
+        "ixgoTotalMs": 996.1,
+        "wasmPrepareMs": 16.8,
+        "wasmMs": 521.9,
+        "wasmTotalMs": 538.7,
+        "samples": [
+          {
+            "xgoMs": 444.6,
+            "ixgoPrepareMs": 364.6,
+            "ixgoMs": 631.5,
+            "ixgoTotalMs": 996.1,
+            "wasmPrepareMs": 12.4,
+            "wasmMs": 538.4,
+            "wasmTotalMs": 550.8
+          },
+          {
+            "xgoMs": 426.6,
+            "ixgoPrepareMs": 356,
+            "ixgoMs": 655,
+            "ixgoTotalMs": 1011,
+            "wasmPrepareMs": 16.9,
+            "wasmMs": 511.4,
+            "wasmTotalMs": 528.3
+          },
+          {
+            "xgoMs": 439.4,
+            "ixgoPrepareMs": 346.9,
+            "ixgoMs": 620.9,
+            "ixgoTotalMs": 967.8,
+            "wasmPrepareMs": 16.8,
+            "wasmMs": 521.9,
+            "wasmTotalMs": 538.7
+          }
+        ]
+      },
+      {
+        "id": "1069291610",
+        "goBytes": 54278,
+        "goSHA256": "ccd09fa289e027f83b27e982e81dd89094efc07d2dfaa0e78602ace683123177",
+        "wasmBytes": 162578,
+        "wasmSHA256": "6bf7cd9e2e0f5683a6f2db62926bdb87627ff14600d6161a9cfbf918bdcfeaaf",
+        "xgoMs": 799.4,
+        "ixgoPrepareMs": 508.8,
+        "ixgoMs": 1210.9,
+        "ixgoTotalMs": 1719.7,
+        "wasmPrepareMs": 21,
+        "wasmMs": 843.9,
+        "wasmTotalMs": 864.9,
+        "samples": [
+          {
+            "xgoMs": 799.4,
+            "ixgoPrepareMs": 508.8,
+            "ixgoMs": 1210.9,
+            "ixgoTotalMs": 1719.7,
+            "wasmPrepareMs": 21.3,
+            "wasmMs": 783.4,
+            "wasmTotalMs": 804.7
+          },
+          {
+            "xgoMs": 785.4,
+            "ixgoPrepareMs": 512.4,
+            "ixgoMs": 1037.9,
+            "ixgoTotalMs": 1550.3,
+            "wasmPrepareMs": 16.2,
+            "wasmMs": 1009.5,
+            "wasmTotalMs": 1025.7
+          },
+          {
+            "xgoMs": 829.6,
+            "ixgoPrepareMs": 499,
+            "ixgoMs": 1255.8,
+            "ixgoTotalMs": 1754.8,
+            "wasmPrepareMs": 21,
+            "wasmMs": 843.9,
+            "wasmTotalMs": 864.9
+          }
+        ]
+      },
+      {
+        "id": "617415544",
+        "goBytes": 40072,
+        "goSHA256": "b759220dcec61b0e245137fc4a52fe84751492b603484ec6f109ef1a70e77b65",
+        "wasmBytes": 126887,
+        "wasmSHA256": "370d28077a459ffa8cf4b26583f293748f2d46d1125d72f09010daef0cc1997d",
+        "xgoMs": 469.2,
+        "ixgoPrepareMs": 319.9,
+        "ixgoMs": 772,
+        "ixgoTotalMs": 1101.8,
+        "wasmPrepareMs": 14.4,
+        "wasmMs": 554.8,
+        "wasmTotalMs": 568.1,
+        "samples": [
+          {
+            "xgoMs": 469.6,
+            "ixgoPrepareMs": 319.9,
+            "ixgoMs": 793.7,
+            "ixgoTotalMs": 1113.6,
+            "wasmPrepareMs": 13.3,
+            "wasmMs": 554.8,
+            "wasmTotalMs": 568.1
+          },
+          {
+            "xgoMs": 462.9,
+            "ixgoPrepareMs": 319.7,
+            "ixgoMs": 721.7,
+            "ixgoTotalMs": 1041.4,
+            "wasmPrepareMs": 14.4,
+            "wasmMs": 640.8,
+            "wasmTotalMs": 655.2
+          },
+          {
+            "xgoMs": 469.2,
+            "ixgoPrepareMs": 329.8,
+            "ixgoMs": 772,
+            "ixgoTotalMs": 1101.8,
+            "wasmPrepareMs": 14.9,
+            "wasmMs": 531.5,
+            "wasmTotalMs": 546.4
+          }
+        ]
+      },
+      {
+        "id": "939292384",
+        "goBytes": 18323,
+        "goSHA256": "7f8e0bf8d66d2dce2886caab1a49cd3ece9db101cb4db2a2673da558229d6e91",
+        "wasmBytes": 82046,
+        "wasmSHA256": "00ce862a7e3203b3a3e097eb2a631747f60866b49e8108f097b09f9e29bd7b40",
+        "xgoMs": 394.9,
+        "ixgoPrepareMs": 365.3,
+        "ixgoMs": 703.5,
+        "ixgoTotalMs": 1074.5,
+        "wasmPrepareMs": 16.6,
+        "wasmMs": 590.1,
+        "wasmTotalMs": 606.7,
+        "samples": [
+          {
+            "xgoMs": 394.9,
+            "ixgoPrepareMs": 375.5,
+            "ixgoMs": 699,
+            "ixgoTotalMs": 1074.5,
+            "wasmPrepareMs": 16.5,
+            "wasmMs": 599.5,
+            "wasmTotalMs": 616
+          },
+          {
+            "xgoMs": 402.5,
+            "ixgoPrepareMs": 365.3,
+            "ixgoMs": 718.1,
+            "ixgoTotalMs": 1083.4,
+            "wasmPrepareMs": 17.5,
+            "wasmMs": 576.3,
+            "wasmTotalMs": 593.8
+          },
+          {
+            "xgoMs": 387.1,
+            "ixgoPrepareMs": 347.8,
+            "ixgoMs": 703.5,
+            "ixgoTotalMs": 1051.3,
+            "wasmPrepareMs": 16.6,
+            "wasmMs": 590.1,
+            "wasmTotalMs": 606.7
+          }
+        ]
+      },
+      {
+        "id": "1115168891",
+        "goBytes": 142151,
+        "goSHA256": "383f193267424aa94cff08316797f81462d86f266f543df093eacea6450e56cd",
+        "wasmBytes": 343160,
+        "wasmSHA256": "bbb8597c193e225b6791a88433a33a137fba0be849524cbe9226b8e48965e08b",
+        "xgoMs": 949.4,
+        "ixgoPrepareMs": 348.6,
+        "ixgoMs": 770.8,
+        "ixgoTotalMs": 1100.4,
+        "wasmPrepareMs": 12.8,
+        "wasmMs": 818,
+        "wasmTotalMs": 830.8,
+        "samples": [
+          {
+            "xgoMs": 949.4,
+            "ixgoPrepareMs": 365,
+            "ixgoMs": 729.5,
+            "ixgoTotalMs": 1094.5,
+            "wasmPrepareMs": 12.8,
+            "wasmMs": 818,
+            "wasmTotalMs": 830.8
+          },
+          {
+            "xgoMs": 957.4,
+            "ixgoPrepareMs": 329.6,
+            "ixgoMs": 770.8,
+            "ixgoTotalMs": 1100.4,
+            "wasmPrepareMs": 11.6,
+            "wasmMs": 745.3,
+            "wasmTotalMs": 756.9
+          },
+          {
+            "xgoMs": 949.1,
+            "ixgoPrepareMs": 348.6,
+            "ixgoMs": 773.6,
+            "ixgoTotalMs": 1122.2,
+            "wasmPrepareMs": 14.9,
+            "wasmMs": 822.2,
+            "wasmTotalMs": 837.1
+          }
+        ]
+      },
+      {
+        "id": "860211589",
+        "goBytes": 59651,
+        "goSHA256": "053b31913f0ff63ae0d7eda0354e002a910d3bb2b7b23af8220a118aa1652607",
+        "wasmBytes": 179758,
+        "wasmSHA256": "01f427b5c20fd456809ab7c4ce5767338aaa512a23f8fa432aa6d2185d6ff547",
+        "xgoMs": 686.4,
+        "ixgoPrepareMs": 357.6,
+        "ixgoMs": 880.1,
+        "ixgoTotalMs": 1237.7,
+        "wasmPrepareMs": 15.1,
+        "wasmMs": 735.4,
+        "wasmTotalMs": 753.8,
+        "samples": [
+          {
+            "xgoMs": 686.4,
+            "ixgoPrepareMs": 357.6,
+            "ixgoMs": 880.1,
+            "ixgoTotalMs": 1237.7,
+            "wasmPrepareMs": 18.4,
+            "wasmMs": 735.4,
+            "wasmTotalMs": 753.8
+          },
+          {
+            "xgoMs": 693.6,
+            "ixgoPrepareMs": 358.1,
+            "ixgoMs": 881,
+            "ixgoTotalMs": 1239.1,
+            "wasmPrepareMs": 15.1,
+            "wasmMs": 765.5,
+            "wasmTotalMs": 780.6
+          },
+          {
+            "xgoMs": 685,
+            "ixgoPrepareMs": 353.9,
+            "ixgoMs": 863.3,
+            "ixgoTotalMs": 1217.2,
+            "wasmPrepareMs": 12.3,
+            "wasmMs": 731.7,
+            "wasmTotalMs": 744
+          }
+        ]
+      },
+      {
+        "id": "720243438",
+        "goBytes": 48045,
+        "goSHA256": "42877a0755524d3f2ba9fd68cb98b9f81d37cd29381b4f42e8a8ba1351ac1910",
+        "wasmBytes": 159205,
+        "wasmSHA256": "93b97eb9dd9ce1de466d2c82cb1770281b93b1207a9ab8e03c3d7ea7ba55282f",
+        "xgoMs": 504.9,
+        "ixgoPrepareMs": 324.9,
+        "ixgoMs": 722.4,
+        "ixgoTotalMs": 1047.3,
+        "wasmPrepareMs": 11.8,
+        "wasmMs": 669.2,
+        "wasmTotalMs": 681,
+        "samples": [
+          {
+            "xgoMs": 512.3,
+            "ixgoPrepareMs": 324.9,
+            "ixgoMs": 722.4,
+            "ixgoTotalMs": 1047.3,
+            "wasmPrepareMs": 11.8,
+            "wasmMs": 669.2,
+            "wasmTotalMs": 681
+          },
+          {
+            "xgoMs": 501.2,
+            "ixgoPrepareMs": 318.5,
+            "ixgoMs": 812.3,
+            "ixgoTotalMs": 1130.8,
+            "wasmPrepareMs": 11.3,
+            "wasmMs": 569.6,
+            "wasmTotalMs": 580.9
+          },
+          {
+            "xgoMs": 504.9,
+            "ixgoPrepareMs": 332.6,
+            "ixgoMs": 670,
+            "ixgoTotalMs": 1002.6,
+            "wasmPrepareMs": 14.1,
+            "wasmMs": 670.8,
+            "wasmTotalMs": 684.9
+          }
+        ]
+      },
+      {
+        "id": "1049220990",
+        "goBytes": 130579,
+        "goSHA256": "6546ff7f8457c3442220793952294779fb6831a7568803e7306435de9749d642",
+        "wasmBytes": 221593,
+        "wasmSHA256": "4e632eb00d47737713f2308e2e19c44d78046ce713100427d79ff457a275389e",
+        "xgoMs": 1185.7,
+        "ixgoPrepareMs": 532,
+        "ixgoMs": 955.6,
+        "ixgoTotalMs": 1490.4,
+        "wasmPrepareMs": 19.7,
+        "wasmMs": 1090.2,
+        "wasmTotalMs": 1109.9,
+        "samples": [
+          {
+            "xgoMs": 1180.5,
+            "ixgoPrepareMs": 532,
+            "ixgoMs": 920.1,
+            "ixgoTotalMs": 1452.1,
+            "wasmPrepareMs": 19.7,
+            "wasmMs": 1090.2,
+            "wasmTotalMs": 1109.9
+          },
+          {
+            "xgoMs": 1185.7,
+            "ixgoPrepareMs": 492,
+            "ixgoMs": 1214.7,
+            "ixgoTotalMs": 1706.7,
+            "wasmPrepareMs": 21.1,
+            "wasmMs": 982.6,
+            "wasmTotalMs": 1003.7
+          },
+          {
+            "xgoMs": 1258.1,
+            "ixgoPrepareMs": 534.8,
+            "ixgoMs": 955.6,
+            "ixgoTotalMs": 1490.4,
+            "wasmPrepareMs": 16,
+            "wasmMs": 1095.3,
+            "wasmTotalMs": 1111.3
+          }
+        ]
+      },
+      {
+        "id": "802123159",
+        "goBytes": 15572,
+        "goSHA256": "24552a7d43e630b7a6b0bbffa91669298dc16a2324f94f2839f6bec19a0289a6",
+        "wasmBytes": 58368,
+        "wasmSHA256": "7fe47e74788241e47d7e3bb13b4c44d17c19f15ef5df95bd307ef8b8e48f9169",
+        "xgoMs": 288.9,
+        "ixgoPrepareMs": 328.5,
+        "ixgoMs": 537.1,
+        "ixgoTotalMs": 880.9,
+        "wasmPrepareMs": 12.8,
+        "wasmMs": 417.1,
+        "wasmTotalMs": 429.9,
+        "samples": [
+          {
+            "xgoMs": 288.9,
+            "ixgoPrepareMs": 328.5,
+            "ixgoMs": 558.4,
+            "ixgoTotalMs": 886.9,
+            "wasmPrepareMs": 12.8,
+            "wasmMs": 417.1,
+            "wasmTotalMs": 429.9
+          },
+          {
+            "xgoMs": 287,
+            "ixgoPrepareMs": 343.8,
+            "ixgoMs": 537.1,
+            "ixgoTotalMs": 880.9,
+            "wasmPrepareMs": 14.6,
+            "wasmMs": 401,
+            "wasmTotalMs": 415.6
+          },
+          {
+            "xgoMs": 290.8,
+            "ixgoPrepareMs": 328.4,
+            "ixgoMs": 531.2,
+            "ixgoTotalMs": 859.6,
+            "wasmPrepareMs": 11.9,
+            "wasmMs": 419.8,
+            "wasmTotalMs": 431.7
+          }
+        ]
+      },
+      {
+        "id": "909137127",
+        "goBytes": 24704,
+        "goSHA256": "e1545e9e1cd7e2e79d7dfa8cd767cb92bb092b36984dd4b93f44eba6a013a3c3",
+        "wasmBytes": 76985,
+        "wasmSHA256": "d65200902a5ffa8b8f634e8657da8cb729da2712d5a2d4312d053edd5d1be09a",
+        "xgoMs": 394.9,
+        "ixgoPrepareMs": 350.8,
+        "ixgoMs": 678.7,
+        "ixgoTotalMs": 1029.5,
+        "wasmPrepareMs": 15.9,
+        "wasmMs": 536,
+        "wasmTotalMs": 548.1,
+        "samples": [
+          {
+            "xgoMs": 392.3,
+            "ixgoPrepareMs": 359.3,
+            "ixgoMs": 691.2,
+            "ixgoTotalMs": 1050.5,
+            "wasmPrepareMs": 15.9,
+            "wasmMs": 530.5,
+            "wasmTotalMs": 546.4
+          },
+          {
+            "xgoMs": 396,
+            "ixgoPrepareMs": 350.8,
+            "ixgoMs": 678.7,
+            "ixgoTotalMs": 1029.5,
+            "wasmPrepareMs": 16,
+            "wasmMs": 544.1,
+            "wasmTotalMs": 560.1
+          },
+          {
+            "xgoMs": 394.9,
+            "ixgoPrepareMs": 335.6,
+            "ixgoMs": 671.8,
+            "ixgoTotalMs": 1007.4,
+            "wasmPrepareMs": 12.1,
+            "wasmMs": 536,
+            "wasmTotalMs": 548.1
+          }
+        ]
+      },
+      {
+        "id": "1056850833",
+        "goBytes": 40676,
+        "goSHA256": "8044ba35219751753e057f27880d64940c4935302efca1897fc2210e555d9703",
+        "wasmBytes": 128361,
+        "wasmSHA256": "16d5c6cda4bc8296d0b8d74a74a8d074a371932fb27eba24cc954253e7dbb8ff",
+        "xgoMs": 682.5,
+        "ixgoPrepareMs": 495,
+        "ixgoMs": 1041.7,
+        "ixgoTotalMs": 1530.1,
+        "wasmPrepareMs": 16.3,
+        "wasmMs": 847.8,
+        "wasmTotalMs": 864.1,
+        "samples": [
+          {
+            "xgoMs": 678.2,
+            "ixgoPrepareMs": 488.4,
+            "ixgoMs": 1041.7,
+            "ixgoTotalMs": 1530.1,
+            "wasmPrepareMs": 16.3,
+            "wasmMs": 847.8,
+            "wasmTotalMs": 864.1
+          },
+          {
+            "xgoMs": 685,
+            "ixgoPrepareMs": 495.5,
+            "ixgoMs": 990.5,
+            "ixgoTotalMs": 1486,
+            "wasmPrepareMs": 16.2,
+            "wasmMs": 909.9,
+            "wasmTotalMs": 926.1
+          },
+          {
+            "xgoMs": 682.5,
+            "ixgoPrepareMs": 495,
+            "ixgoMs": 1075.3,
+            "ixgoTotalMs": 1570.3,
+            "wasmPrepareMs": 21.5,
+            "wasmMs": 785,
+            "wasmTotalMs": 806.5
+          }
+        ]
+      },
+      {
+        "id": "257",
+        "goBytes": 30680,
+        "goSHA256": "3ccdfddf595d96eeba177c6cbc20e3f09d642e710457adc668383b9a5f6f087c",
+        "wasmBytes": 99662,
+        "wasmSHA256": "f6f35310f0a40b10bfe78718d7ba9dea533e461b451ffe595429d143f3204b5a",
+        "xgoMs": 394,
+        "ixgoPrepareMs": 326.2,
+        "ixgoMs": 617.2,
+        "ixgoTotalMs": 943.9,
+        "wasmPrepareMs": 13,
+        "wasmMs": 515.7,
+        "wasmTotalMs": 528.7,
+        "samples": [
+          {
+            "xgoMs": 395.4,
+            "ixgoPrepareMs": 326.2,
+            "ixgoMs": 622.7,
+            "ixgoTotalMs": 948.9,
+            "wasmPrepareMs": 13.5,
+            "wasmMs": 534.2,
+            "wasmTotalMs": 547.7
+          },
+          {
+            "xgoMs": 391.4,
+            "ixgoPrepareMs": 322.5,
+            "ixgoMs": 617.2,
+            "ixgoTotalMs": 939.7,
+            "wasmPrepareMs": 13,
+            "wasmMs": 515.7,
+            "wasmTotalMs": 528.7
+          },
+          {
+            "xgoMs": 394,
+            "ixgoPrepareMs": 328.5,
+            "ixgoMs": 615.4,
+            "ixgoTotalMs": 943.9,
+            "wasmPrepareMs": 11.2,
+            "wasmMs": 500.1,
+            "wasmTotalMs": 511.3
+          }
+        ]
+      },
+      {
+        "id": "814038650",
+        "goBytes": 20993,
+        "goSHA256": "c24bdce36aa955991d4945e0a2e0d13eb926a7f5c2a45fe5d11221e02f3cb653",
+        "wasmBytes": 67707,
+        "wasmSHA256": "de7c5be8e0bd69ae983d126cc9868a0668f27f56538ba66fa1347a39540feab2",
+        "xgoMs": 367,
+        "ixgoPrepareMs": 357.4,
+        "ixgoMs": 686.1,
+        "ixgoTotalMs": 1047.3,
+        "wasmPrepareMs": 13.5,
+        "wasmMs": 520.6,
+        "wasmTotalMs": 535.2,
+        "samples": [
+          {
+            "xgoMs": 368.5,
+            "ixgoPrepareMs": 356.7,
+            "ixgoMs": 637.2,
+            "ixgoTotalMs": 993.9,
+            "wasmPrepareMs": 12.3,
+            "wasmMs": 540.3,
+            "wasmTotalMs": 552.6
+          },
+          {
+            "xgoMs": 366.8,
+            "ixgoPrepareMs": 357.4,
+            "ixgoMs": 695.2,
+            "ixgoTotalMs": 1052.6,
+            "wasmPrepareMs": 13.5,
+            "wasmMs": 520.6,
+            "wasmTotalMs": 534.1
+          },
+          {
+            "xgoMs": 367,
+            "ixgoPrepareMs": 361.2,
+            "ixgoMs": 686.1,
+            "ixgoTotalMs": 1047.3,
+            "wasmPrepareMs": 15.2,
+            "wasmMs": 520,
+            "wasmTotalMs": 535.2
+          }
+        ]
+      },
+      {
+        "id": "575280087",
+        "goBytes": 74175,
+        "goSHA256": "3732bb2156dae48d6ab7ff4e057d5ed47004d90c77016c06e0cb754504dd4a3f",
+        "wasmBytes": 150709,
+        "wasmSHA256": "f42fd65057dbba82f2a9ffe4108abaca0c28043be7487b06d16d100df529720c",
+        "xgoMs": 535.2,
+        "ixgoPrepareMs": 333.7,
+        "ixgoMs": 733.5,
+        "ixgoTotalMs": 1085.3,
+        "wasmPrepareMs": 14.2,
+        "wasmMs": 703.7,
+        "wasmTotalMs": 717.9,
+        "samples": [
+          {
+            "xgoMs": 533.5,
+            "ixgoPrepareMs": 333.7,
+            "ixgoMs": 733.5,
+            "ixgoTotalMs": 1067.2,
+            "wasmPrepareMs": 14.2,
+            "wasmMs": 703.7,
+            "wasmTotalMs": 717.9
+          },
+          {
+            "xgoMs": 548.9,
+            "ixgoPrepareMs": 330.4,
+            "ixgoMs": 853.9,
+            "ixgoTotalMs": 1184.3,
+            "wasmPrepareMs": 12.1,
+            "wasmMs": 621.8,
+            "wasmTotalMs": 633.9
+          },
+          {
+            "xgoMs": 535.2,
+            "ixgoPrepareMs": 363.1,
+            "ixgoMs": 722.2,
+            "ixgoTotalMs": 1085.3,
+            "wasmPrepareMs": 14.7,
+            "wasmMs": 709.1,
+            "wasmTotalMs": 723.8
+          }
+        ]
+      },
+      {
+        "id": "1094335519",
+        "goBytes": 41028,
+        "goSHA256": "4f3fb3a19cbd8f70ec9c0020280ec4ef93004680134eb83dba13fc1c982ccfd4",
+        "wasmBytes": 126509,
+        "wasmSHA256": "7510bf943cf8b6c2526fe84308c9a6752b6e0710fa4d7e852433152b2be06f69",
+        "xgoMs": 711.1,
+        "ixgoPrepareMs": 480.8,
+        "ixgoMs": 944.4,
+        "ixgoTotalMs": 1425.2,
+        "wasmPrepareMs": 16.2,
+        "wasmMs": 799.4,
+        "wasmTotalMs": 815.6,
+        "samples": [
+          {
+            "xgoMs": 718.1,
+            "ixgoPrepareMs": 480.8,
+            "ixgoMs": 944.4,
+            "ixgoTotalMs": 1425.2,
+            "wasmPrepareMs": 16.2,
+            "wasmMs": 799.4,
+            "wasmTotalMs": 815.6
+          },
+          {
+            "xgoMs": 711.1,
+            "ixgoPrepareMs": 488.9,
+            "ixgoMs": 921,
+            "ixgoTotalMs": 1409.9,
+            "wasmPrepareMs": 16.1,
+            "wasmMs": 721.9,
+            "wasmTotalMs": 738
+          },
+          {
+            "xgoMs": 703,
+            "ixgoPrepareMs": 477,
+            "ixgoMs": 954.6,
+            "ixgoTotalMs": 1431.6,
+            "wasmPrepareMs": 20.1,
+            "wasmMs": 803.4,
+            "wasmTotalMs": 823.5
+          }
+        ]
+      },
+      {
+        "id": "376411458",
+        "goBytes": 5504,
+        "goSHA256": "1da591c69e0f1487293bac4d3666d02cb59fb9f4b5bd13f432019098293a85ee",
+        "wasmBytes": 22927,
+        "wasmSHA256": "d900ba987a37a96c18c25a11ede2501634090ecb53e579c68d3bd015ddcc0ea4",
+        "xgoMs": 233.5,
+        "ixgoPrepareMs": 356.6,
+        "ixgoMs": 402.6,
+        "ixgoTotalMs": 762.3,
+        "wasmPrepareMs": 16.5,
+        "wasmMs": 282.7,
+        "wasmTotalMs": 296.5,
+        "samples": [
+          {
+            "xgoMs": 233.5,
+            "ixgoPrepareMs": 356.6,
+            "ixgoMs": 449.9,
+            "ixgoTotalMs": 806.5,
+            "wasmPrepareMs": 12.3,
+            "wasmMs": 282.7,
+            "wasmTotalMs": 295
+          },
+          {
+            "xgoMs": 227.1,
+            "ixgoPrepareMs": 353.1,
+            "ixgoMs": 379.8,
+            "ixgoTotalMs": 732.9,
+            "wasmPrepareMs": 16.5,
+            "wasmMs": 305.1,
+            "wasmTotalMs": 321.6
+          },
+          {
+            "xgoMs": 237.5,
+            "ixgoPrepareMs": 359.7,
+            "ixgoMs": 402.6,
+            "ixgoTotalMs": 762.3,
+            "wasmPrepareMs": 16.8,
+            "wasmMs": 279.7,
+            "wasmTotalMs": 296.5
+          }
+        ]
+      },
+      {
+        "id": "405198495",
+        "goBytes": 46871,
+        "goSHA256": "e6ae047c0b00b3fc2b298720df48dbb3031431a0968d8fc6bdbeaaa862404ac7",
+        "wasmBytes": 157595,
+        "wasmSHA256": "7227a8e14d19887f79d7756367e0f7df54cc8e28b8f46a8a06c9ff7328774145",
+        "xgoMs": 662.2,
+        "ixgoPrepareMs": 352.5,
+        "ixgoMs": 814.1,
+        "ixgoTotalMs": 1166.6,
+        "wasmPrepareMs": 16,
+        "wasmMs": 714.3,
+        "wasmTotalMs": 730.3,
+        "samples": [
+          {
+            "xgoMs": 648.4,
+            "ixgoPrepareMs": 347.7,
+            "ixgoMs": 802.6,
+            "ixgoTotalMs": 1150.3,
+            "wasmPrepareMs": 16,
+            "wasmMs": 714.3,
+            "wasmTotalMs": 730.3
+          },
+          {
+            "xgoMs": 670.2,
+            "ixgoPrepareMs": 355.4,
+            "ixgoMs": 859.6,
+            "ixgoTotalMs": 1215,
+            "wasmPrepareMs": 16.5,
+            "wasmMs": 714.6,
+            "wasmTotalMs": 731.1
+          },
+          {
+            "xgoMs": 662.2,
+            "ixgoPrepareMs": 352.5,
+            "ixgoMs": 814.1,
+            "ixgoTotalMs": 1166.6,
+            "wasmPrepareMs": 12.4,
+            "wasmMs": 712.3,
+            "wasmTotalMs": 724.7
+          }
+        ]
+      },
+      {
+        "id": "1052759656",
+        "goBytes": 44474,
+        "goSHA256": "ed754d39bdf08a0de863ad32929c3d6b94f47624a93439f1594149d1d14efc96",
+        "wasmBytes": 137817,
+        "wasmSHA256": "9e0c254db7120ac91fbb9da2e74b0b9e8afaada1a3b7cc098891b4f90dd4004a",
+        "xgoMs": 695.6,
+        "ixgoPrepareMs": 489.8,
+        "ixgoMs": 1043.9,
+        "ixgoTotalMs": 1533.7,
+        "wasmPrepareMs": 22.4,
+        "wasmMs": 777.6,
+        "wasmTotalMs": 800.1,
+        "samples": [
+          {
+            "xgoMs": 693.8,
+            "ixgoPrepareMs": 496.5,
+            "ixgoMs": 1052.2,
+            "ixgoTotalMs": 1548.7,
+            "wasmPrepareMs": 22.4,
+            "wasmMs": 765.4,
+            "wasmTotalMs": 787.8
+          },
+          {
+            "xgoMs": 725.4,
+            "ixgoPrepareMs": 481.9,
+            "ixgoMs": 932.4,
+            "ixgoTotalMs": 1414.3,
+            "wasmPrepareMs": 16.9,
+            "wasmMs": 896.5,
+            "wasmTotalMs": 913.4
+          },
+          {
+            "xgoMs": 695.6,
+            "ixgoPrepareMs": 489.8,
+            "ixgoMs": 1043.9,
+            "ixgoTotalMs": 1533.7,
+            "wasmPrepareMs": 22.5,
+            "wasmMs": 777.6,
+            "wasmTotalMs": 800.1
+          }
+        ]
+      },
+      {
+        "id": "891470179",
+        "goBytes": 21472,
+        "goSHA256": "878f264f3b1c2678937014f0be9d4790a3bf54e037f8d1df6ca628d24a9fd088",
+        "wasmBytes": 76017,
+        "wasmSHA256": "e6b0e3d4b009080006a6a4aca5fa51ea8a4f66734da14308200683dd1adc25b3",
+        "xgoMs": 309.3,
+        "ixgoPrepareMs": 251.8,
+        "ixgoMs": 516.3,
+        "ixgoTotalMs": 784.2,
+        "wasmPrepareMs": 9.9,
+        "wasmMs": 441,
+        "wasmTotalMs": 450.9,
+        "samples": [
+          {
+            "xgoMs": 309.3,
+            "ixgoPrepareMs": 251.8,
+            "ixgoMs": 512.9,
+            "ixgoTotalMs": 764.7,
+            "wasmPrepareMs": 9.9,
+            "wasmMs": 441,
+            "wasmTotalMs": 450.9
+          },
+          {
+            "xgoMs": 300,
+            "ixgoPrepareMs": 246.8,
+            "ixgoMs": 565.2,
+            "ixgoTotalMs": 812,
+            "wasmPrepareMs": 9.1,
+            "wasmMs": 431.4,
+            "wasmTotalMs": 440.5
+          },
+          {
+            "xgoMs": 309.8,
+            "ixgoPrepareMs": 267.9,
+            "ixgoMs": 516.3,
+            "ixgoTotalMs": 784.2,
+            "wasmPrepareMs": 11.5,
+            "wasmMs": 489.4,
+            "wasmTotalMs": 500.9
+          }
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "ciGames": [
+      "510460438",
+      "18756724",
+      "419979618",
+      "205995624",
+      "196338878",
+      "512092081",
+      "527174167",
+      "715491086",
+      "660416660",
+      "70814570",
+      "750895434",
+      "355959735",
+      "471782939",
+      "101488138",
+      "122887581",
+      "211393717",
+      "1113579491",
+      "716748426",
+      "833444730",
+      "734029562",
+      "896264643",
+      "976295365",
+      "1094936140",
+      "382035329",
+      "826557177",
+      "1069291610",
+      "617415544",
+      "939292384",
+      "1115168891",
+      "860211589",
+      "720243438",
+      "1049220990",
+      "802123159",
+      "909137127",
+      "1056850833",
+      "257",
+      "814038650",
+      "575280087",
+      "1094335519",
+      "376411458",
+      "405198495",
+      "1052759656",
+      "891470179"
+    ],
+    "architecture": "original-spx-host-guest-v1",
+    "benchSHA": "cf5bb9fc1c734cc81c763e70a0a67d9faa158a18",
+    "compilerSHA": "9550c65574e8c97ae5a5a2f4f400d711775ffefc",
+    "spxRepository": "go-wyvern/spx",
+    "spxSHA": "e64e8a60785e5568bd545398cec74df92d35dcaf",
+    "ixgoSpxRepository": "goplus/spx",
+    "ixgoSpxSHA": "9c85a5388d887997de362ea250585917a75aae9a",
+    "ixgoBuildPath": "cmd/ispx/build.sh --base",
+    "ixgoGoVersion": "go1.26.5",
+    "spxVersion": "v4.0.4",
+    "hostBuildPath": "cmd/ispx/build.sh --go2wasm",
+    "host": {
+      "bytes": 34519073,
+      "sha256": "abc2b062a3ed046f9a362be4726a57d9b8c4739fa176eb79e5fd0c90c90da2a9"
+    },
+    "hostCompileMS": 6446.858072,
+    "hostBuildTags": [
+      "go2wasm_wide",
+      "ispx_bench"
+    ],
+    "hostPackages": [
+      "github.com/goplus/spx/v4",
+      "github.com/goplus/spx/v4/pkg/scratchcompat"
+    ],
+    "buildCommand": "IXGO_SPX_DIR=<goplus-spx> GO2WASM_SPX_DIR=<spx-checkout> bash games/ci-build.sh <compiler-checkout> <work> <compiler-sha>",
+    "goVersion": "go1.26.0",
+    "compileTimingScope": "XGo BuildFSDir, cold CompileGuest, PrepareGuests, prepared Guest compile, and ixgo LoadFile+NewInterp are recorded per isolated game; browser paired workers are acceptance timings.",
+    "artifactFiles": {
+      "native.js": {
+        "bytes": 1790,
+        "sha256": "0766b5f3ca3bafe1ff23b61987f3d5e1a9a2063faeba36826d5295ee689c70b5"
+      },
+      "javascript.js": {
+        "bytes": 12320,
+        "sha256": "57841487fdbc06271934ec4a9f094b0ec6d4799ffcfba894a81fd02cda937000"
+      },
+      "compiler.worker.js": {
+        "bytes": 1177,
+        "sha256": "7d4e3ad901fb64a8de4cf23be348d2d0e0dbc65eb170ca467a273f42be25b8b4"
+      },
+      "compare.js": {
+        "bytes": 4188,
+        "sha256": "63cfbe9325276e5f293bcdd435559935426a291baac86061899bf4f0f147019d"
+      },
+      "compare.worker.js": {
+        "bytes": 1082,
+        "sha256": "f9eaf7b041f2173daa230172037bcf0e131e822479d50ac2407f4ed430dca542"
+      },
+      "original-host.js": {
+        "bytes": 2376,
+        "sha256": "d5619a0aa53c91dbef5fe6044118b0046470c8be0350accb4f5d1379406d9913"
+      },
+      "ixgo/ispx.wasm": {
+        "bytes": 49539488,
+        "sha256": "9be4e3fa87079fec8e227b685885942d335ffa76d9189f96d07f1f0319fe6718"
+      },
+      "ixgo/wasm_exec.js": {
+        "bytes": 16992,
+        "sha256": "0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14"
+      }
+    }
+  }
+}
