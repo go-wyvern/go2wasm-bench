@@ -2,6 +2,7 @@
 """Restore the effective Favorite XBP inputs from the published release assets."""
 
 import argparse
+import csv
 import hashlib
 from io import BytesIO
 import json
@@ -51,8 +52,15 @@ def project(bundle, scripts, output):
             xbp.writestr(zipfile.ZipInfo(name), source.encode("utf-8"), zipfile.ZIP_DEFLATED)
 
 
-def restore(folder, output, parts=None):
+def restore(folder, output, parts=None, manifest=None):
     keys = favorites()
+    wanted = None
+    if manifest is not None:
+        with manifest.open(newline="") as f:
+            ids = [row["id"] for row in csv.DictReader(f)]
+        wanted = set(ids)
+        if not wanted or len(wanted) != len(ids) or not wanted <= set(keys):
+            raise ValueError("invalid Favorite selection")
     pending = {f"games/{key}.zip": key for key in keys}
     scripts_path, = verified_files(folder, "scripts.sha256")
     selected = None
@@ -73,11 +81,17 @@ def restore(folder, output, parts=None):
                     key = pending.pop(name, None)
                     if not key:
                         raise ValueError(f"unexpected or duplicate release entry: {name}")
+                    if wanted is not None and key not in wanted:
+                        continue
                     project(BytesIO(games.read(name)), json.loads(scripts.read(key + ".json")),
                             output / (key + ".xbp"))
-    if pending and selected is None:
+    if wanted is not None:
+        missing = wanted.intersection(pending.values())
+        if missing:
+            raise ValueError(f"missing selected games: {sorted(missing)}")
+    elif pending and selected is None:
         raise ValueError(f"missing games: {sorted(pending)}")
-    count = len(keys) - len(pending)
+    count = len(wanted) if wanted is not None else len(keys) - len(pending)
     if not count:
         raise ValueError("selection contains no Favorite games")
     print(f"Restored {count} Favorite projects without precompiled guests")
@@ -89,5 +103,6 @@ if __name__ == "__main__":
     parser.add_argument("xbp_dir", type=Path)
     parser.add_argument("--parts", nargs="+", metavar="NN",
                         help="restore only these release archives, e.g. --parts 01 02")
+    parser.add_argument("--manifest", type=Path, help="restore only the selected Favorite projects")
     args = parser.parse_args()
-    restore(args.release_assets_dir, args.xbp_dir, args.parts)
+    restore(args.release_assets_dir, args.xbp_dir, args.parts, args.manifest)

@@ -18,6 +18,8 @@ env:
 
 jobs:
   build:
+    outputs:
+      parts: ${{ steps.favorites.outputs.parts }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -62,10 +64,11 @@ jobs:
             spx/cmd/ispx/go.sum
             spx/go.sum
             ixgo-spx/cmd/ispx/go.sum
-      - name: Restore checksummed Favorite projects
+      - name: Restore locally verified Favorites
+        id: favorites
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx"
+        run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx" --reviewed
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -100,9 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Both engines share one machine. Split the longest
-        # archive by alternating manifest rows, keeping every replay intact.
-        parts: ['05', '06', '07:0', '07:1', '08', '09', '01 02', '03 04 10', '11 12 13 14']
+        parts: ${{ fromJSON(needs.build.outputs.parts) }}
     steps:
       - uses: actions/checkout@v7
         with: *bench
@@ -117,11 +118,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PARTS: ${{ matrix.parts }}
-        run: |
-          bash games/ci-inputs.sh "$RUNNER_TEMP/spx" ${PARTS%:*}
-          if [[ "$PARTS" == *:* ]]; then
-            echo "SLICE=${PARTS#*:}" >> "$GITHUB_ENV"
-          fi
+        run: bash games/ci-inputs.sh "$RUNNER_TEMP/spx" --reviewed --part "$PARTS"
       - name: Compare browser workers and replay both players three times
         run: |
           node --test games/browser/fps.test.mjs
@@ -153,7 +150,7 @@ jobs:
         with:
           pattern: spx-part-${{ inputs.compiler }}-60-*
           path: ${{ runner.temp }}/spx/parts
-      - name: Verify replay samples and publish the 54 game medians
+      - name: Verify all selected replay samples and publish medians
         env:
           SPX_BENCH_SHA: ${{ inputs.revision }}
         run: python3 -B games/ci_report.py "$RUNNER_TEMP/spx" "$COMPILER_SHA"

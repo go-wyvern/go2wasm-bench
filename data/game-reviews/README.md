@@ -1,16 +1,9 @@
-# Adding a Favorite to Pages
+# Adding a Favorite to CI and Pages
 
-Use one reviewed file per game. The full CI suite and its archives always retain all Favorites. For an existing successful CI report the publication step can run independently of compilation and replay.
+The pinned bench commit defines the automatic SPX test set. Keep the complete corpus in `corpus/manifest.csv`. Each `data/game-reviews/<id>.json` admits one game. A failed or missing local review cannot add a game. The Go compatibility suites are independent.
 
-1. Run the following command from the bench root with the full compiler SHA and numeric game ID. It prints the exact input and binary fingerprints and the inclusive tick interval. A nonzero exit means that a required measurement or review is missing or failed.
-
-   ```sh
-   python3 -B scripts/publication.py check "$compiler" "$game"
-   ```
-
-2. Check the measured targets in the archived report. Compare three paired first compilations after setup. The go2wasm compile median must be strictly below half of ixgo. Setup time and the combined total are reported separately and do not decide publication. Guest bytes must be at most five times the generated Go bytes. Both backends must complete matching 60 Hz input replays with maxFPS 90. Real-time go2wasm FPS must reach both 55 and ixgo.
-3. Test that game locally against the exact binaries and input. Use the same seed and viewport on both engines. Compare every rendered frame and observable game state at each corresponding tick using fixed 1/60-second logic steps. Include the first and last observed ticks. Exercise real-time input separately and check for runtime errors. Normal CI FPS and sampled screenshots cannot establish frame equality.
-4. Once verified, record the local comparison in `data/game-reviews/<id>.json`. Keep the comparison log or artifact with the review. The record is a human attestation of the local checks. Pages matches its fingerprints and checks coverage and performance. It does not perform the local frame comparison.
+1. Restore the selected project and measure it locally with the intended compiler and pinned SPX sources. Use three fresh browser pairs on identical generated Go. Check that `2 * median(wasmMs) < median(ixgoMs)` and Guest bytes are at most five times the generated Go bytes. Measure setup separately. Capture three 60 Hz input replays per backend at maxFPS 90. The go2wasm FPS median must reach both 55 and ixgo.
+2. Use the same replay input, seed and viewport. Check every tick from the first draw through the last update for identical pixels and observable game state at fixed 1/60-second logic steps. Check real-time input and runtime errors separately. Keep the comparison log. Record the results in a new file using [376411458](376411458.json) as an example. `part` is the two-digit release archive containing `games/<id>.zip`. Include the actual measurements and the following fields.
 
 | JSON field | Value from local verification |
 | --- | --- |
@@ -21,6 +14,5 @@ Use one reviewed file per game. The full CI suite and its archives always retain
 | `stateFields` | Nonempty array naming the observed game variables or properties |
 | `realTimeInputOK`, `noRuntimeErrors` | Booleans confirming that gameplay responded to input, kept rendering and completed without errors |
 
-5. Run the same check again, then `python3 -B -m unittest discover -s scripts`. Commit the single new or updated record after reviewing it. The Page workflow on main restores the exact measured build, filters its player files and verifies the resulting Guest bytes. If that build artifact has expired, obtain a new verified SPX run first.
-
-Changes to tested binaries, generated source, engine or input invalidate that game's old review. Any cloud regression also removes it from the next release. Adding a game does not require editing the workflow or other review files.
+3. Check the planned list with `python3 -B scripts/ci_games.py /tmp/spx-reviewed.csv`. It prints the selected archives. Inspect the CSV and run `python3 -B -m unittest discover -s scripts`. Push bench first and update both reusable workflow references and revision inputs in the compiler to that bench commit. The automatic SPX workflow builds and measures only this list. A missing game, duplicate row or wrong archive fails the run.
+4. Pages rechecks cloud measurements and local review fingerprints before showing a game. A cloud regression hides the game but leaves it in CI for monitoring. Changes to generated Go, Guest, Host, ixgo, engine or replay invalidate the publication review. Recheck those binaries locally before updating the record. Once the run is archived use `python3 -B scripts/publication.py check <compiler-sha> <id>` to inspect publication eligibility. Historical reports retain their original coverage.

@@ -69,18 +69,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          bundles="$RUNNER_TEMP/favorite"
-          mkdir -p "$bundles" "$RUNNER_TEMP/player"
-          gh release download spx-favorite-ad57f77 -p 'favorite-*.zip' -p 'scripts.zip' --dir "$bundles"
-          (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/favorite.sha256")
-          while read -r digest archive; do
-            unzip -qn "$bundles/$archive" -d "$RUNNER_TEMP/player"
-          done < games/favorite.sha256
-          test -f "$RUNNER_TEMP/player/ispx.wasm"
-          test -f "$RUNNER_TEMP/player/index.html"
-          # The SPX browser run is the source of truth for the Host/Guests.
-          # Download the exact successful build artifact used for its report;
-          # never rebuild the page with the historical scene adapter here.
+          # Use only published games and the exact CI Host, Guests and Web release.
           work="$RUNNER_TEMP/spx-player"
           mkdir -p "$work/payload"
           selection=$(python3 -B scripts/spx_artifact.py select .)
@@ -88,11 +77,13 @@ jobs:
           test "$compiler" = "$(jq -er '.sha' public/api/latest.json)"
           python3 -B scripts/spx_artifact.py download "$selection" "$work/payload"
           python3 -B scripts/spx_artifact.py verify "$selection" "$work/payload/build"
-          python3 -B games/restore.py "$bundles" "$work/xbp"
+          bash games/ci-inputs.sh "$work" --reviewed --published public/api/games.json
+          export SPX_CI_MANIFEST="$work/manifest.csv"
+          mapfile -t ids < <(jq -r '.games[].id' public/api/games.json)
+          python3 -B games/static.py "$work/payload/web" "$work/xbp" "$work/payload/build" "$RUNNER_TEMP/player" "${ids[@]}"
           python3 -B games/static.py --install-player "$RUNNER_TEMP/player" "$compiler" "$work/payload/build"
           cmp "$work/payload/build/ixgo/ispx.wasm" "$RUNNER_TEMP/player/ixgo/ispx.wasm"
           cmp "$work/payload/build/ixgo/wasm_exec.js" "$RUNNER_TEMP/player/ixgo/wasm_exec.js"
-          (cd "$bundles" && sha256sum -c "$GITHUB_WORKSPACE/games/scripts.sha256")
       - uses: actions/setup-node@v6
         if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
         with:
@@ -100,7 +91,7 @@ jobs:
       - name: Verify live builds against released guests
         if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
         run: |
-          python3 -B games/sources.py install "$RUNNER_TEMP/favorite/scripts.zip" "$RUNNER_TEMP/player"
+          python3 -B games/sources.py install "$RUNNER_TEMP/spx-player/assets/scripts.zip" "$RUNNER_TEMP/player"
           python3 -B scripts/publication.py install "$RUNNER_TEMP/player"
           node games/webcompiler/verify.cjs public/play
       - uses: actions/upload-pages-artifact@v5

@@ -6,19 +6,7 @@ build="$work/payload/build"
 out="$work/results"
 mkdir "$out"
 export SPX_MANIFEST="$work/manifest.csv"
-python3 - "$work" <<'PY'
-import csv, os, sys
-from pathlib import Path
-work = Path(sys.argv[1])
-with open("corpus/manifest.csv", newline="") as src, (work / "manifest.csv").open("w", newline="") as dst:
-    rows = csv.reader(src)
-    writer = csv.writer(dst)
-    writer.writerow(next(rows))
-    games = [r for r in rows if r[1] == "favorite" and (work / "xbp" / (r[0] + ".xbp")).is_file()]
-    if "SLICE" in os.environ:
-        games = games[int(os.environ["SLICE"])::2]
-    writer.writerows(games)
-PY
+test -s "$SPX_MANIFEST"
 node games/browser/compile.cjs "$web" "$work/xbp" "$build" "$out/browser.json" "$2"
 cp -R "$web" "$work/replacement"
 cp "$build/ispx.wasm" "$work/replacement/ispx.wasm"

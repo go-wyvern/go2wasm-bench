@@ -73,6 +73,14 @@ def install(archive, player):
     with zipfile.ZipFile(archive) as z:
         if sorted(z.namelist()) != sorted(k + ".json" for k in keys):
             raise ValueError("script set differs from the Favorite manifest")
+        # The checksummed scripts archive covers the full corpus. Install
+        # only the bundles verified by static.py for this deployment.
+        catalog = json.loads((player / "catalog.json").read_text(encoding="utf-8"))
+        selected = [game["id"] for game in catalog["games"]]
+        if (not selected or len(set(selected)) != len(selected) or not set(selected) <= set(keys)
+                or set(selected) != {path.stem for path in games.glob("*.zip")}):
+            raise ValueError("bundles differ from the selected games")
+        keys = selected
         for key in keys:
             payload = z.read(key + ".json")
             validate(json.loads(payload))

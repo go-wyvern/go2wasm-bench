@@ -231,8 +231,18 @@ def validate_games(report, expected_sha=None, *, runner=False):
         inputs = list(csv.DictReader(f))
     ids = [g["id"] for g in rows]
     allowed = [entry["id"] for entry in inputs if entry["suite"] == "favorite"]
+    # A pinned selection is part of the original build artifact. Historical
+    # reports without it must still cover the entire corpus in manifest order.
+    expected = allowed
+    if runner and "ciGames" in report.get("provenance", {}):
+        selected = report["provenance"]["ciGames"]
+        if (report["provenance"].get("architecture") != "original-spx-host-guest-v1"
+                or not isinstance(selected, list) or not selected
+                or selected != [key for key in allowed if key in selected]):
+            raise ValueError("invalid reviewed CI games")
+        expected = selected
     if (not ids or len(set(ids)) != len(ids) or len(allowed) != len(inputs)
-            or ((expected_sha is None or runner) and ids != allowed)):
+            or ((expected_sha is None or runner) and ids != expected)):
         raise ValueError("incomplete game report")
     for g in rows:
         if g["id"] not in allowed or g["suite"] != "favorite":

@@ -52,20 +52,16 @@ for name in compiler.worker.js compare.js compare.worker.js original-host.js; do
     cp "$bench/games/player/$name" "$out/$name"
 done
 
-# Restrict the manifest to archives restored for this run. Missing inputs are
-# an error instead of silently reducing browser coverage.
-python3 - "$bench/corpus/manifest.csv" "$work/xbp" "$work/manifest.csv" <<'PY'
+# The pinned bench checkout defines the exact reviewed set, independently of
+# which archives were restored. Missing or extra projects are a build error.
+python3 -B "$bench/scripts/ci_games.py" "$work/manifest.csv"
+python3 - "$work" <<'PY'
 import csv, pathlib, sys
-src, xbp, dst = map(pathlib.Path, sys.argv[1:])
-with src.open(newline='') as f:
-    rows = list(csv.reader(f))
-header, body = rows[0], rows[1:]
-favorite = [r for r in body if len(r) >= 2 and r[1] == 'favorite']
-selected = [r for r in favorite if (xbp / (r[0] + '.xbp')).is_file()]
-if len(selected) != len(favorite):
-    raise SystemExit(f'Favorite archive coverage is incomplete: {len(selected)}/{len(favorite)}')
-with dst.open('w', newline='') as f:
-    writer = csv.writer(f); writer.writerow(header); writer.writerows(selected)
+work = pathlib.Path(sys.argv[1])
+with (work / 'manifest.csv').open(newline='') as stream:
+    expected = {r['id'] for r in csv.DictReader(stream)}
+if {p.stem for p in (work / 'xbp').glob('*.xbp')} != expected:
+    raise SystemExit('Favorite archive coverage differs from the reviewed games')
 PY
 
 set +e
@@ -78,7 +74,7 @@ set -e
 test -s "$native_json"
 
 python3 - "$native_json" "$out" "$bench" "$compiler" <<'PY'
-import hashlib, json, os, pathlib, subprocess, sys
+import csv, hashlib, json, os, pathlib, subprocess, sys
 report_path, out, bench, compiler = map(pathlib.Path, sys.argv[1:5])
 report = json.loads(report_path.read_text())
 host = out / 'ispx.wasm'
@@ -98,7 +94,12 @@ if metadata['spxVersion'] != os.environ['SPX_WEB_VERSION'] or metadata['spxVersi
     raise ValueError('SPX Host bindings and Web release must match')
 report['go2wasm'] = git_sha(compiler)
 report['compilerCommitTime'] = commit_time(pathlib.Path(compiler), report['go2wasm'])
+with (report_path.parent / 'manifest.csv').open(newline='') as stream:
+    ids = [r['id'] for r in csv.DictReader(stream)]
+if [g['id'] for g in report['games']] != ids:
+    raise ValueError('Guest set differs from the reviewed games')
 report['provenance'] = {
+    'ciGames': ids,
     'architecture': 'original-spx-host-guest-v1',
     'benchSHA': git_sha(pathlib.Path(bench)),
     'compilerSHA': report['go2wasm'],

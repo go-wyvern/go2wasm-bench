@@ -4,6 +4,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -101,7 +102,8 @@ document.body.prepend(nav)
 
 def check_player(player):
     """Check the published set and reject source files or unknown payloads."""
-    with MANIFEST.open(encoding="utf-8", newline="") as f:
+    manifest = Path(os.environ.get("SPX_CI_MANIFEST", MANIFEST))
+    with manifest.open(encoding="utf-8", newline="") as f:
         expected = {r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"}
     actual = {p.stem for p in (player / "games").glob("*.zip")}
     if expected != actual:

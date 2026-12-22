@@ -238,6 +238,11 @@ def merge(compiled, original, replacement, web, build, browser, bench_sha=None):
         ids = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
     if not ids or len(set(ids)) != len(ids) or not all(re.fullmatch("[0-9]+", key) for key in ids):
         raise ValueError("invalid Favorite manifest")
+    if provenance is not None and "ciGames" in provenance:
+        selected = provenance["ciGames"]
+        if not selected or selected != [key for key in ids if key in selected]:
+            raise ValueError("invalid CI selection")
+        ids = selected
     index(browser, ids, "browser compiler")
     builds = index(compiled, ids, "compiler")
     left = index(original, ids, "ixgo")

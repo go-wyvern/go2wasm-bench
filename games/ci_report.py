@@ -10,6 +10,7 @@ from statistics import median
 
 from report import MANIFEST, index, merge, module
 from session import forward_guest
+from ci_games import selection
 
 ROUNDS = ("", "-2", "-3")
 
@@ -78,6 +79,11 @@ def combine(folder, sha, run_id, attempt):
 
     with MANIFEST.open(newline="") as f:
         ids = [r["id"] for r in csv.DictReader(f) if r["suite"] == "favorite"]
+    if "provenance" in compiled:
+        reviewed, _ = selection()
+        ids = [row["id"] for row in reviewed]
+        if compiled["provenance"].get("ciGames") != ids:
+            raise ValueError("CI selection differs from the pinned local reviews")
     browser = join(parts, "browser", ids)
     if browser.get("protocol") != "paired-ispx-v1":
         raise ValueError("expected paired ispx browser measurements")

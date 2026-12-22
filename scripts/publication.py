@@ -1,4 +1,4 @@
-"""Select public Favorite games after validating and archiving the full corpus."""
+"""Select public Favorite games after validating and archiving the CI selection."""
 import argparse
 import hashlib
 import json
@@ -49,6 +49,10 @@ def reviewed(report, game, evidence):
     if evidence.get("identity") != identity(report, game):
         return False
     first, last = game["replay"]["firstTick"], game["replay"]["frames"] - 2
+    return replay_verified(evidence, first, last)
+
+
+def replay_verified(evidence, first, last):
     count = last - first + 1
     fields = evidence.get("stateFields")
     return (evidence.get("fixedHz") == 60 and evidence.get("sameSeed") is True

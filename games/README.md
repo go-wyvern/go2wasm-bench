@@ -6,7 +6,7 @@ The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The ben
 
 ## Publishing individual games
 
-CI measures the full Favorite corpus. Pages exposes only games meeting the current cloud targets with a matching [local review](../data/game-reviews/README.md). The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
+Automatic CI builds and measures only Favorites with a passing [local review](../data/game-reviews/README.md) in the pinned bench checkout. Pages exposes only games meeting the current cloud targets with a matching [local review](../data/game-reviews/README.md). The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
 
 ## GitHub-hosted runs
 
@@ -25,11 +25,11 @@ The native player reads cumulative counters at the first and last accepted draws
 The [compiler workflow](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml) calls a [pinned workflow](../.github/workflows/spx.yml) for every mainline revision in each push. A manual run measures the selected main revision again. No local build or persistent runner is needed.
 
 1. [Restore](restore.py) the Favorite scripts and assets from the checksummed [release](https://github.com/go-wyvern/go2wasm-bench/releases/tag/spx-favorite-ad57f77). Drop the old `game.wasm` from every input. Build the exact compiler checkout, both Worker compilers, the replacement host and reference guests.
-2. Run nine Ubuntu jobs at 60 Hz. [Each shard](ci-browser.sh) runs both compile paths, checks the guest digest, then runs both players sequentially in sandboxed headless Chrome. SwiftShader renders WebGL in software. Shared runners and browser updates can affect timings.
+2. Run one 60 Hz Ubuntu job per release archive containing selected games. Restore only the reviewed games in that archive. [Each shard](ci-browser.sh) runs both compile paths, checks the guest digest, then runs both players sequentially in sandboxed headless Chrome. SwiftShader renders WebGL in software. Shared runners and browser updates can affect timings.
 3. [Merge](ci_report.py) the results in manifest order. Check the compiler SHA, player and guest hashes, replay identity and raw frame intervals. The final `spx-<sha>` artifact contains `games.json`. Raw shards expire after one day and compact reports after 30 days.
 4. [Pages](../scripts/spx_collect.py) collects completed main workflows on a schedule and on demand. It keeps each full validated report under `data/runner-games/`. The [current games](https://go-wyvern.github.io/go2wasm-bench/api/games.json) and [history](https://go-wyvern.github.io/go2wasm-bench/api/games-history.json) cover only the published selection. The Overview uses the full Go suites.
 
-Each of the 54 games requires a [gameplay scenario](browser/README.md#spx-replay). Three rounds per game on two players give 324 replays per compiler commit. The chart uses matching input hashes, sample windows and browser prompt timing. The frame breakdown separates synchronous SPX updates from the remainder of the frame. The latter includes rendering, scheduling and waiting for the next refresh. The [control experiment](browser/README.md#sand-and-water-controls) compares normal input with fixed playback independently.
+Each selected game requires a [gameplay scenario](browser/README.md#spx-replay). Three rounds on two players give six replays per selected game per compiler commit. The chart uses matching input hashes, sample windows and browser prompt timing. The frame breakdown separates synchronous SPX updates from the remainder of the frame. The latter includes rendering, scheduling and waiting for the next refresh. The [control experiment](browser/README.md#sand-and-water-controls) compares normal input with fixed playback independently.
 
 ## Browser compilation benchmark
 
