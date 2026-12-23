@@ -29,12 +29,6 @@ function table(head, rows) {
 function revision(sha) {
   return `<a href="${compiler}/commit/${esc(sha)}">${esc(sha.slice(0,7))}</a>`
 }
-function status(label) {
-  if (label === 'ok' || label === 'pass') return `<span class="tag">${t('Pass','通过')}</span>`
-  if (!label) return '—'
-  if (label === 'not_run') return t('Not run','未运行')
-  return `<span class="tag fail">${esc(label)}</span>`
-}
 async function data(name) {
   const res = await fetch('api/'+name+'.json')
   if (!res.ok) throw new Error(name + ' ' + res.status)
@@ -53,64 +47,79 @@ $('foot').innerHTML = `<a href="${docs}">go2wasm ↗</a><div class="links"><a hr
 function intro(sub, meta) {
   return `<div class="intro"><div class="eyebrow">${games ? 'SPX / XBP' : 'GO 1.26.0 / JS · WASM'}</div><h1>${title}</h1><p>${sub}</p><div class="meta">${meta}</div></div>`
 }
-function packageRows(items, prev) {
-  const max = Math.max(1,...items.map(p=>p.bytes || 0))
-  return [...items].sort((a,b)=>(b.bytes||0)-(a.bytes||0)).map(p=>{
-    const before = prev?.find(a=>a.package===p.package && a.version===p.version)?.bytes
-    const d = p.bytes-before
-    return [`<a href="https://pkg.go.dev/${esc(p.package)}" title="${esc(p.package)}">${esc(p.name)}</a>`,
-      esc(p.version), `<a href="${home}&amp;workload=pkg-${encodeURIComponent(p.name)}#trends"><span class="bar"><i style="width:${100*(p.bytes||0)/max}%"></i></span>${bytes(p.bytes)}</a>`,
-      bytes(p.gzip), Number.isFinite(d) ? (d>0?'+':'')+d+' B' : '—',duration(p.runMs), status(p.result)]
-  })
+const suites = [
+  ['run', t('Single-file runs','单文件运行'), 'testdir.csv',
+    t('Run each eligible Go test file and check its output against the expected result.','逐个运行符合条件的 Go 测试文件，核对实际输出与预期结果。')],
+  ['compile', t('Compile only','仅编译'), 'testdir.csv',
+    t('Build each eligible file into Wasm. These tests stop after compilation.','将符合条件的文件编译成 Wasm，用例到编译完成为止。')],
+  ['examples', t('Library examples','标准库示例'), 'examples.csv',
+    t('Run Go standard library examples with reference output and compare their results.','执行有预期输出的 Go 标准库示例，逐项核对结果。')],
+  ['stdlib', t('Standard library imports and initialization','标准库包导入与初始化'), 'stdlib.csv',
+    t('Import each public js/wasm package separately and run an empty main to check initialization.','逐个空导入 js/wasm 公开包，运行空 main 检查初始化。')]
+]
+const reasons = {
+  PASS:t('Passed','通过'), BUILD:t('Build constraint','构建条件排除'),
+  NO_OUTPUT:t('No reference output','无预期输出'), NO_PLAY:t('No runnable example','无可运行示例'),
+  UNAVAILABLE:t('Unavailable','未提供'), FAIL:t('Failed','失败')
 }
-
-function libraryPanel(s) {
-  if (!s) return ''
-  const states = {PASS:t('Passed','通过'), UNAVAILABLE:t('Unavailable','未提供'), FAIL:t('Failed','失败')}
-  const prompt = t('Find a package','搜索包名')
-  const badges = {PASS:'', FAIL:'fail', UNAVAILABLE:'absent'}
-  const rows = s.items.map(p => [
-    esc(p.package),
-    `<span class="tag ${badges[p.result]}">${states[p.result]}</span>`,
-    bytes(p.bytes),duration(p.runMs)
-  ])
-  return `<section class="panel" id="stdlib">
+const excluded = new Set(['BUILD','NO_OUTPUT','NO_PLAY','UNAVAILABLE'])
+function casePanel([key,title,csv,note], summary, items) {
+  const library = key==='stdlib'
+  const field = library ? t('Package','包名') : key==='examples' ? t('Example','示例') : t('File','文件')
+  const prompt = library ? t('Find a package','搜索包名') : key==='examples' ?
+    t('Find a package or example','搜索包名或示例名') : t('Find a file','搜索文件名')
+  const label = state=>reasons[state] ?? state
+  const states = [...new Set(items.map(p=>p.result))].sort((a,b)=>Number(b==='PASS')-Number(a==='PASS'))
+  const skipped = items.filter(p=>excluded.has(p.result)).length
+  const failed = items.length-summary.passed-skipped
+  const columns = [field,t('Status','状态'),'Wasm']
+  if (key!=='compile') columns.push(t('Run time','运行耗时'))
+  return `<section class="panel case-list" id="${key}">
     <div class="section-head">
-      <h2>${t('Standard library imports and initialization','标准库包导入与初始化')}</h2>
-      <div class="links"><a href="${home}&amp;workload=stdlib#trends">${t('View trends','查看趋势')} ↗</a><a href="api/stdlib.csv">stdlib.csv ↓</a></div>
+      <h2>${title}</h2>
+      <div class="links"><a href="${home}&amp;workload=${key}#trends">${t('View trends','查看趋势')} ↗</a><a href="api/${csv}">${csv} ↓</a></div>
     </div>
-    <p class="note">${t('Each public js/wasm package is imported on its own. The SDK runs an empty main to check initialization. This does not test the full API.',
-      '分别空导入每个公开的 js/wasm 标准库包，运行空的 main 检查初始化。通过此项不代表支持该包的全部 API。')}</p>
-    <p class="meta">${s.passed} ${states.PASS} · ${s.unavailable} ${states.UNAVAILABLE} · ${s.failed} ${states.FAIL}</p>
+    <p class="note">${note}</p>
+    <p class="meta">${summary.passed} ${reasons.PASS} · ${skipped} ${library ? reasons.UNAVAILABLE : t('Excluded','排除')} · ${failed} ${reasons.FAIL}</p>
     <details>
-      <summary>${t('Package results','包明细')} (${s.total})</summary>
+      <summary>${library ? t('Package results','包明细') : t('Case results','用例明细')} (${items.length})</summary>
       <div class="filters">
-        <input id="pkg-name" type="search" placeholder="${prompt}" aria-label="${prompt}">
-        <select id="pkg-state" aria-label="${t('Status','状态')}">
+        <input type="search" placeholder="${prompt}" aria-label="${prompt}">
+        <select aria-label="${t('Status','状态')}">
           <option value="">${t('All statuses','全部状态')}</option>
-          ${Object.entries(states).map(([v,label])=>`<option value="${v}">${label}</option>`).join('')}
+          ${states.map(v=>`<option value="${esc(v)}">${esc(label(v))}</option>`).join('')}
         </select>
-        <span id="pkg-count" class="note" role="status"></span>
+        <span class="note" role="status"></span>
       </div>
-      ${table([t('Package','包名'),t('Status','状态'),'Wasm',t('Run time','运行耗时')],rows)}
+      ${table(columns,[])}
     </details>
   </section>`
 }
-function filterLibrary(items) {
-  const input = $('pkg-name'), state = $('pkg-state')
-  const rows = $('stdlib').querySelectorAll('tbody tr')
+
+function filterCases(key,items) {
+  const panel = $(key)
+  const input = panel.querySelector('input'), state = panel.querySelector('select')
+  const body = panel.querySelector('tbody'), details = panel.querySelector('details')
+  const name = p=>p.name ?? p.package
+  const rows = items.map(p=>{
+    const cls = p.result==='PASS' ? '' : excluded.has(p.result) ? 'absent' : 'fail'
+    const cells = [esc(name(p)),`<span class="tag ${cls}">${esc(reasons[p.result] ?? p.result)}</span>`,bytes(p.bytes)]
+    if (key!=='compile') cells.push(duration(p.runMs))
+    return `<tr>${cells.map(v=>`<td>${v}</td>`).join('')}</tr>`
+  })
   function filter() {
     const query = input.value.trim().toLowerCase()
-    let count = 0
-    rows.forEach((row,i)=>{
-      const p = items[i]
-      row.hidden = !p.package.includes(query) || (state.value!=='' && state.value!==p.result)
-      if (!row.hidden) count++
-    })
-    $('pkg-count').textContent = count ? count + ' / ' + items.length : t('No matches','无匹配的包')
+    const matches = rows.filter((_,i)=>name(items[i]).toLowerCase().includes(query) &&
+      (!state.value || state.value===items[i].result))
+    body.innerHTML = matches.join('')
+    panel.querySelector('.scroll').scrollTop = 0
+    panel.querySelector('[role="status"]').textContent = matches.length ?
+      matches.length+' / '+items.length : t('No matches','无匹配结果')
   }
   input.oninput = state.onchange = filter
-  filter()
+  details.ontoggle = ()=>{ if (details.open) filter() }
+  if (location.hash==='#'+key) details.open = true
+  document.querySelector(`.stats a[href="#${key}"]`).onclick = ()=>{ details.open = true }
 }
 
 function runLink(source) {
@@ -120,20 +129,20 @@ function runLink(source) {
 }
 const utc = source => esc((source.committedAt || source.date).slice(0,16).replace('T',' '))
 async function overview() {
-  const history = await data('history')
-  const [m,prev] = history
+  const [history,cases] = await Promise.all([data('history'),data('cases')])
+  const [m] = history
+  if (cases.sha!==m.sha) throw new Error(t('Report update in progress. Refresh to retry.','报告正在更新，请刷新页面。'))
+  if (m.stdlib) cases.stdlib = m.stdlib.items
+  const visible = suites.filter(([key])=>cases[key])
   const source = m.source
   const cv = source.coverage
   const coverage = cv ? `<span>${t('Go statement coverage','Go 语句覆盖率')} ${(cv.covered/cv.total*100).toFixed(1)}%</span>` : ''
-  const label = [t('Single-file runs','单文件运行'),t('Compile only','仅编译'),t('Library examples','标准库示例')]
-  const cards = [m.run,m.compile,m.examples].map((s,i) =>
-    stat(label[i],s.passed,'/ '+s.eligible, (s.passed/s.eligible*100).toFixed(s.passed===s.eligible?0:1)+'% '+t('passed','通过'), s.passed/s.eligible))
-  if (m.stdlib) {
-    const s = m.stdlib
-    cards.push(stat(`<a href="#stdlib">${t('Library imports and init','标准库包导入与初始化')}</a>`,s.passed,'/ '+s.total,
-      (s.passed/s.total*100).toFixed(1)+'% '+t('passed','通过'),s.passed/s.total))
-  }
-  const runs = m.run
+  const cards = visible.map(([key,label])=>{
+    const s = m[key], total = s.eligible ?? s.total
+    const name = key==='stdlib' ? t('Library imports and init','标准库包导入与初始化') : label
+    return stat(`<a href="#${key}">${name}</a>`,s.passed,'/ '+total,
+      (s.passed/total*100).toFixed(s.passed===total?0:1)+'% '+t('passed','通过'),s.passed/total)
+  })
   const historyRows = history.map(r=>[revision(r.sha), utc(r.source), esc(r.source.platform),runLink(r.source),
     r.run.passed+'/'+r.run.eligible, r.stdlib ? r.stdlib.passed+'/'+r.stdlib.total : '—',
     `<a href="${home}&amp;range=all&amp;commit=${r.sha}#trends">${bytes(r.run.medianBytes)}</a>`,
@@ -143,33 +152,15 @@ async function overview() {
     `<span>go2wasm ${revision(m.sha)}</span><span>${esc(source.platform)}</span><span>${utc(source)} UTC</span>${runLink(source)}${coverage}`) +
     `<div class="stats${m.stdlib?" with-library":""}">${cards.join('')}</div>
     <section id="trends" class="panel"></section>
-    <section class="panel metrics" id="sizes">
-      <div class="section-head"><div><h2>${t('Wasm size distribution','Wasm 体积分布')}</h2>
-        <p>${t('Raw bytes of passing single-file runs, grouped by module size.','按模块大小分组，统计通过的单文件运行用例。')}</p></div>
-        <div class="links"><a href="api/testdir.csv">testdir.csv ↓</a><a href="api/examples.csv">examples.csv ↓</a></div></div>
-      <div class="big">${kib(runs.medianBytes)} <small>${t('median','中位数')}</small></div>
-      <p class="note">${t('Range','范围')} ${kib(runs.minBytes)} – ${kib(runs.maxBytes)} · ${runs.passed} ${t('modules','个模块')}</p>
-      <div id="chart"></div>
-    </section>
-    ${libraryPanel(m.stdlib)}
-    <section class="panel"><div class="section-head"><div><h2>${t('Open-source packages','开源包实测')}</h2>
-      <p>${t('Each wrapper checks a native result, then runs Check in saved Wasm.','先校验原生结果，再从保存的 Wasm 调用 Check 核对输出。')}</p></div>
-      <div class="links"><a href="${bench}/tree/main/packages">${t('Wrappers','封装源码')} ↗</a><a href="api/packages.json">JSON ↓</a></div></div>
-      ${table([t('Package','开源包'),t('Version','版本'),'Wasm','gzip',t('Change','变化'),t('Run time','运行耗时'),t('Status','状态')],packageRows(m.packages.items,prev?.packages.items))}
-      <p class="details note">${t('Includes the wrapper and linked runtime. Change compares raw bytes with the previous archived compiler for the same package version.','体积含封装代码和运行时。变化量比较当前和上一份归档中相同包版本的 Wasm 字节数。')}</p>
-    </section>
+    ${visible.map(s=>casePanel(s,m[s[0]],cases[s[0]])).join('')}
     <section class="panel"><div class="section-head"><h2>${t('Compiler history','编译器历史')}</h2><a href="api/history.json">JSON ↓</a></div>
       ${table([t('Commit','提交'),t('Date (UTC)','时间 (UTC)'),t('Platform','平台'),'CI',t('Runs passed','运行通过'),t('Library imports and init','标准库导入与初始化'),t('Wasm P50','运行用例体积 P50'),t('Run P50','运行耗时 P50'),t('Compile-only P50','仅编译体积 P50'),t('Examples P50','示例体积 P50'),t('Reports','报告')],historyRows)}
       <div class="details note">${t('P50 is the median among successful measurements. The sample excludes programs rejected by js/wasm build constraints. Matching output does not guarantee complete Go compatibility.','P50 为对应指标在通过项中的中位数。样本按 js/wasm 构建条件筛选，输出一致不代表完整支持 Go。')}
       <a href="${docs}compatibility.html">${t('Scope and limits','范围与限制')} ↗</a></div>
     </section>`
-  if (m.stdlib) filterLibrary(m.stdlib.items)
+  for (const [key] of visible) filterCases(key,cases[key])
   const { trends } = await import('./trends.js')
   trends($('trends'), history, {t, esc, revision, duration, utc, bench})
-  const bins = ['< 1','1–16','16–64','64–128','128–256','256–512','≥ 512']
-  const max = Math.max(1,...m.runBins)
-  $('chart').innerHTML = `<div class="plot">${m.runBins.map(n=>`<div class="col">${n}<i style="height:${n/max*117}px"></i></div>`).join('')}</div>
-    <div class="ticks">${bins.map(b=>`<span>${esc(b)}<br>KiB</span>`).join('')}</div>`
 }
 
 async function gamePage() {
@@ -218,7 +209,7 @@ async function gamePage() {
 }
 try {
   await (games ? gamePage() : overview())
-  if (['#trends','#sizes','#stdlib'].includes(location.hash)) $(location.hash.slice(1))?.scrollIntoView()
+  if (['#trends','#run','#compile','#examples','#stdlib'].includes(location.hash)) $(location.hash.slice(1))?.scrollIntoView()
 } catch (error) {
   root.textContent = t('Could not load this report. Reload the page.','报告加载失败，请刷新重试。')
   console.error(error)

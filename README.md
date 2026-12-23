@@ -23,7 +23,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 ## Trends by commit
 
-The [charts](https://go-wyvern.github.io/go2wasm-bench/?lang=en#trends) track go2wasm commits. Choose Go single-file runs, standard library examples, [package initialization](https://go-wyvern.github.io/go2wasm-bench/?lang=en&workload=stdlib#trends) or [an individual package](https://go-wyvern.github.io/go2wasm-bench/?lang=en&workload=pkg-snappy#trends). Point at a commit or use the arrow buttons to inspect both measurements. The short SHA links to the source change.
+The [charts](https://go-wyvern.github.io/go2wasm-bench/?lang=en#trends) track go2wasm commits. Choose single-file runs, compile-only cases, standard library examples or [package initialization](https://go-wyvern.github.io/go2wasm-bench/?lang=en&workload=stdlib#trends). Select a commit or use the arrow buttons to inspect the measurements. Compile-only cases have a size trend only. The short SHA links to the source change.
 
 - Size is the raw Wasm byte count. One KiB is 1024 bytes.
 - The timer surrounds `Engine.Call`. It includes Wasm loading, engine compilation, instantiation, initialization and execution. It excludes Go source compilation, CLI startup, reading the module file and checking the result.
@@ -45,7 +45,7 @@ Changing the timing scope updates the overview, sort order, game table and chart
 
 The [SPX workflow](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml) runs only [locally qualified Favorites](data/game-reviews/README.md) on GitHub-hosted Linux runners for each commit on the first-parent history of `go2wasm/main`. New runs use 60 Hz. The history view retains earlier 30 Hz readings. Both engines for a given game share one runner and use the original 480 × 360 canvas. The report times WebGL draws (FPS) and completed SPX updates (UPS) separately. UPS divided by the replay rate gives simulated seconds per wall second. Chrome uses software WebGL. The [history view](https://go-wyvern.github.io/go2wasm-bench/games.html?env=runner&game=30746682#game-history) uses GitHub Actions measurements only.
 
-[Local Chrome](https://go-wyvern.github.io/go2wasm-bench/games.html?env=local#comparison) shows measurements by compiler commit with separate overview, game and comparison charts. Both environments show Prepare, Compile and median FPS. Each engine takes the median of three trials per game, then the median across paired games. Earlier multi-version samples remain available with per-game revisions. They stay outside both commit histories.
+[Local Chrome](https://go-wyvern.github.io/go2wasm-bench/games.html?env=local#comparison) shows measurements by compiler commit with overview and per-game charts. Both environments show Prepare, Compile and median FPS. Each engine takes the median of three trials per game, then the median across paired games. Earlier multi-version samples remain available with per-game revisions. They stay outside both commit histories.
 
 Use `python3 scripts/local-chrome.py` to [measure the latest archived compiler and publish](games/README.md#local-chrome) or pass a compiler SHA. The script rejects a second submission for the same compiler. It leaves the Runner archive and playable modules unchanged.
 

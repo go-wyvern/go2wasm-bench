@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
 import { atReplayRate, localHistory, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory, fpsTarget, pairedMetric, suiteMeasurements } from '../../site/games.js'
-import { compareGame } from '../../site/compare-games.js'
 import { gameNames } from '../../site/game-names.js'
 import { monitorFrames } from '../player/fps.js'
 
@@ -442,20 +441,7 @@ test('suite trends retain paired FPS medians, independent medians, zeros and cov
   assert.equal(suitePoint(report,rows,['2'],middle,'replay').wasmHits,null)
 })
 
-test('per-game differences keep both engine gaps separate from compiler changes', () => {
-  const row = (wasmFps,ixgoFps)=>({wasmFps,ixgoFps})
-  const a = row(42.11,43.04)
-  const check = (b,same=false)=>compareGame('329220332',a,b,'Fps',1,same)
-  const r = check(row(52.51,47.45))
-  assert.equal(r.group,'overtook')
-  assert.equal(r.b.gap.toFixed(2),'5.06')
-  assert.equal(r.a.gap.toFixed(2),'-0.93')
-  assert.equal(r.change.toFixed(2),'10.40')
-  assert.equal(check(row(43,45)).group,'improved')
-  assert.equal(check(row(43,null)).group,'missing')
-  assert.equal(check(row(42.11,43.04),true).change,null)
-  assert.equal(check(row(42,42)).group,'tied')
-  assert.equal(compareGame('257',{wasmMs:20,ixgoMs:15},{wasmMs:8,ixgoMs:12},'Ms',-1,false).group,'overtook')
+test('every Favorite has English and Chinese names', () => {
   const ids = readFileSync(new URL('../../corpus/manifest.csv',import.meta.url),'utf8')
     .trim().split(/\r?\n/).map(row=>row.split(',')).filter(row=>row[1]==='favorite').map(row=>row[0])
   for (const id of ids) assert.ok(gameNames[id]?.[0] && gameNames[id][1],id)

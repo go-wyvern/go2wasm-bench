@@ -1,4 +1,3 @@
-import { renderComparison } from './compare-games.js'
 import { gameNames } from './game-names.js'
 
 // Normalize once so the overview, ordering and table use identical samples.
@@ -339,7 +338,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
   if (hz) chosen.set('hz',hz)
   if (!complete && workload!=='auto') chosen.set('workload',workload)
   if (available.has(requested)) chosen.set('env',env)
-  for (const key of ['game','from','to','metric','view']) if (pick.has(key)) chosen.set(key,pick.get(key))
+  for (const key of ['game','from','to','view']) if (pick.has(key)) chosen.set(key,pick.get(key))
   if (mixed && snapshot.history?.length) chosen.set('legacy','1')
   const pairPicker = prefix=>`
     <label>A · ${t('Baseline','基准提交')}<select id="${prefix}-from" disabled></select></label>
@@ -392,7 +391,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     `<span>go2wasm ${revision(report.go2wasm)}</span><span>ixgo ${esc(compile?.ixgo ?? report.ixgo)}</span><span>SPX Web ${esc(report.spx)}</span>${benchSource}${spxSource}<span>${esc(report.go)}</span>${compile ? `<span>${esc(compile.browser)}${compile.headless ? t(' (headless)','（无头模式）') : ''} · Web Worker</span>` : ''}${runLink(report)}`)) +
     `<section class="panel" id="comparison">
       <div class="section-head"><h2>${t('Engine comparison','引擎对比')}</h2>${envPicker('environment')} ${workloadPicker('workload')} ${ratePicker('hz')}
-        <div class="links"><a href="#suite-history">${t('Suite history','总览趋势')} ↓</a><a href="#game-deltas">${t('Changes by game','各游戏变化对比')} ↓</a><a href="#game-history">${title} ↓</a>${alternate}<a href="${dataFile}">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>
+        <div class="links"><a href="#suite-history">${t('Suite history','总览趋势')} ↓</a><a href="#game-history">${title} ↓</a>${alternate}<a href="${dataFile}">JSON ↓</a><a href="${bench}/tree/main/games">${t('Methodology','测试方法')} ↗</a></div>
       </div>
       ${pending.length ? `<p class="note" id="replay-pending"><span class="tag fail">${t('Replay pending · play unavailable','回放待核验 · 暂停试玩')}</span> ${pending.join(' · ')}</p>` : ''}
       <div class="compare" id="hosts">
@@ -445,7 +444,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <p class="note suite-note" id="suite-context"></p>
       <div id="suite-timings"></div>
       <div id="suite-plots" class="commit-plots"></div>
-      <div class="links"><a href="#game-deltas">${t('Compare all games','查看各游戏变化')} ↓</a><a href="#game-history">${title} ↓</a></div>
+      <div class="links"><a href="#game-history">${title} ↓</a></div>
     </section>
     <section class="panel" id="game-history" tabindex="-1">
       <div class="section-head"><h2>${title}</h2>${envPicker('history-environment')} ${modePicker('history-build-mode')} ${workloadPicker('history-workload')} ${ratePicker('history-hz')}
@@ -471,14 +470,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
       <p class="note details">${t('Charts run from oldest to newest. Click a point to select B. Missing data and changes in timing protocol break the line.',
         '提交从旧到新排列。点击图表可设置 B，缺测或计时口径变化时曲线断开。')}</p>
     </section>
-    ${resultsPanel}
-    <section class="panel" id="game-deltas" tabindex="-1">
-      <div class="section-head"><h2>${t('Changes by game','各游戏变化对比')}</h2>
-        ${envPicker('delta-environment')} ${modePicker('delta-build-mode')} ${workloadPicker('delta-workload')} ${ratePicker('delta-hz')}
-      </div>
-      <div class="history-options paired-selects delta-commits">${pairPicker('delta')}</div>
-      <div id="delta-content"></div>
-    </section>`
+    ${resultsPanel}`
 
   const search = $('search'), sort = $('sort'), fpsFilter = $('fps-filter')
   for (const control of document.querySelectorAll('[data-env],[data-workload],[data-hz]')) {
@@ -499,7 +491,7 @@ export async function renderGames(latest, { $, root, lang, t, intro, revision, e
     }
   }
   const mode = $('history-build-mode')
-  const controls = [mode,$('suite-build-mode'),$('delta-build-mode')]
+  const controls = [mode,$('suite-build-mode')]
   search.value = pick.get('id') || ''
   if (Object.hasOwn(options,pick.get('sort'))) sort.value = pick.get('sort')
   if (Object.hasOwn(fpsFilters,pick.get('fps'))) fpsFilter.value = pick.get('fps')
@@ -789,7 +781,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       }
     }
   }
-  const sections = [['history','#game-history'], ['suite','#suite-history'], ['delta','#game-deltas']]
+  const sections = [['history','#game-history'], ['suite','#suite-history']]
   const suiteView = $('suite-view')
   if (chosen.get('view')==='heap') chosen.delete('view')
   const groups = [...new Set([...rows[last].values()].map(g=>g.input))]
@@ -834,21 +826,6 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
     const measurements = rows.map(group=>suiteMeasurements(group,roster,median,input))
     $('suite-timings').innerHTML = timingHistory(archive,measurements,null,{t,revision,table,runLink})
     paint($('suite-plots'),'suite',overview,suitePoints,inputs[input])
-    renderComparison($('delta-content'), {
-      a:rows[from.selectedIndex], b:rows[to.selectedIndex], roster, from:from.value, to:to.value,
-      lang,t,esc,names:gameNames,metric:chosen.get('metric') || 'fps',
-      onMetric(metric) {
-        if (metric==='fps') chosen.delete('metric')
-        else chosen.set('metric',metric)
-        share('#game-deltas')
-      },
-      onGame(id) {
-        selection.value=id
-        selection.dispatchEvent(new Event('change'))
-        $('game-history').focus({preventScroll:true})
-        $('game-history').scrollIntoView()
-      }
-    })
   }
   suiteView.onchange = ()=>{
     if (suiteView.value==='engines') chosen.delete('view')
@@ -970,7 +947,7 @@ function gameHistory(current, { $, lang, t, esc, revision, issue, selection, cho
       drawCharts('suite',overview,suitePoints)
     }
   }).observe(plots)
-  if (['#comparison','#game-history','#games','#suite-history','#game-deltas'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView()
+  if (['#comparison','#game-history','#games','#suite-history'].includes(location.hash)) $(location.hash.slice(1)).scrollIntoView()
 }
 
 function inputName(input,t) {

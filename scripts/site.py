@@ -303,6 +303,29 @@ def game_history():
                                           r.get("runtimeConfig", {}).get("runId", 0)))
 
 
+def case_lists(folder, summary):
+    """Keep case details in the latest report only, outside the commit series."""
+    cases = {key: [] for key in ("run", "compile", "examples")}
+    for name in ("testdir.csv", "examples.csv"):
+        with (folder / name).open(encoding="utf-8", newline="") as stream:
+            for row in csv.DictReader(stream):
+                key = row.get("recipe", "examples")
+                label = row["package"] + "." + row["example"] if key == "examples" else row["file"]
+                item = dict(name=label, result=row["result"])
+                if row["wasm_bytes"]:
+                    item["bytes"] = int(row["wasm_bytes"])
+                if row.get("run_ns"):
+                    item["runMs"] = int(row["run_ns"]) / 1_000_000
+                cases[key].append(item)
+    for key, rows in cases.items():
+        total = summary[key]
+        passed = sum(r["result"] == "PASS" for r in rows)
+        eligible = sum(r["result"] not in ("BUILD", "NO_OUTPUT", "NO_PLAY") for r in rows)
+        if (len(rows), eligible, passed) != (total["total"], total["eligible"], total["passed"]):
+            raise ValueError("case list and summary differ for " + key)
+    return dict(sha=summary["sha"], **cases)
+
+
 def main():
     games = [public_games(g) for g in game_history()]
     shutil.copytree(ROOT / "site", SITE, dirs_exist_ok=True)
@@ -323,6 +346,7 @@ def main():
     history.sort(key=lambda r: r["source"].get("committedAt", r["source"]["date"]), reverse=True)
     latest = history[0]
     folder = ROOT / "reports" / latest["sha"]
+    write("cases.json", case_lists(folder, latest))
     for name in ["testdir.csv", "examples.csv"]:
         shutil.copyfile(folder / name, API / name)
     if "examplesExtra" in latest:

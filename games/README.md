@@ -33,8 +33,6 @@ Each engine runs each game three times at 60 Hz, with a fresh browser for each p
 
 [Suite history](https://go-wyvern.github.io/go2wasm-bench/games.html?env=runner#suite-history) compares the currently published games across compatible paired Host measurements. The charts show Host size, median browser build time, replay FPS and total Guest bytes divided by generated Go bytes. Per-game charts show Guest size in place of Host size. Historical measurements from the scene adapter remain in the archive.
 
-[Changes by game](https://go-wyvern.github.io/go2wasm-bench/games.html?env=runner#game-deltas) shares selections A and B with the charts. The top line shows B and the muted line shows A. The gap is go2wasm minus ixgo at the same commit. Change is go2wasm at B minus go2wasm at A. Groups and differences use unrounded measurements. Green means faster, so a negative build-time difference is green. Game names are short labels for the numeric project IDs.
-
 The native player reads cumulative counters at the first and last accepted draws. It divides changes in allocations, allocated bytes and pause time by the number of draw intervals. The collection count and total pause time cover the entire measured window. The clock brackets actual collections in the shared host and guest heap, including handle sweeping. It excludes the browser's own JavaScript GC and disposable compilation Worker. The stock ixgo host does not expose comparable counters.
 
 The [compiler workflow](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml) calls a [pinned workflow](../.github/workflows/spx.yml) for every mainline revision in each push. A manual run measures the selected main revision again. No local build or persistent runner is needed.

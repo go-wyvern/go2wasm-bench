@@ -24,7 +24,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 ## 按提交查看趋势
 
-[提交趋势](https://go-wyvern.github.io/go2wasm-bench/?lang=zh#trends)以 go2wasm 的提交为横轴。可切换 Go 单文件运行、标准库示例、[标准库包导入与初始化](https://go-wyvern.github.io/go2wasm-bench/?lang=zh&workload=stdlib#trends)或[具体的开源包](https://go-wyvern.github.io/go2wasm-bench/?lang=zh&workload=pkg-snappy#trends)。点选图中位置或使用左右箭头，两张图会同步显示对应提交。点击下方短 SHA 可查看源码变更。
+[提交趋势](https://go-wyvern.github.io/go2wasm-bench/?lang=zh#trends)以 go2wasm 的提交为横轴。可切换 Go 单文件运行、仅编译、标准库示例和[标准库包导入与初始化](https://go-wyvern.github.io/go2wasm-bench/?lang=zh&workload=stdlib#trends)。点击图中位置或使用左右箭头查看对应提交。仅编译用例只显示体积趋势。点击下方短 SHA 可查看源码变更。
 
 - 体积按未压缩 Wasm 字节数统计，1 KiB 等于 1024 字节。
 - 计时从调用 `Engine.Call` 到返回。它包含 Wasm 的加载、引擎编译、实例化、初始化和执行，不含 Go 源码编译、启动 CLI、读取模块文件或核对输出。它反映一次完整调用的耗时。
@@ -46,7 +46,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 [SPX 工作流](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml)在 GitHub 托管的 Linux Runner 上测试全部 54 款游戏。一次推送包含多个提交时，按 `go2wasm/main` 的第一父提交链逐个测试。新测试只运行 60 Hz 回放。历史页仍可查看早期的 30 Hz 数据。同一游戏的两套后端在同一台 Runner 上依次运行，Chrome 使用软件 WebGL，画布保持 480 × 360。绘制 FPS 计入向画布提交的帧，逻辑 UPS 单独统计每秒完成的 SPX 更新次数。UPS 除以回放频率，得到每秒实际推进的模拟秒数。[历史页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&env=runner&game=30746682#game-history)将 Runner 数据与旧的本地 Chrome 数据分开展示。
 
-[本地 Chrome](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&env=local#comparison) 和 GitHub Runner 分别展示总览、各游戏变化对比及单游戏历史。两种环境都单列准备时间和纯编译时间。总览 FPS 先按游戏取三轮中位数，再按引擎对所有配对游戏取中位数。早期跨版本实测保留各款对应的版本，独立于两组提交趋势。
+[本地 Chrome](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&env=local#comparison) 和 GitHub Runner 分别展示总览趋势和单游戏历史。两种环境都单列准备时间和纯编译时间。总览 FPS 先按游戏取三轮中位数，再按引擎对所有配对游戏取中位数。早期跨版本实测保留各款对应的版本，独立于两组提交趋势。
 
 在 bench 仓库运行 `python3 scripts/local-chrome.py` 可[测试最新已归档的编译器并上传结果](games/README.md#local-chrome)，也可以在命令末尾指定编译器提交。已测过的提交会报错。上传只新增本地 Chrome 数据，保留 Runner 的归档和播放器文件。
 

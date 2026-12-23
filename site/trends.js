@@ -2,16 +2,14 @@
 export function trends(panel, history, {t, esc, revision, duration, utc, bench}) {
   const byId = id => panel.querySelector('#'+id)
   const params = new URL(location.href)
-  const packages = [...new Set(history.flatMap(r => r.packages.items.map(p => p.name)))].sort()
   const choices = new Map([
     ['run', t('Go single-file runs','Go 单文件运行')],
+    ['compile', t('Compile only','仅编译')],
     ['examples', t('Standard library examples','标准库示例')],
     ['stdlib', t('Library imports and initialization','标准库包导入与初始化')],
-    ...packages.map(name => ['pkg-'+name, name]),
   ])
   const subjects = [...choices].map(([key,name]) =>
-    (key==='pkg-'+packages[0] ? `<optgroup label="${t('Open-source packages','开源包')}">` : '') +
-    `<option value="${esc(key)}">${esc(name)}</option>`).join('') + (packages.length ? '</optgroup>' : '')
+    `<option value="${esc(key)}">${esc(name)}</option>`).join('')
   const sizeLabel = t('Wasm size','Wasm 体积')
   const timeLabel = t('Run time','运行耗时')
   const missing = t('No measurement','未采集')
@@ -46,10 +44,6 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
   if (['12','30','all'].includes(params.searchParams.get('range'))) range.value = params.searchParams.get('range')
   let points, selected, focus
   function read(report) {
-    if (subject.value.startsWith('pkg-')) {
-      const p = report.packages.items.find(p => 'pkg-'+p.name === subject.value)
-      return {report, size:p?.bytes, time:p?.result==='pass' ? p.runMs : null, version:p?.version}
-    }
     const s = report[subject.value]
     if (!s) return {report}
     return {report, size:s.medianBytes, time:s.medianRunMs, count:s.passed, timed:s.timed ?? s.passed}
@@ -58,7 +52,7 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
     selected = i
     const p = points[i], r = p.report
     for (const update of focus) update(i)
-    const sample = p.version ? esc(p.version) : p.count == null ? '' :
+    const sample = p.count == null ? '' :
       p.count+' '+t('passed','项通过') + (p.time == null ? '' : ' · '+p.timed+' '+t('timed','项计时'))
     const replayId = subject.value==='stdlib' ? r.stdlib?.replayId : r.replayId
     const replay = replayId && p.time != null ?
@@ -105,7 +99,6 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
       const v = values[i]
       if (!Number.isFinite(v)) continue
       const join = i>0 && Number.isFinite(values[i-1]) &&
-        (!points[i].version || points[i].version===points[i-1].version) &&
         (isSize || points[i].report.source.platform===points[i-1].report.source.platform)
       line += (join ? 'L' : 'M') + x(i)+' '+y(v)+' '
       dots += `<circle cx="${x(i)}" cy="${y(v)}" r="3.5"><title>${points[i].report.sha.slice(0,7)} · ${format(v)}</title></circle>`
@@ -138,7 +131,8 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
   }
   function paint() {
     if (!panel.clientWidth) return
-    focus = [draw('size-chart','size',true), draw('time-chart','time',false)]
+    focus = [draw('size-chart','size',true)]
+    if (subject.value!=='compile') focus.push(draw('time-chart','time',false))
     select(selected)
   }
   function render() {
@@ -146,9 +140,12 @@ export function trends(panel, history, {t, esc, revision, duration, utc, bench})
     const sha = params.searchParams.get('commit')
     selected = points.findIndex(p => p.report.sha === sha)
     if (selected<0) selected = points.length-1
-    byId('method').textContent = (subject.value.startsWith('pkg-') ?
-      t('Raw module size and median of three Check calls after one warm-up. ',
-        '展示模块原始体积，Check 预热一次后测三次取中位数。') :
+    const sizeOnly = subject.value==='compile'
+    byId('time-chart').hidden = sizeOnly
+    panel.querySelector('.trend-pair').classList.toggle('single',sizeOnly)
+    byId('method').textContent = sizeOnly ?
+      t('Median Wasm size across passing compilations. These cases have no execution step.',
+        '统计编译通过用例的 Wasm 体积中位数。这组用例只编译，不执行。') : (
       subject.value==='stdlib' ?
       t('Medians across packages that passed a blank import and ran an empty main. ',
         '每个点取成功空导入并运行空 main 的标准库包的中位数。') :
