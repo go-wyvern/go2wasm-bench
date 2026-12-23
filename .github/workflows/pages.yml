@@ -19,8 +19,8 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # A Host change can require two full correctness replays per published game.
-    timeout-minutes: 60
+    # Checking both engines for all 54 games can take an hour before player verification and upload.
+    timeout-minutes: 120
     permissions:
       contents: write
     outputs:
