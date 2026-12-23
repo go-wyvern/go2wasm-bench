@@ -1,10 +1,12 @@
 import json
 from pathlib import Path
 import runpy
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-cases = runpy.run_path(str(ROOT / "scripts/site.py"))["case_lists"]
+site = runpy.run_path(str(ROOT / "scripts/site.py"))
+cases = site["case_lists"]
 
 
 class CaseListTests(unittest.TestCase):
@@ -20,3 +22,21 @@ class CaseListTests(unittest.TestCase):
         summary["run"]["passed"] -= 1
         with self.assertRaisesRegex(ValueError, "summary"):
             cases(folder, summary)
+
+    def test_overview_and_games_version_shared_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "output"
+            source = Path(tmp) / "source"
+            source.mkdir()
+            for page in ("index.html", "games.html"):
+                (source / page).write_text((ROOT / "site" / page).read_text())
+            (source / "trends.js").write_text("a")
+            site["copy_site"](source, output)
+            before = (output / "index.html").read_text()
+            for page in ("index.html", "games.html"):
+                html = (output / page).read_text()
+                self.assertIn('bench.js?v=', html)
+                self.assertIn('bench.css?v=', html)
+            (source / "trends.js").write_text("b")
+            site["copy_site"](source, output)
+            self.assertNotEqual(before, (output / "index.html").read_text())

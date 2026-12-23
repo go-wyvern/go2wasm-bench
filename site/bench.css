@@ -32,7 +32,14 @@ p,.note{color:var(--mid)}
 .stats.with-library{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1040px){.stats.with-library{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:660px){.stats.with-library{grid-template-columns:1fr}}
-.case-list summary{font-size:15px;color:var(--blue);font-weight:550;cursor:pointer;width:fit-content;padding-top:16px}
+.stats a.stat{display:block;color:var(--ink)}
+.stats a.stat:hover,.stats a.stat[aria-current]{text-decoration:none;border-color:var(--blue)}
+.stats a.stat[aria-current]{background:var(--paper);box-shadow:0 0 0 1px var(--blue)}
+.stats a.stat[aria-current] h3{color:var(--blue)}
+.case-action{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--mid)}
+.case-action span:last-child{color:var(--blue);font-weight:600}
+.case-list[hidden]{display:none}
+@media(max-width:660px){.stats a.stat{display:grid}.case-action{justify-content:start;gap:10px}}
 .case-list .filters{margin:18px 0;justify-content:flex-start}
 .case-list .scroll{max-height:400px}
 .tag.absent{background:var(--paper);color:var(--mid)}

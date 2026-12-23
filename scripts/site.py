@@ -1,7 +1,7 @@
 """Generate static JSON endpoints and the benchmark site for GitHub Pages."""
 import argparse
 import csv
-from bisect import bisect_right
+import hashlib
 import json
 import math
 import re
@@ -326,9 +326,25 @@ def case_lists(folder, summary):
     return dict(sha=summary["sha"], **cases)
 
 
+def copy_site(source, dest):
+    shutil.copytree(source, dest, dirs_exist_ok=True)
+    # Pages caches static assets independently of each HTML document.
+    digest = hashlib.sha256()
+    for asset in sorted(source.iterdir()):
+        if asset.suffix in (".css", ".js"):
+            digest.update(asset.name.encode())
+            digest.update(asset.read_bytes())
+    version = digest.hexdigest()[:12]
+    for page in ("index.html", "games.html"):
+        html = (source / page).read_text()
+        for asset in ("bench.js", "bench.css"):
+            html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
+        (dest / page).write_text(html)
+
+
 def main():
     games = [public_games(g) for g in game_history()]
-    shutil.copytree(ROOT / "site", SITE, dirs_exist_ok=True)
+    copy_site(ROOT / "site", SITE)
     API.mkdir(parents=True, exist_ok=True)
     history = []
     for path in (ROOT / "reports").iterdir():
@@ -336,12 +352,6 @@ def main():
             continue
         result = history_entry(path)
         result["source"] = json.loads((path / "run.json").read_text())
-        bins = [0]*7
-        with (path / "testdir.csv").open(newline="") as csv_file:
-            for row in csv.DictReader(csv_file):
-                if row["recipe"] == "run" and row["result"] == "PASS":
-                    bins[bisect_right([1,16,64,128,256,512], int(row["wasm_bytes"])/1024)] += 1
-        result["runBins"] = bins
         history.append(result)
     history.sort(key=lambda r: r["source"].get("committedAt", r["source"]["date"]), reverse=True)
     latest = history[0]

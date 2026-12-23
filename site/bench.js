@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id)
 const root = $('root')
 const url = new URL(location.href)
+const assets = new URL(import.meta.url).search
 const games = document.body.classList.contains('games-page')
 const lang = url.searchParams.get('lang') === 'zh' || (!url.searchParams.has('lang') && navigator.language.startsWith('zh')) ? 'zh' : 'en'
 const t = (en, zh) => lang === 'zh' ? zh : en
@@ -18,10 +19,6 @@ function median(values) {
   const a = values.filter(Number.isFinite).sort((a,b) => a-b)
   return a.length ? (a[(a.length-1)>>1] + a[a.length>>1])/2 : null
 }
-function stat(name, value, unit, note, ratio) {
-  const line = ratio == null ? '' : `<div class="progress"><i style="width:${100*ratio}%"></i></div>`
-  return `<div class="stat"><h3>${name}</h3><div class="big">${value} <small>${unit}</small></div><p class="note">${note}</p>${line}</div>`
-}
 function table(head, rows) {
   return `<div class="scroll" tabindex="0"><table><thead><tr>${head.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(row=>`<tr>${row.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
@@ -30,7 +27,7 @@ function revision(sha) {
   return `<a href="${compiler}/commit/${esc(sha)}">${esc(sha.slice(0,7))}</a>`
 }
 async function data(name) {
-  const res = await fetch('api/'+name+'.json')
+  const res = await fetch('api/'+name+'.json', {cache:'no-cache'})
   if (!res.ok) throw new Error(name + ' ' + res.status)
   return res.json()
 }
@@ -74,32 +71,29 @@ function casePanel([key,title,csv,note], summary, items) {
   const failed = items.length-summary.passed-skipped
   const columns = [field,t('Status','状态'),'Wasm']
   if (key!=='compile') columns.push(t('Run time','运行耗时'))
-  return `<section class="panel case-list" id="${key}">
+  return `<section class="panel case-list" id="${key}" hidden>
     <div class="section-head">
       <h2>${title}</h2>
       <div class="links"><a href="${home}&amp;workload=${key}#trends">${t('View trends','查看趋势')} ↗</a><a href="api/${csv}">${csv} ↓</a></div>
     </div>
     <p class="note">${note}</p>
     <p class="meta">${summary.passed} ${reasons.PASS} · ${skipped} ${library ? reasons.UNAVAILABLE : t('Excluded','排除')} · ${failed} ${reasons.FAIL}</p>
-    <details>
-      <summary>${library ? t('Package results','包明细') : t('Case results','用例明细')} (${items.length})</summary>
-      <div class="filters">
-        <input type="search" placeholder="${prompt}" aria-label="${prompt}">
-        <select aria-label="${t('Status','状态')}">
-          <option value="">${t('All statuses','全部状态')}</option>
-          ${states.map(v=>`<option value="${esc(v)}">${esc(label(v))}</option>`).join('')}
-        </select>
-        <span class="note" role="status"></span>
-      </div>
-      ${table(columns,[])}
-    </details>
+    <div class="filters">
+      <input type="search" placeholder="${prompt}" aria-label="${prompt}">
+      <select aria-label="${t('Status','状态')}">
+        <option value="">${t('All statuses','全部状态')}</option>
+        ${states.map(v=>`<option value="${esc(v)}">${esc(label(v))}</option>`).join('')}
+      </select>
+      <span class="note" role="status"></span>
+    </div>
+    ${table(columns,[])}
   </section>`
 }
 
 function filterCases(key,items) {
   const panel = $(key)
   const input = panel.querySelector('input'), state = panel.querySelector('select')
-  const body = panel.querySelector('tbody'), details = panel.querySelector('details')
+  const body = panel.querySelector('tbody')
   const name = p=>p.name ?? p.package
   const rows = items.map(p=>{
     const cls = p.result==='PASS' ? '' : excluded.has(p.result) ? 'absent' : 'fail'
@@ -117,9 +111,25 @@ function filterCases(key,items) {
       matches.length+' / '+items.length : t('No matches','无匹配结果')
   }
   input.oninput = state.onchange = filter
-  details.ontoggle = ()=>{ if (details.open) filter() }
-  if (location.hash==='#'+key) details.open = true
-  document.querySelector(`.stats a[href="#${key}"]`).onclick = ()=>{ details.open = true }
+  filter()
+}
+
+function selectSuite(suiteCases) {
+  const cards = document.querySelectorAll('.stats a')
+  const active = Array.from(cards).find(card=>card.hash===location.hash) || cards[0]
+  for (const card of cards) {
+    const panel = $(card.hash.slice(1))
+    panel.hidden = card!==active
+    if (panel.hidden) {
+      card.removeAttribute('aria-current')
+    } else {
+      card.setAttribute('aria-current','true')
+      if (!panel.dataset.ready) {
+        filterCases(panel.id, suiteCases[panel.id])
+        panel.dataset.ready = '1'
+      }
+    }
+  }
 }
 
 function runLink(source) {
@@ -140,8 +150,12 @@ async function overview() {
   const cards = visible.map(([key,label])=>{
     const s = m[key], total = s.eligible ?? s.total
     const name = key==='stdlib' ? t('Library imports and init','标准库包导入与初始化') : label
-    return stat(`<a href="#${key}">${name}</a>`,s.passed,'/ '+total,
-      (s.passed/total*100).toFixed(s.passed===total?0:1)+'% '+t('passed','通过'),s.passed/total)
+    const rate = 100 * s.passed / total
+    return `<a class="stat" href="#${key}" aria-controls="${key}">
+      <h3>${name}</h3><div class="big">${s.passed} <small>/ ${total}</small></div>
+      <div class="case-action"><span>${rate.toFixed(s.passed===total?0:1)}% ${t('passed','通过')}</span>
+        <span>${t('View cases','查看用例')} ↓</span></div>
+      <div class="progress"><i style="width:${rate}%"></i></div></a>`
   })
   const historyRows = history.map(r=>[revision(r.sha), utc(r.source), esc(r.source.platform),runLink(r.source),
     r.run.passed+'/'+r.run.eligible, r.stdlib ? r.stdlib.passed+'/'+r.stdlib.total : '—',
@@ -151,15 +165,21 @@ async function overview() {
   root.innerHTML = intro(t('Original Go programs compiled directly from SSA to WebAssembly.','从 Go SSA 直接生成 WebAssembly，对照 Go 官方用例的预期结果。'),
     `<span>go2wasm ${revision(m.sha)}</span><span>${esc(source.platform)}</span><span>${utc(source)} UTC</span>${runLink(source)}${coverage}`) +
     `<div class="stats${m.stdlib?" with-library":""}">${cards.join('')}</div>
-    <section id="trends" class="panel"></section>
     ${visible.map(s=>casePanel(s,m[s[0]],cases[s[0]])).join('')}
+    <section id="trends" class="panel"></section>
     <section class="panel"><div class="section-head"><h2>${t('Compiler history','编译器历史')}</h2><a href="api/history.json">JSON ↓</a></div>
       ${table([t('Commit','提交'),t('Date (UTC)','时间 (UTC)'),t('Platform','平台'),'CI',t('Runs passed','运行通过'),t('Library imports and init','标准库导入与初始化'),t('Wasm P50','运行用例体积 P50'),t('Run P50','运行耗时 P50'),t('Compile-only P50','仅编译体积 P50'),t('Examples P50','示例体积 P50'),t('Reports','报告')],historyRows)}
       <div class="details note">${t('P50 is the median among successful measurements. The sample excludes programs rejected by js/wasm build constraints. Matching output does not guarantee complete Go compatibility.','P50 为对应指标在通过项中的中位数。样本按 js/wasm 构建条件筛选，输出一致不代表完整支持 Go。')}
       <a href="${docs}compatibility.html">${t('Scope and limits','范围与限制')} ↗</a></div>
     </section>`
-  for (const [key] of visible) filterCases(key,cases[key])
-  const { trends } = await import('./trends.js')
+  selectSuite(cases)
+  window.addEventListener('hashchange', () => {
+    if (visible.some(([key])=>location.hash==='#'+key)) {
+      selectSuite(cases)
+      $(location.hash.slice(1)).scrollIntoView({block:'nearest'})
+    }
+  })
+  const { trends } = await import('./trends.js'+assets)
   trends($('trends'), history, {t, esc, revision, duration, utc, bench})
 }
 
@@ -204,7 +224,7 @@ async function gamePage() {
     }
     return
   }
-  const { renderGames } = await import('./games.js')
+  const { renderGames } = await import('./games.js'+assets)
   return renderGames(report, { $, root, lang, t, intro, revision, esc, median, duration, bytes, table, bench, docs })
 }
 try {
