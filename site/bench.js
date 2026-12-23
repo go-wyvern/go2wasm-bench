@@ -54,6 +54,13 @@ const suites = [
   ['stdlib', t('Standard library imports and initialization','标准库包导入与初始化'), 'stdlib.csv',
     t('Import each public js/wasm package separately and run an empty main to check initialization.','逐个空导入 js/wasm 公开包，运行空 main 检查初始化。')]
 ]
+// Use the tested release even when the upstream default branch moves.
+const goRelease = 'https://github.com/golang/go/'
+function sourceLink(item, label) {
+  const path = item.source ? 'blob/go1.26.0/'+item.source : 'tree/go1.26.0/src/'+item.package
+  return `<a class="go-source" href="${esc(goRelease+path)}" target="_blank" rel="noopener noreferrer"
+    title="${t('Go 1.26.0 source','Go 1.26.0 官方源码')}">${esc(label)}<span aria-hidden="true"> ↗</span></a>`
+}
 const reasons = {
   PASS:t('Passed','通过'), BUILD:t('Build constraint','构建条件排除'),
   NO_OUTPUT:t('No reference output','无预期输出'), NO_PLAY:t('No runnable example','无可运行示例'),
@@ -97,7 +104,7 @@ function filterCases(key,items) {
   const name = p=>p.name ?? p.package
   const rows = items.map(p=>{
     const cls = p.result==='PASS' ? '' : excluded.has(p.result) ? 'absent' : 'fail'
-    const cells = [esc(name(p)),`<span class="tag ${cls}">${esc(reasons[p.result] ?? p.result)}</span>`,bytes(p.bytes)]
+    const cells = [sourceLink(p,name(p)),`<span class="tag ${cls}">${esc(reasons[p.result] ?? p.result)}</span>`,bytes(p.bytes)]
     if (key!=='compile') cells.push(duration(p.runMs))
     return `<tr>${cells.map(v=>`<td>${v}</td>`).join('')}</tr>`
   })

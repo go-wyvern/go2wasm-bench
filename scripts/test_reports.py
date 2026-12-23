@@ -317,6 +317,8 @@ class Reports(unittest.TestCase):
             (root / "reports" / LEGACY.name).symlink_to(LEGACY, target_is_directory=True)
             folder = root / "data/runner-games"
             folder.mkdir(parents=True)
+            index = Path("data/go1.26.0-examples.csv")
+            (root / index).symlink_to(collect.ROOT.parent / index)
             baseline = root / "data/games.json"
             shutil.copyfile(collect.ROOT.parent / "data/games.json", baseline)
             local = json.loads(baseline.read_text())

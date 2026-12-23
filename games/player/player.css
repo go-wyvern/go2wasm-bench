@@ -19,7 +19,7 @@ button{padding:0}
 button:disabled{opacity:.45;cursor:default}
 a:hover,button:enabled:hover{color:var(--blue)}
 a:focus-visible,button:focus-visible,.switcher label:focus-within{outline:3px solid #5886fc;outline-offset:3px}
-svg:not(.landscape,#graph){width:1.22em;height:1.22em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg:not(#graph){width:1.22em;height:1.22em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .wrap{width:min(92vw,1152px);margin:auto}
 header{border-bottom:1px solid var(--line)}
 .top,nav,a,button,.heading,.switcher,.layout .row,h2,h3,.toolbar,.actions,footer,footer div{display:flex;align-items:center}
@@ -47,12 +47,14 @@ h1 svg{font-size:.45em;color:#667998}
 #player,aside{border-radius:18px;overflow:hidden;border:1px solid var(--line)}
 #player{background:#fff;min-width:0}
 #stage{position:relative;aspect-ratio:4/3;isolation:isolate;background:#0a1531}
-#screen,iframe,#cover,.landscape{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#screen,iframe,#cover,#gameCover{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 iframe{touch-action:none}
-#cover{background:#437eef}
+#cover{background:#101c3c}
+#gameCover{object-fit:cover;filter:brightness(.76)}
+#player[data-state=loading] #gameCover{filter:brightness(.45)}
 #player[data-state=playing] #cover{display:none}
 #player[data-state=paused] #cover{background:#0d19375e}
-#player[data-state=paused] .landscape{display:none}
+#player[data-state=paused] #gameCover{display:none}
 .launch{position:absolute;top:55%;left:0;right:0;transform:translateY(-50%);display:grid;justify-items:center;gap:14px}
 #startGameBtn{background:#fff;min-width:154px;padding:14px 28px;box-shadow:0 5px 18px #08255533;border-radius:40px;font-weight:650;justify-content:center;font-size:18px}
 #startGameBtn svg{color:var(--blue)}

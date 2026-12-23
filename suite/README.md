@@ -18,6 +18,10 @@ examples and the same 60 without output and two without standalone programs
 remain accounted for. A missing example or changed eligibility fails the survey.
 The `examples` job writes `examples.csv` for the existing historical series.
 
+Pages links each example to its definition in the official go1.26.0 tree.
+Run `python3 scripts/example_sources.py` from the repository root to refresh
+`data/go1.26.0-examples.csv` from the js/wasm test files for that toolchain.
+
 ## Additional examples
 
 `examples-extra` selects every example from the compiler's bundled public

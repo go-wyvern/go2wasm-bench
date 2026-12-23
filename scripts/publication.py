@@ -91,6 +91,41 @@ def identity(report, game):
                 engine=report["runtimeConfig"]["engine"]["sha256"], replay=game["replay"]["sha256"])
 
 
+def verification_keys(report):
+    """Bind replay and live-build checks to their inputs, independent of site and timing changes."""
+    cfg, source = report["runtimeConfig"], report["provenance"]
+    harness = (
+        "scripts/check_replay.py", "games/favorite.sha256", "games/scripts.sha256",
+        "games/browser/measure.cjs", "games/browser/replay.cjs", "games/browser/inputs.json",
+        "games/browser/fixed-replay.js", "games/session.py", "games/sources.py",
+        "games/webcompiler/verify.cjs", "games/player/compiler.worker.js",
+        "games/player/loader.js", "games/player/session.js", "games/player/original-host.js",
+    )
+    shared = {path: hashlib.sha256((ROOT / path).read_bytes()).hexdigest() for path in harness}
+    shared.update(viewport=cfg["viewport"], architecture=source["architecture"],
+                  spx=source["spxSHA"], ixgoSpx=source["ixgoSpxSHA"], files=source["artifactFiles"])
+    keys = {}
+    for game in report["games"]:
+        if not playable(report, game):
+            continue
+        inputs = [shared, identity(report, game), game["replay"]]
+        keys[game["id"]] = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+    return keys
+
+
+def verified_games(report, reviews):
+    """Reuse only successful deployments. Eligibility and current runtime errors still apply."""
+    path = reviews.parent / "verified-player.json"
+    if not path.exists():
+        return set()
+    record = read(path)
+    if (not re.fullmatch("[a-f0-9]{40}", record["compiler"])
+            or type(record["run"]) is not int or record["run"] <= 0):
+        raise ValueError("invalid player verification record")
+    return {key for key, digest in verification_keys(report).items()
+            if record["games"].get(key) == digest} & published_games(reviews)
+
+
 def reviewed(report, game, evidence, *, published=False, recheck=None):
     """Local evidence is a reviewed record, never inferred from real-time FPS."""
     if "monitoringFrom" in evidence:
@@ -197,7 +232,11 @@ def subset(report, ids):
 def plan(report, reviews):
     """Resolve downloads before staging. Pending games have no publication approval yet."""
     pending = []
+    verified = verified_games(report, reviews)
+
     def enqueue(_, game):
+        if game["id"] in verified:
+            return True
         pending.append(game["id"])
         return False
     ids, _ = select(report, reviews, recheck=enqueue)
@@ -259,11 +298,16 @@ def stage(site, reviews, work=None):
     report = read(api / "games.json")
     if report["go2wasm"] != read(api / "latest.json")["sha"]:
         raise ValueError("compiler and SPX reports differ")
-    recheck = None
-    if work is not None:
-        from functools import partial
+    verified = verified_games(report, reviews)
+
+    def recheck(report, game):
+        if game["id"] in verified:
+            return True
+        if work is None:
+            return False
         from check_replay import check
-        recheck = partial(check, work)
+        return check(work, report, game)
+
     ids, counts = select(report, reviews, recheck=recheck)
     current = dict(subset(report, ids), publication=counts)
     # Retain trends for admitted games. Never splice legacy worker times into
@@ -337,6 +381,7 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("plan").add_argument("output", type=Path)
     actions.add_parser("stage").add_argument("--work", type=Path)
+    actions.add_parser("checks", help="emit changed verification records for the staged player")
     actions.add_parser("install").add_argument("source", type=Path)
     check = actions.add_parser("check", help="check a local review against an archived compiler run")
     check.add_argument("compiler")
@@ -346,6 +391,10 @@ def main():
         write(args.output, plan(read(ROOT / "public/api/games.json"), REVIEWS))
     elif args.action == "stage":
         stage(ROOT / "public", REVIEWS, args.work)
+    elif args.action == "checks":
+        report = read(ROOT / "public/api/games.json")
+        if {g["id"] for g in report["games"]} - verified_games(report, REVIEWS):
+            print(json.dumps(verification_keys(report), separators=(",", ":")))
     elif args.action == "install":
         install(ROOT / "public", args.source)
     else:

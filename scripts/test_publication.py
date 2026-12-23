@@ -3,7 +3,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import check_replay
 import publication as pub
@@ -233,6 +233,45 @@ class PublicationTests(unittest.TestCase):
         pub.write(path, self.review)
         game["replay"]["sha256"] = "2"*64
         self.assertFalse(pub.select(self.report, self.reviews)[0])
+
+    def player_record(self):
+        pub.write(self.reviews / "1.json", self.review)
+        pub.write(self.root / "published-games.json", {"1": 104})
+        self.report["runtimeConfig"]["viewport"] = [480, 360]
+        self.report["provenance"].update(ixgoSpxSHA="b"*40, artifactFiles={"native.js": "a"*64})
+        self.games[0]["wasmSHA256"] = "9"*64  # changed since local admission
+        pub.write(self.root / "verified-player.json", dict(
+            compiler=self.compiler, run=105, games=pub.verification_keys(self.report)))
+
+    def test_page_only_changes_reuse_deployed_checks_without_launching_chrome(self):
+        self.player_record()
+        self.report["go2wasm"] = self.compiler = "4"*40
+        self.builds[0]["wasmMs"] = 90
+        with patch.object(check_replay, "check", side_effect=AssertionError("unexpected replay")):
+            self.assertEqual(pub.plan(self.report, self.reviews), dict(games=[{"id":"1"}], pending=[]))
+            result = self.render()
+            self.assertEqual(result["publication"]["published"], 1)
+            self.assertEqual(result["publication"]["belowTarget"], {"1": ["compile"]})
+            pub.stage(self.site, self.reviews, self.root)
+        # The same receipt cannot authorize a new game or hide a runtime failure.
+        self.assertEqual(pub.verified_games(self.report, self.reviews), {"1"})
+        self.games[0]["runtime"]["ixgo"]["status"] = "failed"
+        self.assertEqual(pub.plan(self.report, self.reviews)["games"], [])
+        self.games[0]["runtime"]["ixgo"]["status"] = "ok"
+        pub.write(self.reviews / "1.json", dict(self.review, replayMismatch=True))
+        self.assertEqual(pub.plan(self.report, self.reviews)["games"], [])
+
+    def test_changed_inputs_invalidate_deployed_checks(self):
+        self.player_record()
+        for obj, field in [(self.host, "sha256"), (self.report["hosts"]["ixgo"], "sha256"),
+                           (self.report["runtimeConfig"]["engine"], "sha256"),
+                           (self.report["runtimeConfig"], "viewport"),
+                           (self.report["provenance"]["artifactFiles"], "native.js"),
+                           (self.games[0], "goSHA256"), (self.games[0], "wasmSHA256")]:
+            with self.subTest(field), patch.dict(obj, {field: "8"*64}):
+                self.assertEqual(pub.plan(self.report, self.reviews)["pending"], ["1"])
+        self.games[0]["replay"]["sha256"] = "7"*64
+        self.assertEqual(pub.plan(self.report, self.reviews)["games"], [])
 
     def test_changed_binaries_need_a_fresh_paired_replay_only_after_publication(self):
         pub.write(self.reviews / "1.json", self.review)

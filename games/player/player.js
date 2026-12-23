@@ -464,6 +464,11 @@ function configure(data) {
     record.browser+' · '+scope+' · go2wasm '+(game.compilerSHA || record.go2wasm).slice(0,7)+status :
     t('No matching browser record yet.','暂无匹配的浏览器记录。'))
   $('compareHere').onclick = () => compareHere(data.liveCommit)
+  const cover = $('gameCover')
+  cover.hidden = true
+  cover.onload = () => { cover.hidden = false }
+  cover.onerror = () => { cover.hidden = true }
+  cover.src = '/go2wasm/assets/covers/'+encodeURIComponent(game.id)+'.jpg'
   $('gameID').textContent = '#'+game.id
   document.title = 'Favorite #'+game.id+' · go2wasm'
   $('position').textContent = (index+1)+' / '+games.length

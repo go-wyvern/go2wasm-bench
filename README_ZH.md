@@ -60,7 +60,7 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 主仓 CI 调用本仓库固定版本的[可复用工作流](.github/workflows/benchmark.yml)。四个任务在主仓当前提交上运行，返回 SHA、通过数和产物编号。主仓下载对应报告并核对 SHA，要求 946 个适用运行用例全部通过。标准库导入检查要求至少 67 个包通过，且已提供的包均能完成初始化。CI 报告保留 30 天。更新测试版本时，需同步更新主仓的 `uses` 和 `revision`。
 
-本站在发布、手动触发和每半小时检查一次主仓已完成的 main 推送与手动运行，验证 CSV 后按提交归档，不用 PR 的结果更新公开基线。用 `python3 scripts/site.py` 可在本地生成静态页面。官网与徽章可能晚于 CI 更新。用 `python3 -m unittest discover -s scripts` 可离线验证归档及覆盖率的统计规则。
+推送 bench 只用归档数据发布页面，跳过浏览器回放和游戏实时编译测试。产物、回放输入和验证代码都一致时复用成功部署的验证记录。变动后需重新验证才能发布。本站每半小时或手动触发时收集主仓已完成的 main 推送与手动运行结果，验证 CSV 后按提交归档，不用 PR 的结果更新公开基线。用 `python3 scripts/site.py` 可在本地生成静态页面。官网与徽章可能晚于 CI 更新。用 `python3 -m unittest discover -s scripts` 可离线验证归档及覆盖率的统计规则。
 
 [最新结果](https://go-wyvern.github.io/go2wasm-bench/api/latest.json) · [历史记录](https://go-wyvern.github.io/go2wasm-bench/api/history.json) · [运行与编译明细](https://go-wyvern.github.io/go2wasm-bench/api/testdir.csv) · [标准库示例](https://go-wyvern.github.io/go2wasm-bench/api/examples.csv) · [标准库包导入与初始化](https://go-wyvern.github.io/go2wasm-bench/api/stdlib.csv) · [开源包](https://go-wyvern.github.io/go2wasm-bench/api/packages.json) · [游戏](https://go-wyvern.github.io/go2wasm-bench/api/games.json)
 

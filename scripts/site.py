@@ -306,12 +306,19 @@ def game_history():
 def case_lists(folder, summary):
     """Keep case details in the latest report only, outside the commit series."""
     cases = {key: [] for key in ("run", "compile", "examples")}
+    # Go 1.26.0 js/wasm example functions, including examples without output.
+    with (ROOT / "data/go1.26.0-examples.csv").open(encoding="utf-8", newline="") as refs:
+        examples = {r["name"]: r["source"] for r in csv.DictReader(refs)}
     for name in ("testdir.csv", "examples.csv"):
         with (folder / name).open(encoding="utf-8", newline="") as stream:
             for row in csv.DictReader(stream):
                 key = row.get("recipe", "examples")
                 label = row["package"] + "." + row["example"] if key == "examples" else row["file"]
                 item = dict(name=label, result=row["result"])
+                if key == "examples":
+                    item["source"] = "src/" + row["package"] + "/" + examples[label]
+                else:
+                    item["source"] = "test/" + label
                 if row["wasm_bytes"]:
                     item["bytes"] = int(row["wasm_bytes"])
                 if row.get("run_ns"):

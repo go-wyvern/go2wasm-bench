@@ -15,6 +15,12 @@ class CaseListTests(unittest.TestCase):
         summary = json.loads((folder / "summary.json").read_bytes())
         result = cases(folder, summary)
         self.assertEqual(result["sha"], folder.name)
+        for row in result["run"] + result["compile"]:
+            self.assertEqual(row["source"], "test/" + row["name"])
+        for row in result["examples"]:
+            self.assertTrue(row["source"].startswith("src/" + row["name"].split(".Example")[0] + "/"))
+            self.assertRegex(row["source"], r"_test\.go#L[1-9][0-9]*$")
+        self.assertEqual(result["examples"][0]["source"], "src/bufio/example_test.go#L75")
         self.assertEqual([len(result[k]) for k in ("run", "compile", "examples")], [1006, 481, 672])
         self.assertTrue(all("runMs" not in r for r in result["compile"]))
         self.assertTrue(any(r["result"] == "BUILD" and "runMs" not in r for r in result["run"]))

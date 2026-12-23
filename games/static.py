@@ -203,6 +203,12 @@ def install_player(player, commit, build=None):
         shutil.copyfile(player / "index.html", player / "lab.html")
     for name in ("index.html", "player.css", "player.js", "fps.js", "session.js", "loader.js"):
         shutil.copyfile(here / "player" / name, player / name)
+    index = player / "index.html"
+    html = index.read_text()
+    for asset in ("player.css", "player.js"):
+        version = hashlib.sha256((player / asset).read_bytes()).hexdigest()[:12]
+        html = html.replace(f'"{asset}"', f'"{asset}?v={version}"')
+    index.write_text(html)
     (player / "catalog.json").write_text(json.dumps(catalog, allow_nan=False) + "\n", encoding="utf-8")
 
 
