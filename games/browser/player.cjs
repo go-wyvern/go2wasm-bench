@@ -23,7 +23,9 @@ const types = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css', 
   '.wasm':'application/wasm', '.zip':'application/zip', '.png':'image/png'}
 const server = http.createServer((req,res) => {
   const {pathname} = new URL(req.url, 'http://127.0.0.1')
-  if (pathname === '/mark.svg' || pathname === '/favicon.ico') return res.writeHead(204).end()
+  // The cover and site icons belong to the separate go2wasm site.
+  if (pathname === '/mark.svg' || pathname === '/favicon.ico' ||
+      /^\/go2wasm\/assets\/covers\/\d+\.jpg$/.test(pathname)) return res.writeHead(204).end()
   const file = path.resolve(root, pathname === '/play/' ? 'index.html' : pathname.slice('/play/'.length))
   if (!pathname.startsWith('/play/') || !file.startsWith(root+path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile()) {
     return res.writeHead(404).end()
@@ -138,6 +140,23 @@ async function check(browser, live) {
       return document.querySelector('#gameID')?.textContent === '#'+game &&
         (state==='loading' || state==='playing' || start && !start.disabled)
     }, game)
+    // Let the first visit finish preparation. Reload still exercises an
+    // immediate Start while the same background work is in progress.
+    if (step === 'cold') {
+      await page.waitForFunction(() => {
+        if (document.querySelector('#player').dataset.state === 'error') {
+          throw Error(document.querySelector('#message').textContent)
+        }
+        return document.querySelector('#status').textContent === 'Ready' &&
+          document.querySelector('#gameProgress').value === 100 &&
+          document.querySelector('#engineStatus').hasAttribute('data-done')
+      }, undefined, {timeout:180000})
+      const frame = await (await page.waitForSelector('#screen iframe')).contentFrame()
+      assert(await frame.evaluate(() => gameRunner.logicWasmInstance != null &&
+        gameRunner.engine != null && !gameRunner.gameLifecycle && !Object.keys(gameRunner.projectFilesMeta).length))
+      assert.equal(await page.textContent('#startup'), '—')
+      assert.equal(workers.filter(p => p==='/play/assets.worker.js').length,1)
+    }
     await page.evaluate(() => {
       const start = document.querySelector('#startGameBtn')
       if (!start.disabled) start.click()

@@ -58,6 +58,7 @@ function display(state, message = '') {
   const paused = state === 'paused'
   const active = state === 'playing' || paused
   const busy = state === 'loading'
+  $('screen').inert = !active && !busy
   $('compareHere').disabled = !game || busy || active
   if (!comparison) $('compareProgress').textContent = busy || active ?
     t('Stop the game before measuring.', '停止游戏后可在此浏览器中复测。') : ''
@@ -150,7 +151,7 @@ function stop() {
   display('stopped')
 }
 function fail(run, error) {
-  if (run !== session) return
+  if (run !== session && run !== standby) return
   console.error(error)
   dispose(true)
   releaseResources()
@@ -168,7 +169,7 @@ async function download(path, signal, text = false) {
 }
 
 const engine = createSession($('screen'))
-let runtime, project, manifest
+let runtime, project, manifest, standby
 
 function downloadProgress(id, signal) {
   let previous
@@ -186,11 +187,29 @@ function stage(id, message, done = false) {
 }
 
 function releaseResources() {
+  standby?.controller.abort()
+  standby = null
   engine.close()
   project?.controller.abort()
   runtime?.controller.abort()
   runtime?.worker?.close()
   project = runtime = null
+}
+
+function unpackAssets(raw, signal) {
+  signal.throwIfAborted()
+  const worker = new Worker('assets.worker.js')
+  let cancel
+  return new Promise((resolve, reject) => {
+    cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, {once:true})
+    worker.onmessage = ({data}) => data.error ? reject(Error(data.error)) : resolve(data.contents)
+    worker.onerror = event => reject(Error(event.message || 'Could not unpack SPX assets'))
+    worker.postMessage(raw, [raw])
+  }).finally(() => {
+    signal.removeEventListener('abort', cancel)
+    worker.terminate()
+  })
 }
 
 // Start network requests as soon as the selection is known. Keep downloads
@@ -222,7 +241,15 @@ function preload() {
     project?.controller.abort()
     const controller = new AbortController()
     const {signal} = controller
-    const data = preloadGame(game, live, signal, downloadProgress('game',signal))
+    const progress = downloadProgress('game', signal)
+    const data = preloadGame(game, live, signal, percent => progress(Math.min(percent, 99)))
+      .then(async ([raw, source]) => {
+        signal.throwIfAborted()
+        $('gamePercent').textContent = t('Unpacking', '解压中')
+        const contents = await unpackAssets(raw, signal)
+        progress(100)
+        return [contents, source]
+      })
     const pending = project = {id:game.id,live,controller,data}
     data.catch(() => { pending.failed = true })
   }
@@ -230,10 +257,8 @@ function preload() {
 
 async function assembleProject(run, input, host) {
   const {signal} = run.controller
-  const [raw, source] = await input.data
+  const [contents, source] = await input.data
   signal.throwIfAborted()
-  const contents = fflate.unzipSync(new Uint8Array(raw))
-  if (!contents['assets/index.json']) throw Error('Missing SPX scene')
   let guest = source
   if (input.live) {
     stage('compile', t('Preparing compiler','准备编译器'))
@@ -264,18 +289,40 @@ async function assembleProject(run, input, host) {
   const files = Object.create(null)
   const modified = Date.now()
   for (const [name, data] of Object.entries(contents)) {
-    if (name.startsWith('assets/') && !name.endsWith('/')) files[name] = {lastModified:modified, content:data.buffer}
+    files[name] = {lastModified:modified, content:data.buffer}
   }
   files['game.wasm'] = {lastModified:modified, content:guest}
   return files
 }
 
-function initialize(run, path, host) {
+// Acquire an idle runner as soon as the player opens. It is independent
+// of the selected guest. Only launch() may install files and start gameplay.
+function preparePlayer() {
+  const run = standby ??= {controller:new AbortController()}
+  try {
+    preload()
+    run.ready ??= initialize(run)
+    const input = project
+    $('status').textContent = t('Preparing…', '正在准备…')
+    Promise.all([run.ready, input.data, runtime.config.ready, live && runtime.worker.ready]).then(() => {
+      if (standby === run && project === input) $('status').textContent = status.idle
+    }, error => {
+      // After an early click, launch() owns startup and reports errors.
+      if (standby === run && project === input) fail(run, error)
+    })
+  } catch (error) {
+    fail(run, error)
+  }
+}
+
+function initialize(run) {
+  for (const name of ['host','engine']) stage(name,t('Waiting','等待中'))
+  const {wasmModule, fetchAsset} = runtime.config
   const ready = t('✓ Ready','✓ 就绪')
   return engine.acquire(run, {
     key: hostFile,
-    urls: {'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':hostFile,'game.zip':path},
-    config: {wasmModule:host.config.wasmModule, fetchAsset:host.config.fetchAsset},
+    urls: {'engine.zip':'engine.zip','engine.wasm':'engine.wasm','ispx.wasm':hostFile,'game.zip':'games/'+game.id+'.zip'},
+    config: {wasmModule, fetchAsset},
     onError: error => fail(run,error),
     onExit(code) {
       if (session === run) code ? fail(run,Error('Game exit '+code)) : stop()
@@ -284,7 +331,7 @@ function initialize(run, path, host) {
       for (const id of ['host','engine']) stage(id,t('✓ Reused','✓ 复用'),true)
     },
     onProgress(value) {
-      if (session !== run) return
+      if (session !== run && standby !== run) return
       if (value >= 0.55) stage('host',ready,true)
       else if (value >= 0.5) stage('host',t('Instantiating','实例化中'))
       if (value >= 1) stage('engine',ready,true)
@@ -300,22 +347,21 @@ async function launch() {
   if (!game || comparison) return
   dispose()
   clearStats()
-  const path = 'games/'+game.id+'.zip'
-  const run = session = {
-    started: performance.now(), controller: new AbortController(),
-    meter: createMeter(), paused: false, first: true
-  }
+  const started = performance.now()
+  if (runtime?.failed || project?.failed) releaseResources()
+  const run = session = standby || {controller:new AbortController()}
+  standby = null
+  Object.assign(run, {started, meter:createMeter(), paused:false, first:true})
   display('loading')
   $('compiling').hidden = !live
-  for (const name of ['host','engine','compile']) stage(name,t('Waiting','等待中'))
+  stage('compile',t('Waiting','等待中'))
   run.timeout = setTimeout(() => fail(run, Error('Player startup timed out')), 180000)
   try {
-    if (runtime?.failed || project?.failed) releaseResources()
     preload()
     // Playback deliberately overlaps compilation with Godot startup. Paired
     // benchmark workers instead run serially, with the engine unloaded.
     const [win, files] = await Promise.all([
-      initialize(run,path,runtime), assembleProject(run,project,runtime), runtime.config.ready
+      run.ready || initialize(run), assembleProject(run,project,runtime), runtime.config.ready
     ])
     if (session !== run) return
     $('message').textContent = t('Connecting host and guest…', '正在连接宿主和游戏模块…')
@@ -436,6 +482,7 @@ async function compareHere(revision) {
   }
   if (!game || session) return
   releaseResources()
+  $('status').textContent = status.idle
   comparison = new AbortController()
   const {signal} = comparison
   const finish = () => {
@@ -556,12 +603,7 @@ function configure(data) {
       $('method').textContent = t('Precompiled. This run skips compilation.', '直接加载预编译的游戏，本次跳过编译。')
     }
     display('idle')
-    try {
-      preload()
-    } catch (error) {
-      releaseResources()
-      display('error', error.message)
-    }
+    preparePlayer()
   }
   $('prebuiltMode').disabled = $('sourceMode').disabled = false
   $('prebuiltMode').onclick = () => live && selectMode(false)
@@ -574,6 +616,9 @@ function configure(data) {
 }
 
 if (embedded) new ResizeObserver(syncDemo).observe(document.body)
+window.addEventListener('pageshow', event => {
+  if (event.persisted && game && !session) preparePlayer()
+})
 window.addEventListener('pagehide', () => {
   if (session) stop()
   comparison?.abort()

@@ -430,7 +430,7 @@ class Reports(unittest.TestCase):
             assets = root / "games/player"
             for folder in (assets, root / "data/games-history", root / "play/games"):
                 folder.mkdir(parents=True)
-            for name in ("index.html", "player.js", "fps.js", "player.css", "session.js", "loader.js"):
+            for name in ("index.html", "player.js", "fps.js", "player.css", "session.js", "loader.js", "assets.worker.js"):
                 (assets / name).write_text("new")
             player = root / "play"
             (player / "index.html").write_text("lab")
@@ -455,6 +455,7 @@ class Reports(unittest.TestCase):
                     install(player, commit)
                 self.assertEqual((player / "lab.html").read_text(), "lab")
                 self.assertEqual((player / "index.html").read_text(), "new")
+                self.assertEqual((player / "assets.worker.js").read_text(), "new")
                 return json.loads((player / "catalog.json").read_text())
 
             current.write_text(json.dumps(report))
