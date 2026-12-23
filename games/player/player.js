@@ -319,6 +319,8 @@ async function launch() {
     ])
     if (session !== run) return
     $('message').textContent = t('Connecting host and guest…', '正在连接宿主和游戏模块…')
+    // Pointer events inside the game frame do not bubble up to the player.
+    watchToolbar(win, run.controller.signal)
     await win.initGame(files)
     if (session !== run) return
     linked(true)
@@ -374,9 +376,40 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) session.meter.suspend()
   else session.meter.resume()
 })
+const toolbar = document.querySelector('#player .toolbar')
+let hideToolbar
+function showToolbar() {
+  clearTimeout(hideToolbar)
+  toolbar.classList.add('shown')
+  hideToolbar = setTimeout(() => toolbar.classList.remove('shown'), 2000)
+}
+
+function watchToolbar(view, signal) {
+  function reveal(event) {
+    if (!document.fullscreenElement) return
+    if (toolbar.contains(event.target)) return showToolbar()
+    // Use the bottom of the fullscreen viewport, even with a letterboxed game.
+    if (event.clientY < view.innerHeight - 28) return
+    const top = view === window ? 0 : view.frameElement.getBoundingClientRect().top
+    if (top + event.clientY >= innerHeight - 28) showToolbar()
+  }
+  for (const type of ['pointermove','pointerdown']) {
+    view.addEventListener(type, reveal, {capture:true, passive:true, signal})
+  }
+}
+watchToolbar(window)
 document.addEventListener('fullscreenchange', () => {
-  if (document.fullscreenElement) button('fullscreen',t('Exit fullscreen','退出全屏'),'shrink')
-  else button('fullscreen',t('Fullscreen','全屏'),'expand')
+  if (document.fullscreenElement) {
+    button('fullscreen',t('Exit fullscreen','退出全屏'),'shrink')
+    showToolbar()
+    if (session && !session.first && !session.paused) {
+      session.frame.contentDocument.getElementById('game-canvas').focus()
+    }
+  } else {
+    clearTimeout(hideToolbar)
+    toolbar.classList.remove('shown')
+    button('fullscreen',t('Fullscreen','全屏'),'expand')
+  }
 })
 button('fullscreen',t('Fullscreen','全屏'),'expand')
 $('fullscreen').hidden = !document.fullscreenEnabled
