@@ -108,11 +108,12 @@ iframe{touch-action:none}
   padding-bottom:max(17px,env(safe-area-inset-bottom));
   transform:translateY(100%);opacity:0;pointer-events:none
 }
-#player:fullscreen .toolbar:is(.shown,:has(:focus-visible)){
+#player:fullscreen .toolbar:is([data-shown="true"],:has(:focus-visible)){
   transform:none;opacity:1;pointer-events:auto
 }
 @media(prefers-reduced-motion:no-preference){
-  #player:fullscreen .toolbar{transition:transform .18s ease,opacity .18s ease}
+  /* Animate only after a reveal so the first fullscreen frame is clear. */
+  #player:fullscreen .toolbar[data-shown]{transition:transform .18s ease,opacity .18s ease}
 }
 aside{padding:0 24px;background:linear-gradient(145deg,#eff5ff,var(--wash) 61%)}
 aside>div{padding:23px 0}

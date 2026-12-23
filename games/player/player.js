@@ -380,8 +380,8 @@ const toolbar = document.querySelector('#player .toolbar')
 let hideToolbar
 function showToolbar() {
   clearTimeout(hideToolbar)
-  toolbar.classList.add('shown')
-  hideToolbar = setTimeout(() => toolbar.classList.remove('shown'), 2000)
+  toolbar.dataset.shown = 'true'
+  hideToolbar = setTimeout(() => { toolbar.dataset.shown = 'false' }, 2000)
 }
 
 function watchToolbar(view, signal) {
@@ -401,19 +401,23 @@ watchToolbar(window)
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) {
     button('fullscreen',t('Exit fullscreen','退出全屏'),'shrink')
-    showToolbar()
     if (session && !session.first && !session.paused) {
       session.frame.contentDocument.getElementById('game-canvas').focus()
     }
   } else {
     clearTimeout(hideToolbar)
-    toolbar.classList.remove('shown')
+    delete toolbar.dataset.shown
     button('fullscreen',t('Fullscreen','全屏'),'expand')
   }
 })
 button('fullscreen',t('Fullscreen','全屏'),'expand')
 $('fullscreen').hidden = !document.fullscreenEnabled
-$('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen()
+$('fullscreen').onclick = () => {
+  if (document.fullscreenElement) return document.exitFullscreen()
+  // Leaving keyboard focus on this button would reveal the bar on entry.
+  $('fullscreen').blur()
+  return $('player').requestFullscreen()
+}
 
 // The card is a paired benchmark. The live panel above it reports a single
 // playback build and must never overwrite one half of a comparison.
