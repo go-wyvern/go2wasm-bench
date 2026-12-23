@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,130 +19,58 @@ jobs:
   collect:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Checking both engines for all 54 games can take an hour before player verification and upload.
-    timeout-minutes: 120
-    permissions:
-      contents: write
+    timeout-minutes: 20
     outputs:
-      publish: ${{ steps.save.outputs.publish }}
+      publish: ${{ steps.preview.outputs.selection != '' }}
       additions: ${{ steps.stage.outputs.additions }}
-      checks: ${{ steps.stage.outputs.checks }}
-      compiler: ${{ steps.stage.outputs.compiler }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check report handling
-        run: python3 -m unittest discover -s scripts
-      # Bench pushes render the checked-in snapshot. Only scheduled / manual
-      # collection picks up new compiler builds and may run game checks.
-      - name: Render archived measurements for a site update
-        if: github.event_name == 'push'
-        run: python3 scripts/site.py
-      - name: Read trusted compiler CI results
-        if: github.event_name != 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/collect.py
-      - name: Collect SPX browser results and validate all measurements
-        if: github.event_name != 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/site.py --collect-spx
-      - name: Archive new measurements
-        id: save
-        run: |
-          git add reports
-          if [ -d data/runner-games ]; then git add data/runner-games; fi
-          if ! git diff --cached --quiet; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Archive go2wasm main benchmark results'
-            git push origin HEAD:main
-          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
-            exit 0
-          fi
-          # CI and the longer SPX run finish independently. Archive either
-          # result immediately, but publish only one coherent compiler snapshot.
-          compiler=$(jq -er '.sha' public/api/latest.json)
-          if ! jq -e --arg sha "$compiler" '
-            .go2wasm == $sha and .browserCompile.go2wasm == $sha and
-            .browserCompile.protocol == "paired-ispx-v1" and
-            .provenance.architecture == "original-spx-host-guest-v1"
-          ' public/api/games.json >/dev/null; then
-            echo "Waiting for matching Go and SPX measurements for $compiler" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          plan="$RUNNER_TEMP/plan.json"
-          python3 -B scripts/publication.py plan "$plan"
-          echo "games=$(jq '.games | length' "$plan")" >> "$GITHUB_OUTPUT"
-          pending=$(jq '.pending | length' "$plan")
-          echo "pending=$pending" >> "$GITHUB_OUTPUT"
-          echo "Fixed-clock replays required: $pending" >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$GITHUB_EVENT_NAME" == push && "$pending" != 0 ]]; then
-            echo "::error::Unverified game artifacts. Run Page manually to verify before deployment."
-            exit 1
-          fi
-          echo 'publish=true' >> "$GITHUB_OUTPUT"
-      - name: Restore the Favorite guest modules, sources and assets
-        if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          # Include changed binaries that need a fresh replay before publication.
-          work="$RUNNER_TEMP/spx-player"
-          mkdir -p "$work/payload"
-          selection=$(python3 -B scripts/spx_artifact.py select .)
-          compiler=$(printf '%s' "$selection" | jq -r .compiler)
-          test "$compiler" = "$(jq -er '.sha' public/api/latest.json)"
-          python3 -B scripts/spx_artifact.py download "$selection" "$work/payload"
-          python3 -B scripts/spx_artifact.py verify "$selection" "$work/payload/build"
-          bash games/ci-inputs.sh "$work" --reviewed --published "$RUNNER_TEMP/plan.json"
-      - uses: actions/setup-node@v6
-        if: github.event_name != 'push' && steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
         with:
-          node-version: '24'
-      - name: Prepare Chrome checks for changed binaries
-        if: github.event_name != 'push' && steps.save.outputs.publish == 'true' && steps.save.outputs.pending != '0'
-        run: |
-          npm install --prefix "$RUNNER_TEMP/tools" --no-save --ignore-scripts playwright-core@1.66.1
-          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
-          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      - name: Check correctness and stage the latest measurements
-        id: stage
-        if: steps.save.outputs.publish == 'true'
+          ref: main
+          persist-credentials: false
+      - name: Find a smoke-tested build without waiting for browser benchmarks
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           args=()
-          if [[ "$GITHUB_EVENT_NAME" != push ]]; then args=(--work "$RUNNER_TEMP/spx-player"); fi
-          python3 -B scripts/publication.py stage "${args[@]}"
-          checks=$(python3 -B scripts/publication.py checks)
-          if [[ "$GITHUB_EVENT_NAME" == push && -n "$checks" ]]; then
-            echo "::error::Unverified player. Run Page manually to verify before deployment."
-            exit 1
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then args=(--scheduled); fi
+          selection=$(python3 -B scripts/preview.py select "$(git rev-parse HEAD)" "${args[@]}")
+          echo "selection=$selection" >> "$GITHUB_OUTPUT"
+          if [[ -n "$selection" ]]; then
+            echo "Player build $(jq -r .compiler <<< "$selection")" >> "$GITHUB_STEP_SUMMARY"
           fi
-          echo "checks=$checks" >> "$GITHUB_OUTPUT"
-          echo "compiler=$(jq -er '.go2wasm' public/api/games.json)" >> "$GITHUB_OUTPUT"
+      - name: Render the last verified benchmark without running games
+        id: stage
+        if: steps.preview.outputs.selection != ''
+        run: |
+          python3 -B -m unittest discover -s scripts
+          python3 -B scripts/site.py --published
+          python3 -B scripts/publication.py plan "$RUNNER_TEMP/plan.json"
+          # A recorded replay failure removes only that game. Never run missing checks here.
+          jq -e --slurpfile verified data/verified-player.json --slurpfile report public/api/games.json '
+            ($verified[0] | if .compiler == $report[0].go2wasm then .excluded // [] else [] end) as $excluded
+            | (.pending - $excluded | length) == 0' "$RUNNER_TEMP/plan.json"
+          python3 -B scripts/publication.py stage
+          echo "Benchmark $(jq -r .go2wasm public/api/games.json)" >> "$GITHUB_STEP_SUMMARY"
           additions=$(jq -c --slurpfile prior data/published-games.json '[.games[].id] - ($prior[0] | keys)' public/api/games.json)
           echo "additions=$additions" >> "$GITHUB_OUTPUT"
           echo "games=$(jq '.games | length' public/api/games.json)" >> "$GITHUB_OUTPUT"
-      - name: Assemble player and verify artifact hashes
-        if: steps.save.outputs.publish == 'true' && steps.stage.outputs.games != '0'
+      - name: Publish the original Host and Guests from the selected build
+        if: steps.preview.outputs.selection != '' && steps.stage.outputs.games != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELECTION: ${{ steps.preview.outputs.selection }}
         run: |
           work="$RUNNER_TEMP/spx-player"
-          compiler=$(jq -er '.sha' public/api/latest.json)
-          export SPX_CI_MANIFEST="$work/published.csv"
-          python3 -B scripts/ci_games.py "$SPX_CI_MANIFEST" --published public/api/games.json
-          mapfile -t ids < <(jq -r '.games[].id' public/api/games.json)
-          python3 -B games/static.py "$work/payload/web" "$work/xbp" "$work/payload/build" "$RUNNER_TEMP/player" "${ids[@]}"
-          python3 -B games/static.py --install-player "$RUNNER_TEMP/player" "$compiler" "$work/payload/build"
-          cmp "$work/payload/build/ixgo/ispx.wasm" "$RUNNER_TEMP/player/ixgo/ispx.wasm"
-          cmp "$work/payload/build/ixgo/wasm_exec.js" "$RUNNER_TEMP/player/ixgo/wasm_exec.js"
-          python3 -B games/sources.py install "$RUNNER_TEMP/spx-player/assets/scripts.zip" "$RUNNER_TEMP/player"
-          python3 -B scripts/publication.py install "$RUNNER_TEMP/player"
-      - name: Verify live compilation and precompiled guest loading
-        if: github.event_name != 'push' && steps.stage.outputs.checks != ''
-        run: node games/webcompiler/verify.cjs public/play
+          mkdir -p "$work/payload"
+          python3 -B scripts/spx_artifact.py download "$SELECTION" "$work/payload"
+          python3 -B scripts/preview.py verify "$SELECTION" "$work/payload/build"
+          bash games/ci-inputs.sh "$work" --reviewed --published public/api/games.json
+          bash scripts/assemble-player.sh "$work" "$(jq -er .compiler <<< "$SELECTION")" "$RUNNER_TEMP/player"
+          python3 -B scripts/preview.py install "$SELECTION" "$work/payload/build" "$RUNNER_TEMP/player"
       - uses: actions/upload-pages-artifact@v5
-        if: steps.save.outputs.publish == 'true'
+        if: steps.preview.outputs.selection != ''
         with:
           path: public
 
@@ -162,7 +90,7 @@ jobs:
 
   remember:
     needs: [collect, deploy]
-    if: needs.deploy.result == 'success' && (needs.collect.outputs.additions != '[]' || needs.collect.outputs.checks != '')
+    if: needs.deploy.result == 'success' && needs.collect.outputs.additions != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -170,11 +98,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
-      - name: Record successful player verification and first deployments
+      - name: Record first deployments
         env:
           ADDITIONS: ${{ needs.collect.outputs.additions }}
-          CHECKS: ${{ needs.collect.outputs.checks }}
-          COMPILER: ${{ needs.collect.outputs.compiler }}
         run: |
           set -eu
           file=data/published-games.json
@@ -182,14 +108,9 @@ jobs:
             'reduce $ids[] as $id (.; .[$id] //= $run)' "$file" > "$RUNNER_TEMP/published.json"
           cp "$RUNNER_TEMP/published.json" "$file"
           git add "$file"
-          if [[ -n "$CHECKS" ]]; then
-            jq -nS --arg compiler "$COMPILER" --argjson run "$GITHUB_RUN_ID" --argjson games "$CHECKS" \
-              '{compiler:$compiler,run:$run,games:$games}' > data/verified-player.json
-            git add data/verified-player.json
-          fi
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Record verified player and newly published Favorites'
+            git commit -m 'Record newly published Favorites'
             git push origin HEAD:main
           fi

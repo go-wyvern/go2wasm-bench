@@ -1,0 +1,112 @@
+name: Collect benchmark reports
+
+# Keep long-running correctness checks outside the Pages deployment queue.
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: benchmark-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Collect trusted Go and SPX measurements
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B scripts/collect.py
+          python3 -B scripts/site.py --collect-spx
+      - name: Plan checks for a matching pair of reports
+        id: save
+        run: |
+          git add reports data/runner-games
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]] && git diff --cached --quiet; then
+            exit 0
+          fi
+          compiler=$(jq -er '.sha' public/api/latest.json)
+          if ! jq -e --arg sha "$compiler" '
+            .go2wasm == $sha and .browserCompile.go2wasm == $sha and
+            .browserCompile.protocol == "paired-ispx-v1" and
+            .provenance.architecture == "original-spx-host-guest-v1"
+          ' public/api/games.json >/dev/null; then
+            echo "Waiting for matching Go and SPX measurements for $compiler" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          plan="$RUNNER_TEMP/plan.json"
+          python3 -B scripts/publication.py plan "$plan"
+          echo "games=$(jq '.games | length' "$plan")" >> "$GITHUB_OUTPUT"
+          pending=$(jq '.pending | length' "$plan")
+          echo "Fixed-clock replays required: $pending" >> "$GITHUB_STEP_SUMMARY"
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+      - name: Restore the Favorite guest modules, sources and assets
+        if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Include changed binaries that need a fresh replay before publication.
+          work="$RUNNER_TEMP/spx-player"
+          mkdir -p "$work/payload"
+          selection=$(python3 -B scripts/spx_artifact.py select .)
+          compiler=$(printf '%s' "$selection" | jq -r .compiler)
+          test "$compiler" = "$(jq -er '.sha' public/api/latest.json)"
+          python3 -B scripts/spx_artifact.py download "$selection" "$work/payload"
+          python3 -B scripts/spx_artifact.py verify "$selection" "$work/payload/build"
+          bash games/ci-inputs.sh "$work" --reviewed --published "$RUNNER_TEMP/plan.json"
+      - uses: actions/setup-node@v6
+        if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
+        with:
+          node-version: '24'
+      - name: Prepare Chrome checks for changed binaries
+        if: steps.save.outputs.publish == 'true' && steps.save.outputs.games != '0'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-save --ignore-scripts playwright-core@1.66.1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Check correctness and stage the latest measurements
+        id: stage
+        if: steps.save.outputs.publish == 'true'
+        run: |
+          python3 -B scripts/publication.py stage --work "$RUNNER_TEMP/spx-player"
+          checks=$(python3 -B scripts/publication.py checks)
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
+      - name: Verify live compilation and precompiled guest loading
+        if: steps.stage.outputs.checks != ''
+        run: |
+          compiler=$(jq -er '.sha' public/api/latest.json)
+          bash scripts/assemble-player.sh "$RUNNER_TEMP/spx-player" "$compiler" "$RUNNER_TEMP/player"
+          python3 -B scripts/publication.py install "$RUNNER_TEMP/player"
+          node games/webcompiler/verify.cjs public/play
+      - name: Archive the reports and verification together
+        if: steps.save.outputs.publish == 'true'
+        env:
+          CHECKS: ${{ steps.stage.outputs.checks }}
+        run: |
+          COMPILER=$(jq -er '.go2wasm' public/api/games.json)
+          excluded=$(jq -c --slurpfile report public/api/games.json '.pending - [$report[0].games[].id]' "$RUNNER_TEMP/plan.json")
+          if [[ -n "$CHECKS" || "$excluded" != '[]' ]]; then
+            if [[ -z "$CHECKS" ]]; then CHECKS=$(jq -c '.games' data/verified-player.json); fi
+            jq -nS --arg compiler "$COMPILER" --argjson run "$GITHUB_RUN_ID" --argjson games "$CHECKS" \
+              --argjson excluded "$excluded" \
+              '{compiler:$compiler,run:$run,games:$games,excluded:$excluded}' > data/verified-player.json
+            git add data/verified-player.json
+          fi
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Archive verified go2wasm benchmark results'
+            git push origin HEAD:main
+          fi

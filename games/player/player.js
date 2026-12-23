@@ -533,7 +533,7 @@ function configure(data) {
   $('catalog').href = docs+'showcase.html?game='+game.id
   $('project').href = 'https://scratch.mit.edu/projects/'+game.id+'/'
   $('lab').href = 'lab.html?game='+game.id
-  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=ready#game-history'
+  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(data.benchmarkCommit || game.compilerSHA || data.commit)+'&build=ready#game-history'
   const record = data.benchmark
   const tolerance = (data.publication?.withinTolerance?.[game.id] || []).filter(key=>key!=='total')
   const missed = (data.publication?.belowTarget?.[game.id] || []).filter(key=>key!=='total')

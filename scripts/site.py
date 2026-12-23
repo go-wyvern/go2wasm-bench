@@ -349,7 +349,7 @@ def copy_site(source, dest):
         (dest / page).write_text(html)
 
 
-def main():
+def main(published=False):
     games = [public_games(g) for g in game_history()]
     copy_site(ROOT / "site", SITE)
     API.mkdir(parents=True, exist_ok=True)
@@ -361,6 +361,13 @@ def main():
         result["source"] = json.loads((path / "run.json").read_text())
         history.append(result)
     history.sort(key=lambda r: r["source"].get("committedAt", r["source"]["date"]), reverse=True)
+    # Local snapshots remain available, even if the same SHA ran on Actions.
+    current = next((g for g in reversed(games) if g.get("runtimeConfig", {}).get("runner") == "github-actions"),
+                   games[-1])
+    if published:
+        # A Go-only archive may arrive while its SPX measurements are still running.
+        first = next(i for i, row in enumerate(history) if row["sha"] == current["go2wasm"])
+        history = history[first:]
     latest = history[0]
     folder = ROOT / "reports" / latest["sha"]
     write("cases.json", case_lists(folder, latest))
@@ -375,9 +382,6 @@ def main():
         shutil.copyfile(source / "stdlib.csv", API / "stdlib.csv")
     else:
         (API / "stdlib.csv").unlink(missing_ok=True)
-    # Local snapshots remain available, even if the same SHA ran on Actions.
-    current = next((g for g in reversed(games) if g.get("runtimeConfig", {}).get("runner") == "github-actions"),
-                   games[-1])
     # A manual control experiment stays separate from automatic per-commit
     # samples. Associate it with the exact compiler, input and Wasm builds.
     controls = ROOT / "data/sand-water.json"
@@ -422,7 +426,9 @@ def main():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--collect-spx", action="store_true", help="archive verified main-branch SPX reports")
-    if parser.parse_args().collect_spx:
+    parser.add_argument("--published", action="store_true", help="render the archived Go/SPX pair")
+    args = parser.parse_args()
+    if args.collect_spx:
         import spx_collect
         spx_collect.collect(ROOT, validate_games)
-    main()
+    main(args.published)
