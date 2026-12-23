@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import re
 import shutil
+from statistics import median
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -203,6 +204,35 @@ def plan(report, reviews):
     return dict(games=[dict(id=k) for k in sorted(ids.union(pending))], pending=pending)
 
 
+def local_chrome(reviews, ids):
+    """Publish per-game medians separately from single-commit Runner reports."""
+    games = []
+    for key in sorted(ids, key=int):
+        local = read(reviews / (key + ".json")).get("local", {})
+        version = local.get("compiler") or local.get("compilerTree")
+        fps_version = local.get("fpsCompiler") or version
+        if not all(re.fullmatch("[a-f0-9]{40}", v or "") for v in (version, fps_version)):
+            continue
+        if not (local.get("chrome") and local.get("platform") and local.get("maxFPS") == 90):
+            continue
+        samples = local.get("compileSamples", [])
+        series = {name: [sample.get(name) for sample in samples]
+                  for name in ("xgoMs", "wasmPrepareMs", "ixgoPrepareMs", "wasmMs", "ixgoMs")}
+        series.update(wasmFps=local.get("wasmFPS"), ixgoFps=local.get("ixgoFPS"))
+        if not all(isinstance(a, list) and len(a) == 3 and
+                   all(type(x) in (int, float) and math.isfinite(x) and x > 0 for x in a)
+                   for a in series.values()):
+            continue
+        go, guest = local.get("goBytes"), local.get("guestBytes")
+        if not all(type(x) is int and x > 0 for x in (go, guest)):
+            continue
+        row = {k: median(a) for k, a in series.items()}
+        games.append(dict(row, id=key, version=version, tree=not local.get("compiler"),
+                          fpsVersion=fps_version, chrome=local["chrome"], platform=local["platform"],
+                          goBytes=go, wasmBytes=guest))
+    return dict(games=games)
+
+
 def stage(site, reviews, work=None):
     api = site / "api"
     report = read(api / "games.json")
@@ -225,6 +255,7 @@ def stage(site, reviews, work=None):
                 and ids.issubset({g["id"] for g in old["games"]})):
             history.append(subset(old, ids))
     write(api / "games.json", current)
+    write(api / "local-chrome.json", local_chrome(reviews, ids))
     write(api / "games-history.json", {"history": history + [current]})
     # The archived 30 Hz control is not a measurement of the public cohort.
     (api / "sand-water.json").unlink(missing_ok=True)

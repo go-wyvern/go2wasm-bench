@@ -56,6 +56,23 @@ class PublicationTests(unittest.TestCase):
         self.assertFalse((self.api / "sand-water.json").exists())
         return pub.read(self.api / "games.json")
 
+    def test_local_chrome_is_separate_and_contains_only_public_medians(self):
+        local = dict(self.review["local"], compilerTree="b"*40, fpsCompiler="c"*40,
+                     chrome="159", platform="darwin", wasmFPS=[59, 61, 60], private="private",
+                     compileSamples=[dict(s, xgoMs=x) for s, x in
+                                     zip(self.review["local"]["compileSamples"], (3, 2, 8))])
+        pub.write(self.reviews / "1.json", dict(self.review, local=local))
+        pub.write(self.reviews / "2.json", dict(self.review, local=local, replayMismatch=True))
+        self.render()
+        rows = pub.read(self.api / "local-chrome.json")["games"]
+        self.assertEqual([r["id"] for r in rows], ["1"])
+        self.assertEqual((rows[0]["wasmFps"], rows[0]["xgoMs"]), (60, 3))
+        self.assertEqual((rows[0]["version"], rows[0]["fpsVersion"]), ("b"*40, "c"*40))
+        self.assertTrue(rows[0]["tree"])
+        self.assertFalse({"private", "compileSamples", "identity", "wasmFPS"} & rows[0].keys())
+        self.assertTrue(all(r["runtimeConfig"]["runner"] == "github-actions"
+                            for r in pub.read(self.api / "games-history.json")["history"]))
+
     def test_strict_timing_and_inclusive_fps_and_bytes(self):
         def check():
             return pub.measured(self.report, self.games[0], self.builds[0])

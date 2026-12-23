@@ -131,3 +131,9 @@ Both engines then use their own unmodified Go clocks. Only the SPX logical
 delta and the audio timeline are fixed. Real work deadlines can produce
 different scheduling decisions, so every frame and state must still match.
 No reference timing or decisions are passed to the other engine.
+
+For loops that depend on work deadlines and vary with host load, set
+`"workClock":"virtual"`. Each Go clock read advances by 100 ns on both engines.
+Each SPX tick moves that clock forward to at least the tick boundary. This
+keeps cooperative waits finite and repeatable while simulation and audio
+advance only at 60 Hz. The work clock option only affects fixed replay checks.

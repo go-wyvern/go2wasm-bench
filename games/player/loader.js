@@ -85,6 +85,11 @@ export function preloadGame(game, live, signal, update) {
   })
 }
 
+// The compiler's 1 GiB linear memory cannot shrink. The published Host
+// reached 883 MiB in four builds. Keep short edit/switch sessions reusable
+// and release the Worker heap between batches, retaining the compiled module.
+export const liveBuildsPerWorker = 3
+
 // Each guest receives only its own messages. A stale synchronous compilation
 // may finish after Stop, but its result cannot start the next game.
 export function compiler(module, progress) {

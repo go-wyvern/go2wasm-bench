@@ -52,42 +52,52 @@ async function verify() {
   const ids = JSON.parse(read('catalog.json')).games.map(game => game.id)
   assert(ids.length && (!one || ids.includes(one)), 'Expected a published Favorite game')
   const first = one || ids[0]
-  const worker = new Worker(__filename, {argv:[play]})
-  const messages = on(worker, 'message')
-  async function receive(id, step) {
-    const {value:[message]} = await messages.next()
-    assert.equal(message.id, id)
-    assert.equal(message.step, step, message.error)
-    if (step) assert(Number.isFinite(message.ms) && message.ms >= 0)
-    return message
+  // Match the live player's lifetime, including reusing the same module
+  // across Workers and building a project twice in one Worker.
+  const {liveBuildsPerWorker} = await import(pathToFileURL(file('loader.js')))
+  assert(Number.isInteger(liveBuildsPerWorker) && liveBuildsPerWorker >= 2)
+  const queue = one ? Array(4).fill(first) : [first, ...ids, first]
+  for (let start=0; start<queue.length; start+=liveBuildsPerWorker) {
+    await verifyBatch(queue.slice(start, start+liveBuildsPerWorker))
   }
-  try {
-    worker.postMessage({module:full})
-    await receive(undefined, 'ready')
-    await receive(undefined, 'deps')
-    // A failed project must not poison the next one in a reusable Worker.
-    worker.postMessage({id:'invalid', scripts:'{', indexes:{}})
-    assert((await receive('invalid')).error)
-    // Verify every published Guest and a repeated build in the same Worker.
-    for (const id of one ? Array(4).fill(first) : [...ids, first]) {
-      const {scripts, indexes, guest} = project(id)
-      worker.postMessage({id, scripts, indexes})
-      for (const step of ['xgo','scene','wasm']) await receive(id, step)
-      const result = await receive(id)
-      assert.ifError(result.error)
-      assert(WebAssembly.validate(result.guest))
-      const module = await WebAssembly.compile(result.guest)
-      assert(WebAssembly.Module.exports(module).some(e => e.kind === 'global' && e.name === '__go2wasm_main'),
-        'Missing guest main handle for '+id)
-      const script = contract(module)
-      assert.equal(script.kind, 'guest')
-      for (const key of ['version','groupSize','path','id']) assert.equal(script[key], host[key])
-      assert(guest.equals(result.guest), 'Worker output differs from the released guest '+id)
-      console.log('Verified live build', id, guest.length, 'bytes')
+
+  async function verifyBatch(batch) {
+    const worker = new Worker(__filename, {argv:[play]})
+    const messages = on(worker, 'message')
+    async function receive(id, step) {
+      const {value:[message]} = await messages.next()
+      assert.equal(message.id, id)
+      assert.equal(message.step, step, message.error && id+' · '+message.error)
+      if (step) assert(Number.isFinite(message.ms) && message.ms >= 0)
+      return message
     }
-  } finally {
-    await messages.return()
-    await worker.terminate()
+    try {
+      worker.postMessage({module:full})
+      await receive(undefined, 'ready')
+      await receive(undefined, 'deps')
+      // A failed project must not poison the next one in a reusable Worker.
+      worker.postMessage({id:'invalid', scripts:'{', indexes:{}})
+      assert((await receive('invalid')).error)
+      for (const id of batch) {
+        const {scripts, indexes, guest} = project(id)
+        worker.postMessage({id, scripts, indexes})
+        for (const step of ['xgo','scene','wasm']) await receive(id, step)
+        const result = await receive(id)
+        assert.ifError(result.error)
+        assert(WebAssembly.validate(result.guest))
+        const module = await WebAssembly.compile(result.guest)
+        assert(WebAssembly.Module.exports(module).some(e => e.kind === 'global' && e.name === '__go2wasm_main'),
+          'Missing guest main handle for '+id)
+        const script = contract(module)
+        assert.equal(script.kind, 'guest')
+        for (const key of ['version','groupSize','path','id']) assert.equal(script[key], host[key])
+        assert(guest.equals(result.guest), 'Worker output differs from the released guest '+id)
+        console.log('Verified live build', id, guest.length, 'bytes')
+      }
+    } finally {
+      await messages.return()
+      await worker.terminate()
+    }
   }
 
   const {initializeOriginalHost} = await import(pathToFileURL(file('original-host.js')))

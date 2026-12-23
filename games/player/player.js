@@ -1,5 +1,5 @@
 import { createSession } from './session.js'
-import { preloadRuntime, preloadGame, compiler } from './loader.js'
+import { preloadRuntime, preloadGame, compiler, liveBuildsPerWorker } from './loader.js'
 import { monitorFrames } from './fps.js'
 
 const $ = id => document.getElementById(id)
@@ -204,6 +204,11 @@ function preload() {
     config.ready.catch(() => { current.failed = true })
   }
   // The host stays the same when switching between source and bundled input.
+  if (runtime.uses >= liveBuildsPerWorker) {
+    runtime.worker.close()
+    runtime.worker = null
+    runtime.uses = 0
+  }
   if (live && !runtime.worker) {
     const current = runtime
     $('readyTime').textContent = $('depsTime').textContent = '—'

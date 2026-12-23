@@ -13,8 +13,8 @@
   "sameSeed": true,
   "firstTick": 330,
   "lastTick": 722,
-  "matchingFrames": 379,
-  "matchingStates": 379,
+  "matchingFrames": 393,
+  "matchingStates": 393,
   "stateFields": [
     "sprite name",
     "alive",
@@ -77,16 +77,13 @@
         "wasmTotalMs": 256
       }
     ],
-    "workClock": "host",
+    "workClock": "virtual",
     "digestMethod": "SHA-256 of concatenated binary SHA-256 digests in inclusive tick order",
-    "framesSHA256": "5fcd277121c75b3d7b4936e1661d1d24e327ab73cb8e0c86e660c748633cd8b6",
-    "statesSHA256": "7bc7217f51c354d1c560519c5c9b6d2f768f219aa4d2423977380b11530ae5cc",
+    "framesSHA256": "b3d3c5b21efe3c7e822a1e9524b15a4eac9ecaffd9aa1096a18e60368153b7c6",
+    "statesSHA256": "f00f902f0e6e762b70d5c5652ef341351544d0c2faf4181cd78835541d320046",
     "fpsCompiler": "af2a596961e480df232ee1314fb3ae183b1b0002",
     "fpsBench": "7780ce13c5234ec0c227eceeb95066760ef6523f",
-    "ixgoFramesSHA256": "53703102b7e41373a2b7c92d1ad0c938b75b648adbfb0f1cb9236b136bedffe9",
-    "ixgoStatesSHA256": "1039753d93041c651624c3bfcd0f1748bc91988cfe64fdf0935d39f81e96ee79"
-  },
-  "replayMismatch": true,
-  "observedFrames": 393,
-  "observedStates": 393
+    "replayCompiler": "fdd7e082ebb881773c5c0a5942ac4bb270090607",
+    "replayHarnessSHA256": "dceaa96e299bda758e5c0b42120412afdae9abf4dac85c75921ca927c7f69fce"
+  }
 }

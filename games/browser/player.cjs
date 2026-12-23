@@ -117,7 +117,12 @@ async function check(browser, live) {
   await page.goto(base+'?game='+first+'&lang=en'+(live?'&mode=source':''), {waitUntil:'domcontentloaded'})
   let session
   const switches = next ? [['switch',next],['back',first]] : []
+  // Cross the three-build limit without navigating or downloading the Host again.
+  if (live && next) switches.push(['rotate',next],['reuse',first])
+  let compilerWorkers = 0
   for (const [step,game] of [['cold',first],...switches,['reload',first]]) {
+    const fresh = step === 'cold' || step === 'reload' || step === 'rotate'
+    if (live && fresh) compilerWorkers++
     if (step === 'reload') {
       // Cache writes finish asynchronously after the response has been read.
       await page.waitForFunction(async urls => (await Promise.all(urls.map(url=>caches.match(url)))).every(Boolean),
@@ -157,9 +162,9 @@ async function check(browser, live) {
     })
     assert.equal(count('host.wasm'),0)
     if (step === 'cold') session = current
-    if (step === 'switch' || step === 'back') {
+    if (step !== 'cold' && step !== 'reload') {
       assert.deepEqual(current,session,'player or SPX frame navigated')
-      if (live) assert.equal(timings.readyTime,'Reused')
+      if (live) assert.equal(timings.readyTime==='Reused',!fresh)
     }
     console.log(mode,game,step,JSON.stringify(timings))
     assert(parseFloat(timings.startup)>0)
@@ -168,8 +173,8 @@ async function check(browser, live) {
     const documents = step === 'reload' ? 2 : 1
     assert.equal(count('runner.html'),documents)
     assert.equal(count('native.js'),documents)
-    assert.equal(workers.filter(p => p==='/play/compiler.worker.js').length,live ? documents : 0)
-    assert.equal(count('compiler.worker.js'),live ? documents : 0)
+    assert.equal(workers.filter(p => p==='/play/compiler.worker.js').length,compilerWorkers)
+    assert.equal(count('compiler.worker.js'),compilerWorkers)
     for (const name of runtime) {
       assert.equal(count(name),1,name+' must load once, including reload')
       assert.match(requests.find(u=>u.pathname==='/play/'+name).searchParams.get('v'),/^[a-f0-9]{64}$/)

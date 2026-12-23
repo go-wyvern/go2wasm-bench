@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
-import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory, fpsTarget } from '../../site/games.js'
+import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory, fpsTarget, pairedMetric, suiteMeasurements } from '../../site/games.js'
 import { compareGame } from '../../site/compare-games.js'
 import { gameNames } from '../../site/game-names.js'
 import { monitorFrames } from '../player/fps.js'
@@ -456,31 +456,38 @@ test('per-game history judges only pure compilation and keeps setup and commit i
   assert.equal(gameRows(first,'ready','replay')[0].wasmMs,40)
   assert.equal(gameRows(first,'total','replay')[0].wasmMs,51)
   assert.ok(html.indexOf(first.go2wasm)<html.indexOf(archived.go2wasm))
-  assert.match(html,/"40.00","10.00","70.00","35.00"/)
-  assert.doesNotMatch(html,/"51.00"|"102.00"/)
-  assert.match(html,/57\.1%/)
-  assert.doesNotMatch(html,/tag fail/)
-  const row = first.browserCompile.games[0]
-  row.wasmTotalMs = 3000
-  first.publication = {belowTarget:{'1':['total']}}
-  assert.doesNotMatch(view('ready'),/tag fail|Missed target/)
-  row.ixgoMs = 40
-  row.wasmMs = 44
-  first.publication = {withinTolerance:{'1':['compile']}}
-  assert.match(view('ready'),/tag tolerance[^>]*>110\.0% · Within tolerance/)
-  row.wasmMs = 48
-  first.publication = {belowTarget:{'1':['compile']}}
-  assert.match(view('ready'),/tag fail[^>]*>120\.0% · Missed target/)
-  delete first.publication
-  row.wasmMs = 40
-  row.ixgoMs = 40.01
-  assert.match(view('ready'),/&lt;100%/)
-  row.ixgoMs = 40
-  row.ixgoPrepareMs = 260.04
-  assert.match(view('setup'),/tag fail[^>]*>100\.0%/)
-  row.ixgoMs = 40.01
-  assert.doesNotMatch(view('ready'),/tag fail/)
-  assert.doesNotMatch(html,/9999/)
+  assert.match(html,/12.00.*10.00.*35.00.*40.00.*70.00.*57\.1%/)
+  assert.doesNotMatch(html,/51\.00|102\.00|9999/)
+  first.publication = {belowTarget:{'1':['compile']},withinTolerance:{'1':['fps']}}
+  assert.doesNotMatch(view('ready'),/Within tolerance|Missed target/)
+  assert.match(view('ready'),/tag warn/)
+})
+
+test('paired cells color the unrounded go2wasm to ixgo ratio', () => {
+  for (const [metric,good,warn,bad] of [['compile',50,100,100.01],['fps',100,90,89.99]]) {
+    assert.match(pairedMetric(good,100,metric),/tag good/)
+    assert.match(pairedMetric(warn,100,metric),/tag warn/)
+    assert.match(pairedMetric(bad,100,metric),/tag bad/)
+    assert.doesNotMatch(pairedMetric(5,null,metric),/tag|%/)
+    assert.doesNotMatch(pairedMetric(0,10,metric),/tag|%/)
+  }
+  assert.match(pairedMetric(50.001,100,'compile'),/tag warn">&gt;50\.0%/)
+  assert.match(pairedMetric(99.999,100,'fps'),/tag warn">&lt;100\.0%/)
+  assert.doesNotMatch(pairedMetric(1,2),/tag|%/)
+})
+
+test('suite measurements pair both engines by game before taking medians', () => {
+  const rows = new Map([
+    ['1',{input:'replay',xgoMs:1,wasmCompileMs:5,ixgoCompileMs:10,wasmFps:55,ixgoFps:50}],
+    ['2',{input:'replay',xgoMs:2,wasmCompileMs:9,wasmFps:3}],
+    ['3',{input:'idle',xgoMs:3,wasmFps:75,ixgoFps:80}]
+  ])
+  const median = a=>a.length ? a[Math.floor(a.length/2)] : null
+  const point = suiteMeasurements(rows,['1','2','3'],median,'replay')
+  assert.equal(point.xgoMs,2)
+  assert.equal(point.wasmCompileMs,5)
+  assert.equal(point.wasmFps,55)
+  assert.equal(point.replaySummary,'1 / 3')
 })
 
 test('FPS filters use unrounded paired values and a strict high-FPS exception', () => {
@@ -522,7 +529,7 @@ test('only the fixed clock advances decoded samples and fires their ended events
 
 test('SPX replay advances logical ticks without freezing an independent work clock', async () => {
   for (const clock of ['go2wasm', 'ixgo']) {
-    for (const workClock of ['fixed', 'host']) {
+    for (const workClock of ['fixed', 'host', 'virtual']) {
       const window = {AudioContext: class {}}
       const mem = new WebAssembly.Memory({initial:1})
       const WebAssemblyAPI = {instantiate: async () => ({exports: {mem}})}
@@ -550,6 +557,8 @@ test('SPX replay advances logical ticks without freezing an independent work clo
         assert.equal(go['runtime.walltime'], wall)
         assert.equal(go['runtime.nanotime1'], nano)
         assert.ok(second > first)
+      } else if (workClock === 'virtual') {
+        assert.equal(second - first, 100n)
       } else {
         assert.equal(second, first)
       }
@@ -563,6 +572,9 @@ test('SPX replay advances logical ticks without freezing an independent work clo
   }
   const replay = inputFor(undefined, '26831455', true, 60)
   assert.equal(replay.workClock, 'host')
+  const chess = inputFor(undefined, '751225734', true, 60)
+  assert.equal(chess.workClock, 'virtual')
+  assert.equal(chess.info.sha256, '5b460424f3131df5495a4409a056245927931f9a81a82969277715a13e585aff')
   assert.equal(JSON.parse(replay.data).workClock, undefined)
 })
 

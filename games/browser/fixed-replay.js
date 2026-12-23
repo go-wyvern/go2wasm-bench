@@ -1,7 +1,7 @@
 // Loaded only for a correctness replay. Leave the browser's render clock alone.
 // Each page runs one engine and one game, so hooks live for just this replay.
 window.installFixedReplay = function (input, workClock = 'fixed') {
-  if (input.fixedTimestep !== 1 / 60 || !['fixed', 'host'].includes(workClock)) {
+  if (input.fixedTimestep !== 1 / 60 || !['fixed', 'host', 'virtual'].includes(workClock)) {
     throw Error('Expected 60 Hz SPX replay and a known work clock')
   }
   const names = new Map(), transforms = new Map(), counts = new Map()
@@ -17,9 +17,14 @@ window.installFixedReplay = function (input, workClock = 'fixed') {
   // SPX sets the logical delta in input_session.go. Timers, scripts and
   // tweens advance by one replay tick. A cooperative loop may need to
   // observe elapsed work inside that tick to reach its yield deadline.
-  // In that mode leave both Go clocks intact, including monotonic time.
-  // Preserve the frozen Go clock for fixtures verified with that clock.
-  const now = () => 1700000000000000000n + BigInt(Math.round(updates * 1e9 * input.fixedTimestep))
+  // A virtual work clock lets busy loops reach their deadline without
+  // tying the number of script rounds to machine speed. Use the same
+  // 100 ns quantum per clock read on both backends. Never turn back time.
+  // SPX logic and audio still advance only in advance(), at 60 Hz.
+  const epoch = 1700000000000000000n
+  const tickTime = () => epoch + BigInt(Math.round(updates * 1e9 * input.fixedTimestep))
+  let workTime = epoch
+  const now = workClock === 'virtual' ? () => (workTime += 100n) : tickTime
   for (const key of ['instantiate','instantiateStreaming']) {
     const instantiate = WebAssembly[key]
     WebAssembly[key] = async function (module, imports, ...args) {
@@ -27,11 +32,11 @@ window.installFixedReplay = function (input, workClock = 'fixed') {
       const timer = imports?.['go2wasm.clock']
       let memory
       if (timer?.now) {
-        if (workClock === 'fixed') timer.now = now
+        if (workClock !== 'host') timer.now = now
         clock = 'go2wasm'
       }
       if (go?.['runtime.nanotime1']) clock = 'ixgo'
-      if (workClock === 'fixed' && go?.['runtime.nanotime1']) {
+      if (workClock !== 'host' && go?.['runtime.nanotime1']) {
         go['runtime.nanotime1'] = sp => new DataView(memory.buffer).setBigInt64((sp>>>0)+8, now(), true)
         go['runtime.walltime'] = sp => {
           const view = new DataView(memory.buffer), t = now()
@@ -115,7 +120,10 @@ window.installFixedReplay = function (input, workClock = 'fixed') {
   }
 
   return {
-    advance() { audio = mix(++updates) }, state, draw,
+    advance() {
+      audio = mix(++updates)
+      if (workClock === 'virtual' && workTime < tickTime()) workTime = tickTime()
+    }, state, draw,
     async result() {
       return {clock, workClock, audio, updates, frames:await Promise.all(frames), states:await Promise.all(states)}
     }
