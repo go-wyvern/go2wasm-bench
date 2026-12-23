@@ -122,7 +122,7 @@ function clearStats() {
   $('ups').textContent = $('fps').textContent = $('avg').textContent = $('startup').textContent = '—'
   for (const id of ['area','line']) $(id).removeAttribute('d')
   if (live) {
-    for (const id of ['guestSize','waitTime','xgoTime','sceneTime','compileTime','goTotal']) $(id).textContent = '—'
+    for (const id of ['guestSize','waitTime','xgoTime','sceneTime','compileTime']) $(id).textContent = '—'
     $('guestSize').removeAttribute('title')
     $('method').textContent = t('Setup starts on page load. Go → Wasm measures compilation only.',
       '打开页面即开始准备。Go → Wasm 仅统计编译耗时。')
@@ -233,7 +233,7 @@ async function assembleProject(run, input, host) {
   if (input.live) {
     stage('compile', t('Preparing compiler','准备编译器'))
     const waitStart = performance.now()
-    const deps = await host.worker.ready
+    await host.worker.ready
     signal.throwIfAborted()
     $('waitTime').textContent = duration(performance.now() - waitStart)
     const warm = host.uses++ > 0
@@ -250,7 +250,6 @@ async function assembleProject(run, input, host) {
         stage('compile','Go → Wasm')
       } else if (step === 'wasm') {
         $('compileTime').textContent = duration(ms)
-        $('goTotal').textContent = duration(ms + (warm ? 0 : deps))
         stage('compile',t('✓ Ready','✓ 就绪'),true)
       }
     })
@@ -382,7 +381,7 @@ $('fullscreen').onclick = () => document.fullscreenElement ? document.exitFullsc
 // playback build and must never overwrite one half of a comparison.
 function renderPair(row, origin) {
   $('sampleOrigin').textContent = origin
-  for (const field of ['ixgoTotalMs','wasmTotalMs','ixgoMs','wasmMs','ixgoPrepareMs','wasmPrepareMs']) {
+  for (const field of ['ixgoMs','wasmMs','ixgoPrepareMs','wasmPrepareMs']) {
     $(field).textContent = duration(row?.[field])
   }
   $('pairedXgo').textContent = duration(row?.xgoMs)
@@ -445,11 +444,11 @@ function configure(data) {
   $('catalog').href = docs+'showcase.html?game='+game.id
   $('project').href = 'https://scratch.mit.edu/projects/'+game.id+'/'
   $('lab').href = 'lab.html?game='+game.id
-  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=total#game-history'
+  $('bench').href = '../games.html?lang='+lang+'&game='+game.id+'&to='+(game.compilerSHA || data.commit)+'&build=ready#game-history'
   const record = data.benchmark
-  const tolerance = data.publication?.withinTolerance?.[game.id] || []
-  const missed = data.publication?.belowTarget?.[game.id] || []
-  const names = {total:t('first build','首次合计'),compile:t('compile only','纯编译'),fps:'FPS',size:t('Guest size','Guest 体积')}
+  const tolerance = (data.publication?.withinTolerance?.[game.id] || []).filter(key=>key!=='total')
+  const missed = (data.publication?.belowTarget?.[game.id] || []).filter(key=>key!=='total')
+  const names = {compile:t('compile only','纯编译'),fps:'FPS',size:t('Guest size','Guest 体积')}
   const status = missed.length ?
     t(' · Missed CI targets · ',' · 云端未达标 · ')+missed.map(k=>names[k]).join(' / ') :
     tolerance.length ? t(' · Within CI tolerance · ',' · 云端容差内 · ')+tolerance.map(k=>names[k]).join(' / ') :

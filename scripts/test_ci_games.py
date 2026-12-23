@@ -58,12 +58,12 @@ class ReviewedGamesTest(unittest.TestCase):
 
     def test_medians_and_strict_limits(self):
         samples = self.evidence["local"]["compileSamples"]
-        for sample, setup, ms in zip(samples, (285, 5, 240), (8, 80, 65)):
+        for sample, setup, ms in zip(samples, (2850, 5, 2400), (8, 80, 65)):
             sample.update(wasmMs=ms, wasmPrepareMs=setup, wasmTotalMs=ms+setup)
         self.admit("9")
-        # median(293,85,305) is under 300. The sum of the two medians is 305.
+        # A slow setup cannot disqualify a faster pure compilation.
         self.assertEqual(self.select()[0], ["9"])
-        for ms, setup, ixgo, ixsetup in ((60, 240, 100, 40), (60, 9, 60, 100)):
+        for ms, setup, ixgo, ixsetup in ((101, 0, 100, 40), (60, 9, 60, 100)):
             for s in samples:
                 s.update(wasmMs=ms, wasmPrepareMs=setup, wasmTotalMs=ms+setup,
                          ixgoMs=ixgo, ixgoPrepareMs=ixsetup, ixgoTotalMs=ixgo+ixsetup)

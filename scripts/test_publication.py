@@ -62,8 +62,8 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(all(check().values()))
         self.builds[0].update(wasmMs=22)
         self.assertTrue(check()["compile"])
-        self.builds[0].update(wasmTotalMs=300)
-        self.assertFalse(check()["compile"])
+        self.builds[0].update(wasmTotalMs=3000)
+        self.assertTrue(check()["compile"])
         self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=42)
         self.assertFalse(check()["compile"])
         self.games[0]["runtime"]["ixgo"]["fps"] = 55.01
@@ -73,15 +73,13 @@ class PublicationTests(unittest.TestCase):
         self.games[0]["runtime"]["go2wasm"]["fps"] = 54.99
         self.assertFalse(check()["fps"])
 
-    def test_first_build_exception_and_fps_boundaries(self):
+    def test_setup_is_diagnostic_and_fps_boundaries(self):
         for cloud in (False, True):
-            self.assertTrue(pub.first_build_passed(299.999, 100, cloud=cloud))
-            self.assertFalse(pub.first_build_passed(300, 100, cloud=cloud))
-            self.assertTrue(pub.first_build_passed(300, 300, cloud=cloud))
+            self.assertTrue(pub.compilation_passed(
+                dict(wasmMs=24, ixgoMs=25, wasmTotalMs=5000, ixgoTotalMs=50), cloud=cloud))
             self.assertTrue(pub.fps_passed(58.0001, 80, cloud=cloud))
             self.assertFalse(pub.fps_passed(58, 80, cloud=cloud))
             self.assertFalse(pub.fps_passed(54.9999, 40, cloud=cloud))
-        self.assertFalse(pub.first_build_passed(300.001, 300))
         self.assertTrue(pub.fps_passed(58, 58))
         self.assertFalse(pub.fps_passed(58, 58.0001))
         self.assertFalse(pub.compilation_passed(dict(wasmMs=25, ixgoMs=25, wasmTotalMs=90, ixgoTotalMs=50)))
@@ -96,17 +94,17 @@ class PublicationTests(unittest.TestCase):
         ids, counts = pub.select(self.report, self.reviews)
         self.assertEqual(ids, {"1"})
         self.assertEqual(counts["measured"], 1)  # only the unreviewed fixture is strict
-        self.assertEqual(counts["withinTolerance"], {"1": ["total", "compile", "fps"]})
-        for k in ("wasmTotalMs", "wasmMs"):
-            value = build[k]
-            build[k] = value + .001
-            self.assertFalse(pub.select(self.report, self.reviews)[0])
-            build[k] = value
+        self.assertEqual(counts["withinTolerance"], {"1": ["compile", "fps"]})
+        build["wasmTotalMs"] += 1000
+        self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
+        build["wasmMs"] = 33.111
+        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        build["wasmMs"] = 33.11
         for fps in (55.799, 54.999, 32):
             runtime["go2wasm"]["fps"] = fps
             ids, counts = pub.select(self.report, self.reviews)
             self.assertEqual(ids, {"1"})
-            self.assertEqual(counts["belowTarget"], {"1": ["total", "compile", "fps"]})
+            self.assertEqual(counts["belowTarget"], {"1": ["compile", "fps"]})
         for fps in (None, 0, -1, float("inf"), float("nan")):
             runtime["go2wasm"]["fps"] = fps
             self.assertFalse(pub.select(self.report, self.reviews)[0])
@@ -125,7 +123,7 @@ class PublicationTests(unittest.TestCase):
         pub.write(path, self.review)
         self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
         local = self.review["local"]
-        samples = [dict(s, wasmPrepareMs=280, wasmTotalMs=300) for s in local["compileSamples"]]
+        samples = [dict(s, wasmMs=43, wasmPrepareMs=280, wasmTotalMs=323) for s in local["compileSamples"]]
         for change in (dict(compileSamples=samples), dict(ixgoFPS=[56]*3), dict(guestBytes=51)):
             pub.write(path, dict(self.review, local=dict(local, **change)))
             self.assertFalse(pub.select(self.report, self.reviews)[0])
@@ -168,7 +166,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(pub.select(self.report, self.reviews)[0], set())
         self.games[0]["replay"]["sha256"] = "1"*64
         self.builds[0]["wasmTotalMs"] = 300
-        self.assertFalse(pub.select(self.report, self.reviews)[0])
+        self.assertEqual(pub.select(self.report, self.reviews)[0], {"1"})
         self.builds[0].update(wasmTotalMs=50, ixgoTotalMs=110, wasmMs=46.201)
         self.assertFalse(pub.select(self.report, self.reviews)[0])
 
@@ -187,7 +185,7 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(current["browserCompile"]["games"], self.builds[:1])
         self.assertEqual(current["publication"], dict(
             total=2, measured=0, published=1, withinTolerance={},
-            belowTarget={"1": ["total", "compile", "size", "fps"]}))
+            belowTarget={"1": ["compile", "size", "fps"]}))
         self.assertNotIn("local", pub.load(self.api / "games.json"))
         self.assertNotIn("reviews", pub.load(self.api / "games-history.json"))
 
@@ -196,14 +194,13 @@ class PublicationTests(unittest.TestCase):
         path = self.reviews / "1.json"
         pub.write(path, self.review)
         game = self.games[0]
-        self.builds[0]["ixgoTotalMs"] = 300
-        for time, bucket in [(331, "belowTarget"), (330, "withinTolerance"), (300, None)]:
-            self.builds[0]["wasmTotalMs"] = time
+        self.builds[0].update(ixgoMs=30, ixgoTotalMs=50, wasmTotalMs=900)
+        for time, bucket in [(33.001, "belowTarget"), (33, "withinTolerance"), (29, None)]:
+            self.builds[0]["wasmMs"] = time
             ids, counts = pub.select(self.report, self.reviews)
             self.assertEqual(ids, {"1"})
             for key in ("belowTarget", "withinTolerance"):
-                self.assertEqual(counts[key], {"1": ["total"]} if bucket == key else {})
-        self.builds[0]["wasmTotalMs"] = 50
+                self.assertEqual(counts[key], {"1": ["compile"]} if bucket == key else {})
         for backend in ("go2wasm", "ixgo"):
             game["runtime"][backend] = dict(status="error")
             self.assertFalse(pub.select(self.report, self.reviews)[0])

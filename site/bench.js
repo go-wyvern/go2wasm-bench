@@ -180,14 +180,14 @@ async function gamePage() {
     const meta = `<span>go2wasm ${revision(report.go2wasm)}</span>
       <a href="${compiler}/actions/runs/${run}" target="_top">${t('Run','运行')} #${run} ↗</a>`
     const checks = [
-      [t('First build','首次编译'),t('Setup plus compilation must take no longer than ixgo or less than 300 ms. Compilation alone must beat ixgo.',
-        '首次合计中位数须不超过 ixgo 或小于 300 ms，纯编译中位数须低于 ixgo。')],
+      [t('Compile only','纯编译'),t('Pure compilation must beat ixgo. The optimization goal is 50% of ixgo or less. Setup measures one-time initialization and is shown separately.',
+        '纯编译须快于 ixgo，优化目标为 ixgo 的 50% 以内。准备耗时单列，反映 ispx.Init 的一次性开销。')],
       [t('Guest size','Guest 体积'),t('game.wasm at most 5× the generated Go source.',
         'game.wasm 不超过生成的 Go 源码的 5 倍。')],
       [t('Gameplay','运行帧率'),t('With 60 Hz input and a 90 FPS cap, reach 55 FPS and match ixgo, or exceed 58 FPS.',
         '60 Hz 输入、上限 90 FPS。至少 55 FPS，超过 58 FPS 可免与 ixgo 比较。55 至 58 FPS 须不低于 ixgo。')],
-      [t('First release','首次上线'),t('CI allows 110% of ixgo for both relative time limits. FPS misses are flagged and do not prevent play.',
-        '云端首次合计和纯编译相对上限均为 ixgo 的 110%。帧率未达标会标注，仍可试玩。')],
+      [t('First release','首次上线'),t('CI allows up to 110% of ixgo’s pure compilation time. FPS misses are flagged and do not prevent play.',
+        '云端纯编译上限为 ixgo 的 110%。帧率未达标会标注，仍可试玩。')],
       [t('Correctness','正确性'),t('Matching frames and game state at every fixed tick, plus working real-time input.',
         '固定时钟下逐帧画面与游戏状态一致，实时输入有效且运行无错误。')]
     ]

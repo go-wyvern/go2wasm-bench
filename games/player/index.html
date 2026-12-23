@@ -146,7 +146,6 @@
             <div class="row metric"><span data-zh="场景准备">Scene setup</span><b id="sceneTime">—</b></div>
           </div>
           <div id="liveBackend" hidden>
-            <div class="row metric"><span data-zh="准备 + 编译">Setup + compile</span><b id="goTotal">—</b></div>
             <div class="row metric total"><span>Go → Wasm</span><b id="compileTime">—</b></div>
           </div>
           <p id="method"></p>
@@ -168,16 +167,15 @@
       <table>
         <thead><tr><th scope="col" data-zh="同一份 Go 源码">Same Go source</th>
           <th scope="col" data-zh="纯编译">Compile</th>
-          <th scope="col" data-zh="准备">Setup</th>
-          <th scope="col" data-zh="准备 + 编译">Setup + compile</th></tr></thead>
+          <th scope="col" data-zh="准备">Setup</th></tr></thead>
         <tbody>
-          <tr><th scope="row"><span>ixgo</span> Go → interp</th><td id="ixgoMs">—</td><td id="ixgoPrepareMs">—</td><td id="ixgoTotalMs">—</td></tr>
-          <tr><th scope="row"><span>go2wasm</span> Go → Wasm</th><td id="wasmMs">—</td><td id="wasmPrepareMs">—</td><td id="wasmTotalMs">—</td></tr>
+          <tr><th scope="row"><span>ixgo</span> Go → interp</th><td id="ixgoMs">—</td><td id="ixgoPrepareMs">—</td></tr>
+          <tr><th scope="row"><span>go2wasm</span> Go → Wasm</th><td id="wasmMs">—</td><td id="wasmPrepareMs">—</td></tr>
         </tbody>
       </table>
       <div class="row note">
         <p><span data-zh="共享前端">Shared front end</span> · XGo → Go <b id="pairedXgo">—</b></p>
-        <p data-zh="首次合计不超过 ixgo 或小于 300 ms，纯编译快于 ixgo。首次上线时云端两项相对上限均为 ixgo 的 110%。每轮先相加再取中位数。不含 XGo 转换、模块加载和 Worker 启动。">Setup plus compilation must take no longer than ixgo or less than 300 ms. Compilation alone must beat ixgo. In CI, both relative limits are 110% of ixgo. Totals are added per run before taking the median. Excludes XGo, module loading and Worker startup.</p>
+        <p data-zh="纯编译须快于 ixgo，优化目标为 ixgo 的 50% 以内。准备耗时单列，反映 ispx.Init 的一次性开销。云端首次上线允许 10% 相对波动。计时不含 XGo 转换、模块加载和 Worker 启动。">Pure compilation must beat ixgo. The optimization goal is 50% of ixgo or less. Setup measures one-time initialization and is shown separately. CI allows 10% variation on first publication. Timings exclude XGo, module loading and Worker startup.</p>
       </div>
       <p role="status" id="compareProgress"></p>
     </section>

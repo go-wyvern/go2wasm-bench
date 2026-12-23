@@ -151,7 +151,7 @@ def summarize(report):
     scopes = [("Compile only", "Ms")]
     first = report["browserCompile"]["protocol"] == "paired-ispx-v1"
     if first:
-        scopes.extend([("Compiler setup", "PrepareMs"), ("Setup + first compile", "TotalMs")])
+        scopes.append(("Compiler setup (diagnostic)", "PrepareMs"))
     for title, suffix in scopes:
         print(f"| {title} |", *(f"{median(g[k+suffix] for g in rows):.2f} ms |"
                                 for k in ("ixgo", "wasm")))
@@ -165,7 +165,7 @@ def summarize(report):
                  and fps_passed(r["go2wasm"]["fps"], r["ixgo"]["fps"]) for r in group)
     if first:
         passed_build = sum(compilation_passed(g) for g in rows)
-        print(f"\n(Setup + compile ≤ ixgo or < 300 ms) and compile < ixgo · {passed_build}/{len(rows)} games")
+        print(f"\nPure compile < ixgo · {passed_build}/{len(rows)} games")
     print(f"\n60 Hz · go2wasm ≥ 55 FPS and (≥ ixgo or > 58 FPS) · {passed}/{len(group)} games")
     print("\n| Game | Replay | Player | Median FPS (min–max) | SPX UPS | Speed | Activity/s |")
     print("| --- | --- | --- | ---: | ---: | ---: | ---: |")

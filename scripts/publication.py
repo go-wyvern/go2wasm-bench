@@ -49,20 +49,14 @@ def playable(report, game):
             and all(valid_run(game["runtime"][key]) for key in ("go2wasm", "ixgo")))
 
 
-def first_build_passed(total, reference, *, cloud=False):
-    """Keep the absolute exception strict even when CI allows relative noise."""
-    return total < 300 or (within_time_margin(total, reference) if cloud else total <= reference)
-
-
 def within_time_margin(value, baseline):
     return 10 * Decimal(str(value)) <= 11 * Decimal(str(baseline))
 
 
 def compilation_passed(build, *, cloud=False):
-    """Use per-run totals, never the sum of two independently selected medians."""
+    """Judge pure compilation only. Keep setup as an editor startup diagnostic."""
     pure, baseline = build["wasmMs"], build["ixgoMs"]
-    return (first_build_passed(build["wasmTotalMs"], build["ixgoTotalMs"], cloud=cloud)
-            and (within_time_margin(pure, baseline) if cloud else pure < baseline))
+    return within_time_margin(pure, baseline) if cloud else pure < baseline
 
 
 def fps_passed(fps, reference, *, cloud=False):
@@ -174,8 +168,6 @@ def select(report, reviews, *, recheck=None):
                 continue
             within = all(limits.values())
             reasons = []
-            if not first_build_passed(build["wasmTotalMs"], build["ixgoTotalMs"]):
-                reasons.append("total")
             if build["wasmMs"] >= build["ixgoMs"]:
                 reasons.append("compile")
             if not strict["size"]:

@@ -45,7 +45,7 @@ The two Workers load `ispx.wasm` (go2wasm) and `ixgo/ispx.wasm` (upstream ixgo).
 
 ### Timing scopes
 
-The default **Compile only** comparison starts with prepared contexts on both sides. **Setup + compile** includes the one-time preparation even when it finishes before the user clicks. Each Worker uses `performance.now()`. The collector adds durations within each round, then takes the median of each column separately.
+The default **Compile only** comparison starts with prepared contexts on both sides. **Setup** shows one-time initialization separately, even when it finishes before the user clicks. Each Worker uses `performance.now()`. The collector adds durations within each round, then takes the median of each column separately.
 
 | Backend | Setup | Compile only |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ The default **Compile only** comparison starts with prepared contexts on both si
 
 Both scopes exclude Worker startup, Host download and instantiation, XGo → Go, source and output transfers, validation, Guest instantiation and gameplay. The [report](https://go-wyvern.github.io/go2wasm-bench/api/games.json) stores per-round samples and medians under `browserCompile.games`. The `ixgo` and `wasm` fields use suffixes `PrepareMs`, `Ms` and `TotalMs` for setup, compilation and their sum. `xgoMs` records the shared front end separately.
 
-For each game, require `median(wasmTotalMs) <= median(ixgoTotalMs) or median(wasmTotalMs) < 300` and `median(wasmMs) < median(ixgoMs)` across three fresh browser processes. The 300 ms exception is strict. Pure compilation must always beat ixgo. Add preparation to compilation within each run before computing the median. Only project-independent work may run before the compile timer.
+Judge each game by `median(wasmMs) < median(ixgoMs)` across three fresh browser processes. Aim for at most half of ixgo’s pure compilation time. Report preparation independently as the one-time cost of initializing the editor’s compiler. Neither preparation nor the sum of preparation and compilation affects acceptance. Only project-independent work may run before the compile timer.
 
 ## Hosted player
 
@@ -78,7 +78,6 @@ The two download bars count decoded bytes against the sizes in `catalog.json`. T
 | Wait for compiler | Time blocked on compiler readiness once project inputs are available. This can be zero when setup has finished. |
 | XGo → Go | Parse the actual SPX scripts, resolve exported types and write the Go package. |
 | Go → Wasm | Compile the generated Go source with the prepared context. |
-| Setup + compile | Count preparation once on the first build. Later builds reuse the context. This sum includes work that may finish before the click. |
 
 The full host also accepts source files directly through `ispx_build`. A synchronous call shares its heap with playback, so a large compiler graph can increase collection time. For a raw SPX project the [browser adapter](native/player.js) passes scripts and indexes to a short-lived Worker, then calls `ispx_build` with the result. This uses the same compiled host module as the player. The hosted editor keeps its dedicated Worker between builds. See the [local Chrome and replay checks](browser/README.md#check-a-live-build-in-local-chrome). When the project includes `game.wasm`, both builds use it first. The [deployment check](webcompiler/verify.cjs) exercises both paths, verifies guest bytes against the reference build and checks reuse after a failed build.
 

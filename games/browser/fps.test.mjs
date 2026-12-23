@@ -440,7 +440,7 @@ test('per-game differences keep both engine gaps separate from compiler changes'
 })
 
 
-test('per-game history highlights pure compilation and keeps paired totals and commit identity', () => {
+test('per-game history judges only pure compilation and keeps setup and commit identity', () => {
   const archived = {go2wasm:'a'.repeat(40),games:[{id:'1', wasmMs:9999}]}
   const first = {go2wasm:'b'.repeat(40),games:[{id:'1'}],browserCompile:{
     protocol:'paired-ispx-v1',games:[{id:'1',wasmMs:40,wasmPrepareMs:10,wasmTotalMs:51,
@@ -456,31 +456,25 @@ test('per-game history highlights pure compilation and keeps paired totals and c
   assert.equal(gameRows(first,'ready','replay')[0].wasmMs,40)
   assert.equal(gameRows(first,'total','replay')[0].wasmMs,51)
   assert.ok(html.indexOf(first.go2wasm)<html.indexOf(archived.go2wasm))
-  assert.match(html,/"40.00","51.00","70.00","102.00"/)
-  assert.doesNotMatch(html,/"10.00"|"35.00"/)
-  assert.match(html,/50\.0%/)
+  assert.match(html,/"40.00","10.00","70.00","35.00"/)
+  assert.doesNotMatch(html,/"51.00"|"102.00"/)
   assert.match(html,/57\.1%/)
   assert.doesNotMatch(html,/tag fail/)
   const row = first.browserCompile.games[0]
-  row.wasmTotalMs = 299.999
-  assert.doesNotMatch(view('total'),/tag fail/)
-  row.wasmTotalMs = 300
-  assert.match(view('total'),/tag fail/)
-  row.ixgoTotalMs = 300
-  assert.doesNotMatch(view('total'),/tag fail/)
-  row.wasmTotalMs = 330
-  first.publication = {withinTolerance:{'1':['total']}}
-  assert.match(view('ready'),/tag tolerance[^>]*>110\.0% · Within tolerance/)
-  assert.doesNotMatch(view('ready'),/tag fail/)
-  row.wasmTotalMs = 360
+  row.wasmTotalMs = 3000
   first.publication = {belowTarget:{'1':['total']}}
+  assert.doesNotMatch(view('ready'),/tag fail|Missed target/)
+  row.ixgoMs = 40
+  row.wasmMs = 44
+  first.publication = {withinTolerance:{'1':['compile']}}
+  assert.match(view('ready'),/tag tolerance[^>]*>110\.0% · Within tolerance/)
+  row.wasmMs = 48
+  first.publication = {belowTarget:{'1':['compile']}}
   assert.match(view('ready'),/tag fail[^>]*>120\.0% · Missed target/)
-  assert.doesNotMatch(view('ready'),/Within tolerance/)
   delete first.publication
-  row.wasmTotalMs = 300
-  row.ixgoTotalMs = 300.04
-  assert.match(view('total'),/&lt;100%/)
-  assert.doesNotMatch(view('total'),/tag fail/)
+  row.wasmMs = 40
+  row.ixgoMs = 40.01
+  assert.match(view('ready'),/&lt;100%/)
   row.ixgoMs = 40
   row.ixgoPrepareMs = 260.04
   assert.match(view('setup'),/tag fail[^>]*>100\.0%/)
