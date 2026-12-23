@@ -158,14 +158,29 @@ function fail(run, error) {
   display('error', error?.message?.slice(0,180) || t('Unable to run this game. Try again or open Debug tools.', '运行失败，请重试或打开调试工具。'))
 }
 
-async function responseFor(path, signal) {
-  const response = await fetch(path, {signal})
-  if (!response.ok) throw Error(path + ' HTTP ' + response.status)
-  return response
-}
-async function download(path, signal, text = false) {
-  const response = await responseFor(path, signal)
-  return text ? response.text() : response.arrayBuffer()
+// The catalog pairs each precompiled Guest with a specific Host. Version
+// the module independently so a deployment can reuse the unchanged ZIP.
+function preloadBundle(game, signal, update) {
+  const base = 'games/'+game.id
+  const guest = new URL(base+'.wasm', document.baseURI)
+  guest.searchParams.set('v', game.wasmSHA256)
+  const total = game.assetBytes + game.wasmBytes
+  let bytes = 0
+  update(0)
+  async function load(url) {
+    const response = await fetch(url, {signal})
+    if (!response.ok) throw Error(url+' HTTP '+response.status)
+    if (!response.body || typeof TransformStream === 'undefined') return response.arrayBuffer()
+    const stream = response.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        bytes += chunk.byteLength
+        update(Math.min(100, Math.floor(bytes * 100 / total)))
+        controller.enqueue(chunk)
+      }
+    }))
+    return new Response(stream).arrayBuffer()
+  }
+  return Promise.all([load(base+'.zip'), load(guest)])
 }
 
 const engine = createSession($('screen'))
@@ -242,14 +257,15 @@ function preload() {
     const controller = new AbortController()
     const {signal} = controller
     const progress = downloadProgress('game', signal)
-    const data = preloadGame(game, live, signal, percent => progress(Math.min(percent, 99)))
-      .then(async ([raw, source]) => {
-        signal.throwIfAborted()
-        $('gamePercent').textContent = t('Unpacking', '解压中')
-        const contents = await unpackAssets(raw, signal)
-        progress(100)
-        return [contents, source]
-      })
+    const update = percent => progress(Math.min(percent, 99))
+    const files = live ? preloadGame(game, true, signal, update) : preloadBundle(game, signal, update)
+    const data = files.then(async ([raw, source]) => {
+      signal.throwIfAborted()
+      $('gamePercent').textContent = t('Unpacking', '解压中')
+      const contents = await unpackAssets(raw, signal)
+      progress(100)
+      return [contents, source]
+    })
     const pending = project = {id:game.id,live,controller,data}
     data.catch(() => { pending.failed = true })
   }
@@ -501,8 +517,8 @@ async function compareHere(revision) {
   note.textContent = t('Loading both Web Worker compilers…','正在加载两套 Web Worker 编译器…')
   try {
     const {loadCompilers, compareProject} = await import('./compare.js')
-    const [modules, scripts, raw] = await Promise.all([
-      loadCompilers(signal), download('games/'+game.id+'.json',signal,true), download('games/'+game.id+'.zip',signal)
+    const [modules, [raw, scripts]] = await Promise.all([
+      loadCompilers(signal), preloadGame(game, true, signal, () => {})
     ])
     const indexes = fflate.unzipSync(new Uint8Array(raw), {filter:e=>e.name.endsWith('/index.json')})
     const progress = (i,step) => { signal.throwIfAborted(); note.textContent = i+' / 3 · '+step+'…' }
