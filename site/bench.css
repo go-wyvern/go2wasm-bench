@@ -242,7 +242,7 @@ footer{padding:15px 0 40px}
 /* Replay clock and logic measurements */
 .replay-picker{font-size:14px;white-space:nowrap;color:var(--mid)}
 .replay-picker select{background:var(--paper);border-color:#c6d6ff;color:var(--blue);font-weight:600}
-.sim-speed{display:block;margin-top:5px;color:var(--ink);font-weight:550}
+.sample-count{white-space:nowrap}
 #results td small,.logic-panel td small{display:block;color:var(--mid);font-size:12px}
 .logic-panel{margin-top:14px}
 .logic-panel table{table-layout:fixed;white-space:normal}

@@ -206,9 +206,19 @@ def plan(report, reviews):
 
 def local_chrome(reviews, ids):
     """Publish per-game medians separately from single-commit Runner reports."""
+    from local_results import history
     games = []
+    data = reviews.parent
+    # File sizes can be recovered by content digest, even when the local
+    # measurements predate the first complete local benchmark archive.
+    sizes = {}
+    for path in (data / "runner-games").glob("*.json"):
+        for host in read(path).get("hosts", {}).values():
+            if host.get("status") == "ok":
+                sizes[host["sha256"]] = host["bytes"]
     for key in sorted(ids, key=int):
-        local = read(reviews / (key + ".json")).get("local", {})
+        review = read(reviews / (key + ".json"))
+        local = review.get("local", {})
         version = local.get("compiler") or local.get("compilerTree")
         fps_version = local.get("fpsCompiler") or version
         if not all(re.fullmatch("[a-f0-9]{40}", v or "") for v in (version, fps_version)):
@@ -227,10 +237,21 @@ def local_chrome(reviews, ids):
         if not all(type(x) is int and x > 0 for x in (go, guest)):
             continue
         row = {k: median(a) for k, a in series.items()}
+        for engine, field in (("ixgo", "ixgo"), ("go2wasm", "host")):
+            size = sizes.get(review["identity"].get(field))
+            if size:
+                row[engine + "HostBytes"] = size
         games.append(dict(row, id=key, version=version, tree=not local.get("compiler"),
                           fpsVersion=fps_version, chrome=local["chrome"], platform=local["platform"],
                           goBytes=go, wasmBytes=guest))
-    return dict(games=games)
+    hosts = {}
+    for engine in ("ixgo", "go2wasm"):
+        field = engine + "HostBytes"
+        if games and all(field in row for row in games):
+            values = [row[field] for row in games]
+            hosts[engine] = (dict(status="ok", bytes=values[0]) if min(values) == max(values)
+                             else dict(range=[min(values), max(values)]))
+    return dict(games=games, hosts=hosts, history=history(data, ids))
 
 
 def stage(site, reviews, work=None):

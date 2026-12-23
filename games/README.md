@@ -4,6 +4,21 @@
 
 The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. The go2wasm run replaces the logic module and adds two JavaScript loaders. Both runs use the same engine and canvas. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
 
+## Local Chrome
+
+From the bench repository, use macOS or Linux with Google Chrome, Python 3.10+, Node.js 24, npm, Git, jq and the GitHub CLI. Sign in with `gh auth login` using an account that can read go2wasm Actions artifacts and, for publication, write to go2wasm-bench. Set `CHROME_PATH` for a nonstandard Chrome executable. The script installs Playwright Core in a temporary directory if unavailable.
+
+```sh
+python3 scripts/local-chrome.py --check
+python3 scripts/local-chrome.py
+```
+
+The default is the newest compatible compiler in the Runner archive on `origin/main`. You can append a go2wasm commit SHA or an unambiguous prefix of at least seven characters. Check mode verifies the selection, duplicate status and build availability without starting Chrome. Use a commit whose SPX build artifact is still retained.
+
+The script verifies the CI Host, Guests and generated sources, restores the Favorite corpus and measures each game serially. Keep the machine awake and avoid competing GPU work. Each game gets three paired browser compilations and three real-time replay trials per engine at 60 Hz. The renderer is recorded. A full run can take roughly two hours. A retry reuses completed games under `out/local-chrome/<sha>/`. The final report is checked against the original modules, inputs and game list.
+
+By default the script creates `data/local-games/<sha>.json` on GitHub in a single commit to `main`. Pages publishes it under [Local Chrome](https://go-wyvern.github.io/go2wasm-bench/games.html?env=local#comparison). The local checkout is left unchanged. A previously recorded commit is rejected. To review before uploading, run `python3 scripts/local-chrome.py --no-push <sha>`. Publish that saved report with `python3 scripts/local-chrome.py --upload-only <sha>`. This also recovers from an interrupted upload. Saved reports are in `out/local-chrome/<sha>.json`.
+
 ## Publishing individual games
 
 Automatic CI builds and measures the Favorites listed in the pinned [review directory](../data/game-reviews/README.md). A recorded replay mismatch stays in CI for diagnosis and cannot enter the player. First publication requires matching correctness evidence, a valid gameplay measurement, the size limit and the [CI compilation limits](../data/game-reviews/README.md#cloud-publication). FPS misses appear on the page. The full measurements remain in [runner-games](../data/runner-games). The public player and its catalog, assets, sources, Guest modules and charts all use the same selection. An empty selection publishes the eligibility criteria without bundling the player runtime.
@@ -160,7 +175,7 @@ Open [go2wasm](http://127.0.0.1:18747/30746682/) or [ixgo](http://127.0.0.1:1874
 * **Host bytes** compare the official ixgo release with the measured go2wasm Host, including its source compiler.
 * **Compile milliseconds** use the [paired Web Worker measurements](#browser-compilation-benchmark) for the selected scope. The overview reports P50 across measured games and the paired P50 for games with valid samples on both backends.
 * **Game bytes** count the full validated Guest, including the lifecycle entry point. Assets, the common host and the transport envelope are excluded. ixgo builds an in-memory interpreter and produces no per-game Wasm.
-* **Average FPS** measures real WebGL frame intervals during SPX replay in headless Chrome at 480 × 360. Both engines consume the same input. The average weights each measured game equally. The **No input** filter selects startup measurements separately.
+* **Median FPS** measures real WebGL frame intervals during SPX replay in headless Chrome at 480 × 360. Both engines consume the same input. The overview takes the median of the paired games’ three-trial medians. The **No input** filter selects startup measurements separately.
 * **Logic UPS** counts completed `OnEngineUpdate` intervals per wall second. The simulation multiplier is UPS times the SPX timestep. A script can suspend during an update, so this rate alone cannot tell how often a script finished a loop.
 * **Activity** for #257 counts updates where a visible number moved down by five pixels. For #30746682 it counts completed board redraws. Both probes read existing SPX commands. They run only in the benchmark.
 * **Time per logic update** uses the same replay ticks for both players. Multiply the mean SPX callback time per draw interval by the interval count and divide by completed updates. Take the median of the three per-update costs for each engine. Historical archives retain only the FPS-median trial. Compare like samples using `100 × (1 − go2wasm / ixgo)`. Positive values indicate less time spent on updates. Host calls and scheduler waits are included. A high FPS can hide these differences when both engines reach the refresh rate.

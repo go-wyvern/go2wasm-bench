@@ -25,7 +25,7 @@ export function compareGame(id, before, after, key, direction, same) {
 
 export function renderComparison(container, {a,b,roster,from,to,lang,t,esc,names,metric='fps',onMetric,onGame}) {
   const metrics = new Map([
-    ['fps', ['Fps',t('Draw rate (FPS)','绘制帧率 (FPS)')]],
+    ['fps', ['Fps',t('Median FPS','中位 FPS')]],
     ['build', ['Ms',t('Build time (ms)','编译耗时 (ms)')]]
   ])
   const same = from === to

@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inputFor } from './replay.cjs'
-import { atReplayRate, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory, fpsTarget, pairedMetric, suiteMeasurements } from '../../site/games.js'
+import { atReplayRate, localHistory, replayHistory, gameRows, suitePoint, suiteSizes, timingHistory, fpsTarget, pairedMetric, suiteMeasurements } from '../../site/games.js'
 import { compareGame } from '../../site/compare-games.js'
 import { gameNames } from '../../site/game-names.js'
 import { monitorFrames } from '../player/fps.js'
@@ -390,7 +390,22 @@ test('allocation and GC history preserves zeroes, rates and median trial identit
   assert.equal(legacy.wasmFps,50)
 })
 
-test('suite trends retain paired rate means, independent medians, zeros and coverage', () => {
+test('local history keeps mixed-version medians separate from both commit series', () => {
+  const published = new Set(['1'])
+  const games = [{id:'1',platform:'darwin',chrome:'159'},{id:'2'}]
+  const snapshot = {games,hosts:{ixgo:{bytes:10}}}
+  assert.equal(localHistory(null,published).length,0)
+  const [legacy] = localHistory(snapshot,published)
+  assert.equal(legacy.mixed,true)
+  assert.deepEqual(legacy.games,[games[0]])
+  assert.equal(legacy.hosts.ixgo.bytes,10)
+  const local = {go2wasm:'a',runtimeConfig:{runner:'local-chrome'}}
+  snapshot.history = [local,{runtimeConfig:{runner:'github-actions'}}]
+  assert.deepEqual(localHistory(snapshot,published),[local])
+  assert.deepEqual(localHistory(snapshot,published,true),[legacy])
+})
+
+test('suite trends retain paired FPS medians, independent medians, zeros and coverage', () => {
   const report = {hosts:{go2wasm:{status:'ok',bytes:420}}}
   const rows = new Map([
     ['1',{input:'replay',ixgoFps:60,wasmFps:50,ixgoUps:58,wasmUps:49,ixgoMs:10,wasmMs:4,gcCycles:0}],
@@ -398,7 +413,14 @@ test('suite trends retain paired rate means, independent medians, zeros and cove
     ['3',{input:'replay',ixgoFps:40,wasmFps:52,ixgoMs:90,wasmMs:6,gcCycles:2}],
     ['4',{input:'idle',ixgoFps:22,wasmFps:60,ixgoMs:1,gcCycles:9}]
   ])
-  const middle = a=>a.sort((x,y)=>x-y)[a.length>>1]
+  const middle = values=>{
+    const a = [...values].sort((x,y)=>x-y)
+    return a.length ? (a[(a.length-1)>>1]+a[a.length>>1])/2 : null
+  }
+  const extra = new Map(rows).set('6',{input:'replay',ixgoFps:90,wasmFps:89})
+  const skew = suitePoint(report,extra,['1','3','6'],middle,'replay')
+  assert.equal(skew.ixgoFps,60)
+  assert.equal(skew.wasmFps,52)
   const p = suitePoint(report,rows,['1','2','3','5'],middle,'replay')
   assert.equal(p.ixgoFps,50)
   assert.equal(p.wasmFps,51)

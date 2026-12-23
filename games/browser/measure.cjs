@@ -524,7 +524,7 @@ async function run() {
   const browser = await chromium.launch({
     executablePath: chrome, headless, chromiumSandbox: true,
     args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-      ...(process.platform === 'linux' ? ['--use-angle=swiftshader'] : [])]
+      ...(process.platform === 'linux' && process.env.SPX_LOCAL_CHROME !== '1' ? ['--use-angle=swiftshader'] : [])]
   })
   try {
     const report = {

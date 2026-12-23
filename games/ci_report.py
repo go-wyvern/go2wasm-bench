@@ -64,7 +64,7 @@ def replay_medians(reports):
     return dict(reports[0], games=games, runtimeConfig=config)
 
 
-def combine(folder, sha, run_id, attempt):
+def combine(folder, sha, run_id, attempt, *, local=False):
     payload = folder / "payload"
     build = payload / "build"
     compiled_path = payload / "compiled.json"
@@ -121,7 +121,7 @@ def combine(folder, sha, run_id, attempt):
         if left.get("gameJSSHA256") != ixgo_js or right.get("gameJSSHA256") != go2wasm_js:
             raise ValueError("unexpected game.js for ixgo or go2wasm")
         for player in (left, right):
-            if (player["platform"] != "linux" or player["protocol"] != "spx-input-replay-v1"
+            if (player["platform"] != (sys.platform if local else "linux") or player["protocol"] != "spx-input-replay-v1"
                     or player["headless"] is not True
                     or player.get("diagnostic") or player["viewport"] != {"width": 480, "height": 360}):
                 raise ValueError("unexpected SPX run configuration")
@@ -133,8 +133,12 @@ def combine(folder, sha, run_id, attempt):
 
     # Verify every raw trial before selecting medians, including both outliers.
     report = replay_medians([measure(suffix) for suffix in ROUNDS])
-    report["runtimeConfig"].update(runner="github-actions", runId=run_id, attempt=attempt,
-                                   workload="gameplay-v3")
+    config = report["runtimeConfig"]
+    config["workload"] = "gameplay-v3"
+    if local:
+        config["runner"] = "local-chrome"
+    else:
+        config.update(runner="github-actions", runId=run_id, attempt=attempt)
     return report
 
 

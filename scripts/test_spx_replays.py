@@ -117,6 +117,10 @@ class ReplayTests(unittest.TestCase):
                 self.assertNotIn("runtime30", result["games"][0])
                 self.assertNotIn("replay30", result["games"][0])
                 self.assertEqual(merge.call_count, 3)
+                with patch("ci_report.merge", side_effect=self.trials), patch("ci_report.sys.platform", "linux"):
+                    local = combine(root, sha, None, None, local=True)
+                self.assertEqual(local["runtimeConfig"], dict(workload="gameplay-v3", repetitions=3,
+                                                              runner="local-chrome"))
                 (shard / "ixgo.json").write_text(json.dumps(dict(raw, measuredAt="0", gameJSSHA256=hashes["go2wasm"])))
                 with self.assertRaisesRegex(ValueError, "unexpected game.js"):
                     combine(root, sha, 42, 1)

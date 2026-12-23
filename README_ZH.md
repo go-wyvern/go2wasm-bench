@@ -46,6 +46,10 @@ python3 scripts/summary.py out "$(git -C ../go2wasm rev-parse HEAD)"
 
 [SPX 工作流](https://github.com/go-wyvern/go2wasm/actions/workflows/spx.yml)在 GitHub 托管的 Linux Runner 上测试全部 54 款游戏。一次推送包含多个提交时，按 `go2wasm/main` 的第一父提交链逐个测试。新测试只运行 60 Hz 回放。历史页仍可查看早期的 30 Hz 数据。同一游戏的两套后端在同一台 Runner 上依次运行，Chrome 使用软件 WebGL，画布保持 480 × 360。绘制 FPS 计入向画布提交的帧，逻辑 UPS 单独统计每秒完成的 SPX 更新次数。UPS 除以回放频率，得到每秒实际推进的模拟秒数。[历史页](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&env=runner&game=30746682#game-history)将 Runner 数据与旧的本地 Chrome 数据分开展示。
 
+[本地 Chrome](https://go-wyvern.github.io/go2wasm-bench/games.html?lang=zh&env=local#comparison) 和 GitHub Runner 分别展示总览、各游戏变化对比及单游戏历史。两种环境都单列准备时间和纯编译时间。总览 FPS 先按游戏取三轮中位数，再按引擎对所有配对游戏取中位数。早期跨版本实测保留各款对应的版本，独立于两组提交趋势。
+
+在 bench 仓库运行 `python3 scripts/local-chrome.py` 可[测试最新已归档的编译器并上传结果](games/README.md#local-chrome)，也可以在命令末尾指定编译器提交。已测过的提交会报错。上传只新增本地 Chrome 数据，保留 Runner 的归档和播放器文件。
+
 两种引擎各完整运行三轮回放。图表显示绘制 FPS 的中位数和三轮范围，其他指标取自中位数所在的那一轮。go2wasm 还记录每帧分配对象数、分配字节数、GC 次数与耗时。旧提交缺少计数器时图表留空。
 
 [SPX 回放](games/browser/README.md#spx-replay)覆盖 54 款游戏，其中 21 款沿用录制操作，5 款调整了操作，28 款使用专门编写的试玩脚本。两端输入和采样窗口一致。回放失败时曲线留空。随机事件仍会造成场景差异。[沙水对照实验](https://go-wyvern.github.io/go2wasm-bench/api/sand-water.json)在同一台 Runner 上对比实时鼠标操作和固定回放，数据单列，不计入提交曲线。
