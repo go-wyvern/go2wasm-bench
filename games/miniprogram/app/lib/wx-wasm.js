@@ -21,17 +21,30 @@ function readFile(filePath) {
   const fs = wx.getFileSystemManager()
   const candidates = [filePath, filePath.replace(/^\//, '')]
   return new Promise((resolve, reject) => {
+    let index = 0
     let last
-    for (const candidate of candidates) {
-      try {
-        const value = fs.readFileSync(candidate)
-        resolve(value)
+    const next = () => {
+      if (index >= candidates.length) {
+        reject(last || new Error(`unable to read ${filePath}`))
         return
+      }
+      const candidate = candidates[index++]
+      if (typeof fs.readFile === 'function') {
+        fs.readFile({
+          filePath: candidate,
+          success: result => resolve(result && result.data !== undefined ? result.data : result),
+          fail: error => { last = error; next() }
+        })
+        return
+      }
+      try {
+        resolve(fs.readFileSync(candidate))
       } catch (error) {
         last = error
+        next()
       }
     }
-    reject(last || new Error(`unable to read ${filePath}`))
+    next()
   })
 }
 
