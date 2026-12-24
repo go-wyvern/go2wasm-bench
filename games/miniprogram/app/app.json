@@ -1,0 +1,8 @@
+{
+  "pages": ["pages/player/index"],
+  "window": {
+    "navigationBarTitleText": "go2wasm precompiled"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

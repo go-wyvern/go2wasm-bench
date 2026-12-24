@@ -1,0 +1,11 @@
+{
+  "description": "go2wasm precompiled Host/Guest prototype",
+  "miniprogramRoot": ".",
+  "compileType": "miniprogram",
+  "libVersion": "3.0.0",
+  "setting": {
+    "es6": true,
+    "minified": false,
+    "urlCheck": false
+  }
+}

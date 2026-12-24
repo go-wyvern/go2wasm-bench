@@ -1,0 +1,6 @@
+<view class="page">
+  <view class="title">go2wasm / precompiled Guest</view>
+  <canvas id="game-canvas" type="webgl" class="canvas"></canvas>
+  <view class="status">{{status}}</view>
+  <view class="detail">{{detail}}</view>
+</view>

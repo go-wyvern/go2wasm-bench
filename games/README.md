@@ -1,5 +1,8 @@
 # Favorite game benchmarks
 
+The [native WeChat Mini Program prototype](miniprogram) validates the precompiled-only Host, `WXWebAssembly` loading, Canvas setup and the shared Host/Guest ABI. It uses the original SPX `pkg/ispx` path and is separate from the historical scene adapter.
+
+
 [Compare a game across commits](https://go-wyvern.github.io/go2wasm-bench/games.html#game-history) · [Play online](https://go-wyvern.github.io/go2wasm/showcase.html) · [FPS measurement](browser/README.md)
 
 The [manifest](../corpus/manifest.csv) defines the 54 Favorite projects. The benchmark uses the SPX 4.0.4 Web release. The go2wasm run replaces the logic module and adds two JavaScript loaders. Both runs use the same engine and canvas. Both players read a copy of each XBP with `assets/index.json` set to `"maxFPS": 90`. The original archive stays intact.
