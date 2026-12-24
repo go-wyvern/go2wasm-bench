@@ -13,6 +13,12 @@ cp -R "$here/app/." "$app/"
 mkdir -p "$app/wasm"
 cp "$artifacts/ispx.wasm" "$app/wasm/"
 cp "$artifacts/ispx.wasm.link.json" "$app/wasm/"
+for required in "$app/wasm/ispx.wasm" "$app/wasm/ispx.wasm.link.json"; do
+  if [[ ! -s "$required" ]]; then
+    echo "missing required mini-program artifact: $required" >&2
+    exit 1
+  fi
+done
 if [[ -n "${GO2WASM_MINIPROGRAM_ASSETS_DIR:-}" ]]; then
   mkdir -p "$app/assets/games"
   shopt -s nullglob
@@ -40,6 +46,10 @@ else
   cp "$artifacts/game.wasm" "$app/wasm/game.wasm"
   guest_id=${GO2WASM_MINIPROGRAM_GAME_ID:-}
   if [[ -n "$guest_id" ]]; then cp "$artifacts/game.wasm" "$app/wasm/games/$guest_id.wasm"; fi
+fi
+if [[ ! -s "$app/wasm/game.wasm" && ! -e "$app/wasm/games"/*.wasm ]]; then
+  echo "missing Guest wasm files in $app/wasm" >&2
+  exit 1
 fi
 node - "$GO2WASM_COMPILER_DIR/web/javascript.js" "$app/lib/go2wasm-javascript.js" <<'NODE'
 const fs = require('node:fs')

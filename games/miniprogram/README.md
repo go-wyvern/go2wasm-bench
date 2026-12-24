@@ -39,7 +39,10 @@ Before opening the project, the module boundary can be checked with the Node smo
 node games/miniprogram/smoke.cjs /tmp/go2wasm-mini/app /wasm/games/1113579491.wasm /assets/games/1113579491.zip
 ```
 
-Open that `app` directory in the WeChat Developer Tools. The page performs three checks in order.
+Open the generated `app` directory in the WeChat Developer Tools. Do not open
+`games/miniprogram/app` directly because that directory is only the source
+template and intentionally does not contain `wasm/ispx.wasm` or its link
+metadata. The page performs three checks in order.
 
 1. It obtains the page Canvas node and clears it once.
 2. It instantiates `ispx.wasm` through `WXWebAssembly.instantiate`, installs the go2wasm JavaScript imports and starts the Host runtime.
