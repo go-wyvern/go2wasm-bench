@@ -13,6 +13,17 @@ cp -R "$here/app/." "$app/"
 mkdir -p "$app/wasm"
 cp "$artifacts/ispx.wasm" "$app/wasm/"
 cp "$artifacts/ispx.wasm.link.json" "$app/wasm/"
+if [[ -n "${GO2WASM_MINIPROGRAM_ASSETS_DIR:-}" ]]; then
+  mkdir -p "$app/assets/games"
+  shopt -s nullglob
+  assets=("$GO2WASM_MINIPROGRAM_ASSETS_DIR"/*.zip)
+  if ((${#assets[@]} == 0)); then
+    echo "no game asset archives found in $GO2WASM_MINIPROGRAM_ASSETS_DIR" >&2
+    exit 1
+  fi
+  for asset in "${assets[@]}"; do cp "$asset" "$app/assets/games/$(basename -- "$asset")"; done
+  shopt -u nullglob
+fi
 mkdir -p "$app/wasm/games"
 if [[ -n "${GO2WASM_MINIPROGRAM_GAMES_DIR:-}" ]]; then
   # A catalog entry points at /wasm/games/<id>.wasm. This lets a local

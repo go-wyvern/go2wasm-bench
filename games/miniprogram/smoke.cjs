@@ -19,7 +19,7 @@ global.wx = {
 }
 global.WXWebAssembly = wx.WXWebAssembly
 
-const { loadHost, loadGuest } = require(path.join(root, 'lib/wx-wasm.js'))
+const { loadHost, loadGuest, loadGameAssets } = require(path.join(root, 'lib/wx-wasm.js'))
 ;(async () => {
   const host = await loadHost('/wasm/ispx.wasm', '/wasm/ispx.wasm.link.json')
   host.instance.exports.main()
@@ -34,6 +34,12 @@ const { loadHost, loadGuest } = require(path.join(root, 'lib/wx-wasm.js'))
   if (host.instance.exports.memory !== guest.exports.memory) throw new Error('memory is not shared')
   if (host.instance.exports.__indirect_function_table !== guest.exports.__indirect_function_table) {
     throw new Error('function table is not shared')
+  }
+  const assetZip = process.argv[4]
+  if (assetZip && fs.existsSync(path.join(root, assetZip))) {
+    const files = await loadGameAssets(assetZip)
+    if (!files['assets/index.json']) throw new Error('game asset archive has no assets/index.json')
+    console.log(`Game assets loaded: ${Object.keys(files).length} files`)
   }
   guest.exports.__go2wasm_close()
   console.log('Host and Guest loaded with shared memory and function table')

@@ -1,5 +1,5 @@
 const catalog = require('../../data/games.js')
-const { getCanvas, clearCanvas, loadHost, loadGuest, attachGuest, startGame, stopGame: stopHostGame } = require('../../lib/wx-wasm')
+const { getCanvas, clearCanvas, loadHost, loadGuest, loadGameAssets, attachGuest, startGame, stopGame: stopHostGame } = require('../../lib/wx-wasm')
 
 Page({
   data: { game: {}, paused: false, status: '正在加载游戏…' },
@@ -18,8 +18,11 @@ Page({
       this.host.instance.exports.main()
       this.setData({ status: '正在加载 Guest…' })
       this.guest = await loadGuest(this.host.instance, this.game.guest)
-      attachGuest(this.host.instance, this.guest)
-      startGame()
+      this.setData({ status: '正在加载游戏资源…' })
+      const files = await loadGameAssets(`/assets/games/${this.game.id}.zip`)
+      if (!files['assets/index.json']) throw new Error('游戏资源缺少 assets/index.json')
+      attachGuest(this.host.instance, this.guest, files)
+      startGame(this.host)
       this.setData({ status: '' })
     } catch (error) {
       console.error('[go2wasm game]', error)

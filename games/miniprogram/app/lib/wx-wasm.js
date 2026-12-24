@@ -1,4 +1,5 @@
 const { javascriptImports, randomImports, clockImports } = require('./go2wasm-javascript')
+const fflate = require('./fflate')
 
 function rootObject() {
   return typeof globalThis === 'object' ? globalThis : (typeof GameGlobal === 'object' ? GameGlobal : {})
@@ -95,18 +96,32 @@ async function loadGuest(host, wasmPath) {
   return instance
 }
 
+async function loadGameAssets(zipPath) {
+  const raw = await readFile(zipPath)
+  const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw.buffer || raw)
+  return fflate.unzipSync(bytes, {
+    filter: entry => entry.name.startsWith('assets/') && !entry.name.endsWith('/')
+  })
+}
+
 function attachGuest(host, guest, files = {}) {
   const root = rootObject()
   const attach = root.ispx_attach_guest || (typeof globalThis === 'object' && globalThis.ispx_attach_guest)
   if (typeof attach !== 'function') throw new Error('ispx_attach_guest is unavailable in the Host')
-  attach(host.exports, guest.exports, files)
+  const result = attach(host.exports, guest.exports, files)
+  if (result && result.message) throw new Error(result.message)
 }
 
-function startGame() {
+function startGame(host) {
   const root = rootObject()
   const start = root.ispx_start || (typeof globalThis === 'object' && globalThis.ispx_start)
   if (typeof start !== 'function') throw new Error('ispx_start is unavailable in the Host')
-  start()
+  const result = start()
+  if (result && result.message) throw new Error(result.message)
+  const dispatch = host && host.exports && host.exports.__go2wasm_dispatch
+  if (!result && typeof dispatch === 'function') {
+    setTimeout(() => dispatch(0, 0), 0)
+  }
 }
 
 function stopGame() {
@@ -139,4 +154,4 @@ function clearCanvas(canvas) {
   return gl
 }
 
-module.exports = { getCanvas, clearCanvas, loadHost, loadGuest, attachGuest, startGame, stopGame }
+module.exports = { getCanvas, clearCanvas, loadHost, loadGuest, loadGameAssets, attachGuest, startGame, stopGame }

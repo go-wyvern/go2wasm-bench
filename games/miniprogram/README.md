@@ -25,10 +25,18 @@ export GO2WASM_MINIPROGRAM_GAMES_DIR=/tmp/go2wasm-precompiled-games
 bash games/miniprogram/build-app.sh /tmp/go2wasm-mini /tmp/go2wasm-mini-source/main.go
 ```
 
+Game asset archives can be packaged alongside the Guests. Each archive is
+copied to `assets/games/<id>.zip` and must contain `assets/index.json`.
+
+```sh
+export GO2WASM_MINIPROGRAM_ASSETS_DIR=/tmp/go2wasm-game-assets
+bash games/miniprogram/build-app.sh /tmp/go2wasm-mini /tmp/go2wasm-mini-source/main.go
+```
+
 Before opening the project, the module boundary can be checked with the Node smoke test. It uses a small `WXWebAssembly` facade backed by Node to verify the same Host/Guest imports.
 
 ```sh
-node games/miniprogram/smoke.cjs /tmp/go2wasm-mini/app
+node games/miniprogram/smoke.cjs /tmp/go2wasm-mini/app /wasm/games/1113579491.wasm /assets/games/1113579491.zip
 ```
 
 Open that `app` directory in the WeChat Developer Tools. The page performs three checks in order.
@@ -40,9 +48,9 @@ Open that `app` directory in the WeChat Developer Tools. The page performs three
 The page then calls the Host's `ispx_attach_guest` bridge and `ispx_start`.
 Those callbacks wrap the already-instantiated Guest in `exec.NewWebInstance`,
 so the asynchronous `WXWebAssembly` load still uses the regular SPX `Run` and
-`Shutdown` lifecycle. The current prototype passes an empty resource map. A
-production package still needs to extract each game's asset archive before
-calling `ispx_attach_guest`.
+`Shutdown` lifecycle. The page extracts the selected archive with the bundled
+`fflate` ZIP reader, checks `assets/index.json`, and passes the extracted
+`assets/*` files to `ispx_attach_guest` before calling `ispx_start`.
 
 The smoke test validates the platform loading boundary. It does not render a
 game because it does not provide the game's asset archive or a real Canvas.
