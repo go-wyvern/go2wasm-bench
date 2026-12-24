@@ -7,5 +7,6 @@
     "es6": true,
     "minified": false,
     "urlCheck": false
-  }
+  },
+  "appid": "touristappid"
 }
