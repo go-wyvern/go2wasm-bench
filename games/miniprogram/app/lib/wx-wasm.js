@@ -35,9 +35,18 @@ function readFile(filePath) {
   })
 }
 
-async function instantiate(bytes, imports) {
-  const result = await wasmAPI().instantiate(bytes, imports)
-  return result && result.instance ? result.instance : result
+async function instantiate(source, imports) {
+  const api = wasmAPI()
+  try {
+    const result = await api.instantiate(source, imports)
+    return result && result.instance ? result.instance : result
+  } catch (error) {
+    // WXWebAssembly requires a .wasm path. The Node smoke facade accepts
+    // bytes, so retry a path with its file contents for that environment.
+    if (typeof source !== 'string') throw error
+    const result = await api.instantiate(await readFile(source), imports)
+    return result && result.instance ? result.instance : result
+  }
 }
 
 function installRuntimeFallbacks() {
@@ -73,12 +82,6 @@ function installHostContract(contract, instance) {
 
 async function loadHost(wasmPath, contractPath) {
   installRuntimeFallbacks()
-  let wasm
-  try {
-    wasm = await readFile(wasmPath)
-  } catch (error) {
-    throw new Error(`Host module is missing at ${wasmPath}. Open the generated build directory, not games/miniprogram/app.`)
-  }
   let contract = { version: 4, kind: 'host', symbols: [] }
   try {
     contract = JSON.parse(new TextDecoder().decode(await readFile(contractPath)))
@@ -91,13 +94,20 @@ async function loadHost(wasmPath, contractPath) {
     'go2wasm.random': randomImports(() => instance.exports),
     'go2wasm.clock': clockImports()
   }
-  instance = await instantiate(wasm, imports)
+  try {
+    instance = await instantiate(wasmPath, imports)
+  } catch (error) {
+    if (/no such file|not found|cannot find/i.test(String(error && error.message || error))) {
+      throw new Error(`Host module is missing at ${wasmPath}. Open the generated build directory, not games/miniprogram/app.`)
+    }
+    throw error
+  }
   installHostContract(contract, instance)
   return { instance, contract }
 }
 
 async function loadGuest(host, wasmPath) {
-  const instance = await instantiate(await readFile(wasmPath), { host: host.exports })
+  const instance = await instantiate(wasmPath, { host: host.exports })
   for (const key of ['memory', '__indirect_function_table']) {
     if (host.exports[key] !== instance.exports[key]) throw new Error(`host/guest mismatch: ${key}`)
   }
