@@ -12,8 +12,24 @@ bash "$here/build-guest.sh" "$artifacts/ispx.wasm" "$source" "$artifacts/game.wa
 cp -R "$here/app/." "$app/"
 mkdir -p "$app/wasm"
 cp "$artifacts/ispx.wasm" "$app/wasm/"
-cp "$artifacts/game.wasm" "$app/wasm/"
 cp "$artifacts/ispx.wasm.link.json" "$app/wasm/"
+mkdir -p "$app/wasm/games"
+if [[ -n "${GO2WASM_MINIPROGRAM_GAMES_DIR:-}" ]]; then
+  # A catalog entry points at /wasm/games/<id>.wasm. This lets a local
+  # prototype package several already-compiled Guests with one shared Host.
+  shopt -s nullglob
+  guests=("$GO2WASM_MINIPROGRAM_GAMES_DIR"/*.wasm)
+  if ((${#guests[@]} == 0)); then
+    echo "no Guest wasm files found in $GO2WASM_MINIPROGRAM_GAMES_DIR" >&2
+    exit 1
+  fi
+  for guest in "${guests[@]}"; do cp "$guest" "$app/wasm/games/$(basename -- "$guest")"; done
+  shopt -u nullglob
+else
+  cp "$artifacts/game.wasm" "$app/wasm/game.wasm"
+  guest_id=${GO2WASM_MINIPROGRAM_GAME_ID:-}
+  if [[ -n "$guest_id" ]]; then cp "$artifacts/game.wasm" "$app/wasm/games/$guest_id.wasm"; fi
+fi
 node - "$GO2WASM_COMPILER_DIR/web/javascript.js" "$app/lib/go2wasm-javascript.js" <<'NODE'
 const fs = require('node:fs')
 const [source, target] = process.argv.slice(2)

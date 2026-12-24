@@ -16,6 +16,15 @@ bash games/miniprogram/build-app.sh /tmp/go2wasm-mini /tmp/go2wasm-mini-source/m
 
 The second argument can be any Go source that has already been generated for the Guest. The result is a Mini Program project under `/tmp/go2wasm-mini/app`, with `wasm/ispx.wasm`, `wasm/game.wasm` and the Host link metadata.
 
+For a catalog-style local package, provide a directory of Guests that were all
+compiled against the same Host. The files are copied to
+`wasm/games/<id>.wasm`, matching `app/data/games.json`.
+
+```sh
+export GO2WASM_MINIPROGRAM_GAMES_DIR=/tmp/go2wasm-precompiled-games
+bash games/miniprogram/build-app.sh /tmp/go2wasm-mini /tmp/go2wasm-mini-source/main.go
+```
+
 Before opening the project, the module boundary can be checked with the Node smoke test. It uses a small `WXWebAssembly` facade backed by Node to verify the same Host/Guest imports.
 
 ```sh
@@ -26,6 +35,16 @@ Open that `app` directory in the WeChat Developer Tools. The page performs three
 
 1. It obtains the page Canvas node and clears it once.
 2. It instantiates `ispx.wasm` through `WXWebAssembly.instantiate`, installs the go2wasm JavaScript imports and starts the Host runtime.
-3. It instantiates `game.wasm` with the Host exports, then verifies that memory and `__indirect_function_table` are shared.
+3. It instantiates a Guest with the Host exports, then verifies that memory and `__indirect_function_table` are shared.
 
-The current prototype deliberately stops after Guest instantiation. It validates the platform loading boundary without pretending that the synchronous browser `exec.Context.Instantiate` path is already a native-mini-program API. Wiring `ispx.BuildFS` and `ispx.Run` to an asynchronous `WXWebAssembly` Guest load is the next step after this smoke test passes on a real device.
+The page then calls the Host's `ispx_attach_guest` bridge and `ispx_start`.
+Those callbacks wrap the already-instantiated Guest in `exec.NewWebInstance`,
+so the asynchronous `WXWebAssembly` load still uses the regular SPX `Run` and
+`Shutdown` lifecycle. The current prototype passes an empty resource map. A
+production package still needs to extract each game's asset archive before
+calling `ispx_attach_guest`.
+
+The smoke test validates the platform loading boundary. It does not render a
+game because it does not provide the game's asset archive or a real Canvas.
+Open the generated `app` directory in WeChat Developer Tools to exercise the
+catalog, landscape game page and pause/stop/home controls.

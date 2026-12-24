@@ -1,0 +1,12 @@
+<view class="game-page">
+  <canvas id="game-canvas" type="webgl" class="game-canvas"></canvas>
+  <view class="game-hud">
+    <view class="game-title">{{game.name}}</view>
+    <view class="game-actions">
+      <button bindtap="togglePause">{{paused ? '继续' : '暂停'}}</button>
+      <button bindtap="stopGame">停止</button>
+      <button bindtap="exitGame">返回首页</button>
+    </view>
+  </view>
+  <view wx:if="{{status}}" class="status">{{status}}</view>
+</view>

@@ -1,6 +1,31 @@
 <view class="page">
-  <view class="title">go2wasm / precompiled Guest</view>
-  <canvas id="game-canvas" type="webgl" class="canvas"></canvas>
-  <view class="status">{{status}}</view>
-  <view class="detail">{{detail}}</view>
+  <view class="topbar">
+    <view class="brand-mark">◆</view>
+    <view class="brand">go2wasm</view>
+    <view class="top-actions"><text>中文</text><text class="menu">☰</text></view>
+  </view>
+  <view class="tabs"><view class="tab active">⌁　SPX games</view></view>
+
+  <view class="hero-title"><text>SPX arcade</text><text class="link">全部游戏 ↗</text></view>
+  <view class="featured" bindtap="playFeatured">
+    <image class="featured-cover" src="{{featured.cover}}" mode="aspectFill" />
+    <view class="featured-body">
+      <view class="eyebrow">—　FEATURED</view>
+      <view class="featured-name">{{featured.name}}</view>
+      <view class="featured-desc">Choose a game and start playing in a shared WebAssembly runtime.</view>
+      <view class="featured-actions"><button class="play-button" bindtap="playFeatured">▶　开始游戏</button><text class="dots">●　●　●　●</text></view>
+    </view>
+  </view>
+
+  <view class="section-head"><text>全部游戏</text><text class="count">{{games.length}}</text></view>
+  <view class="search"><text class="search-icon">⌕</text><input placeholder="按名称搜索游戏" value="{{query}}" bindinput="onSearch" /></view>
+  <scroll-view class="chips" scroll-x>
+    <view wx:for="{{categories}}" wx:key="*this" class="chip {{selectedCategory === item ? 'selected' : ''}}" data-category="{{item}}" bindtap="selectCategory">{{item}}</view>
+  </scroll-view>
+  <view class="grid">
+    <view wx:for="{{games}}" wx:key="id" class="game-card" data-id="{{item.id}}" bindtap="openGame">
+      <image class="game-cover" src="{{item.cover}}" mode="aspectFill" />
+      <view class="game-info"><view class="game-name">{{item.name}}</view><view class="game-meta">{{item.category}} · {{item.id}}</view></view>
+    </view>
+  </view>
 </view>

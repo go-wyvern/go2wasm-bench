@@ -95,6 +95,26 @@ async function loadGuest(host, wasmPath) {
   return instance
 }
 
+function attachGuest(host, guest, files = {}) {
+  const root = rootObject()
+  const attach = root.ispx_attach_guest || (typeof globalThis === 'object' && globalThis.ispx_attach_guest)
+  if (typeof attach !== 'function') throw new Error('ispx_attach_guest is unavailable in the Host')
+  attach(host.exports, guest.exports, files)
+}
+
+function startGame() {
+  const root = rootObject()
+  const start = root.ispx_start || (typeof globalThis === 'object' && globalThis.ispx_start)
+  if (typeof start !== 'function') throw new Error('ispx_start is unavailable in the Host')
+  start()
+}
+
+function stopGame() {
+  const root = rootObject()
+  const stop = root.ispx_stop || (typeof globalThis === 'object' && globalThis.ispx_stop)
+  if (typeof stop === 'function') stop()
+}
+
 function getCanvas() {
   return new Promise((resolve, reject) => {
     wx.createSelectorQuery().select('#game-canvas').node().exec(result => {
@@ -119,4 +139,4 @@ function clearCanvas(canvas) {
   return gl
 }
 
-module.exports = { getCanvas, clearCanvas, loadHost, loadGuest }
+module.exports = { getCanvas, clearCanvas, loadHost, loadGuest, attachGuest, startGame, stopGame }

@@ -1,35 +1,11 @@
-const { getCanvas, clearCanvas, loadHost, loadGuest } = require('../../lib/wx-wasm')
+const catalog = require('../../data/games.js')
 
 Page({
-  data: { status: '等待加载', detail: '' },
-
-  async onReady() {
-    let guest
-    try {
-      const canvas = await getCanvas()
-      clearCanvas(canvas)
-      this.setData({ status: 'Canvas 已初始化', detail: `${canvas.width} × ${canvas.height}` })
-
-      const host = await loadHost('/wasm/ispx.wasm', '/wasm/ispx.wasm.link.json')
-      host.instance.exports.main()
-      this.setData({ status: 'Host 已启动', detail: 'ispx.wasm 已通过 WXWebAssembly 加载' })
-
-      guest = await loadGuest(host.instance, '/wasm/game.wasm')
-      this.setData({
-        status: 'Guest 已加载',
-        detail: 'game.wasm 与 Host 共享 memory 和 __indirect_function_table'
-      })
-      this._host = host.instance
-      this._guest = guest
-    } catch (error) {
-      console.error('[go2wasm mini-program]', error)
-      this.setData({ status: '加载失败', detail: String(error && error.stack || error) })
-    }
-  },
-
-  onUnload() {
-    if (this._guest && typeof this._guest.exports.__go2wasm_close === 'function') {
-      try { this._guest.exports.__go2wasm_close() } catch (error) { console.warn(error) }
-    }
-  }
+  data: { featured: {}, games: [], categories: ['全部', 'Arcade', 'Puzzles', 'Platformers', 'Action', 'Sports & racing', 'Sandbox'], selectedCategory: '全部', query: '' },
+  onLoad() { this.allGames = catalog.games; this.setData({ featured: this.allGames.find(game => game.id === catalog.featured) || this.allGames[0], games: this.allGames }) },
+  onSearch(event) { this.setData({ query: event.detail.value }); this.filter(event.detail.value, this.data.selectedCategory) },
+  selectCategory(event) { const category = event.currentTarget.dataset.category; this.setData({ selectedCategory: category }); this.filter(this.data.query, category) },
+  filter(query, category) { const needle = (query || '').trim().toLowerCase(); const games = this.allGames.filter(game => (category === '全部' || game.category === category) && (!needle || game.name.toLowerCase().includes(needle) || game.nameZh.includes(needle) || game.id.includes(needle))); this.setData({ games }) },
+  playFeatured() { this.openGame({ currentTarget: { dataset: { id: catalog.featured } } }) },
+  openGame(event) { wx.navigateTo({ url: `/pages/game/index?id=${event.currentTarget.dataset.id}` }) }
 })

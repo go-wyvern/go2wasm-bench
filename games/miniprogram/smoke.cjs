@@ -23,7 +23,14 @@ const { loadHost, loadGuest } = require(path.join(root, 'lib/wx-wasm.js'))
 ;(async () => {
   const host = await loadHost('/wasm/ispx.wasm', '/wasm/ispx.wasm.link.json')
   host.instance.exports.main()
-  const guest = await loadGuest(host.instance, '/wasm/game.wasm')
+  const requested = process.argv[3] || '/wasm/game.wasm'
+  let guestPath = requested
+  if (!fs.existsSync(path.join(root, requested))) {
+    const games = fs.readdirSync(path.join(root, 'wasm/games')).filter(name => name.endsWith('.wasm')).sort()
+    if (games.length === 0) throw new Error('no Guest wasm found')
+    guestPath = `/wasm/games/${games[0]}`
+  }
+  const guest = await loadGuest(host.instance, guestPath)
   if (host.instance.exports.memory !== guest.exports.memory) throw new Error('memory is not shared')
   if (host.instance.exports.__indirect_function_table !== guest.exports.__indirect_function_table) {
     throw new Error('function table is not shared')

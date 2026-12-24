@@ -8,6 +8,11 @@ mkdir -p "$out"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/cmd" "$stage/pkg"
+# The SPX build script resolves the original SPX packages from the checkout
+# root. Stage the complete checkout so internal packages and scratchcompat
+# remain available, then replace only the Host command and ispx package below.
+cp -R "$spx/." "$stage/"
+rm -rf "$stage/cmd/ispx" "$stage/pkg/ispx"
 cp -R "$spx/cmd/ispx" "$stage/cmd/"
 cp -R "$spx/pkg/ispx" "$stage/pkg/"
 python3 - "$stage" <<'PY'
@@ -37,6 +42,62 @@ func defaultContext() (*Context, error) {
 
 func transpile(*Context, fs.FS) ([]byte, error) {
 \treturn nil, errors.New("ispx: source builds are disabled in the precompiled host")
+}
+''')
+(root / 'pkg/ispx/bridge_precompiled.go').write_text('''//go:build js && wasm && ispx_precompiled
+
+package ispx
+
+import (
+    "errors"
+    "fmt"
+    "syscall/js"
+
+    "github.com/go-wyvern/go2wasm/exec"
+    spxfs "github.com/goplus/spx/v4/fs"
+    "github.com/goplus/spx/v4/pkg/ispx/internal/memfs"
+)
+
+func init() {
+    registerJSFunc("ispx_attach_guest", ispxAttachGuest)
+}
+
+// ispxAttachGuest installs a Guest that was instantiated by an asynchronous
+// WebAssembly API such as WXWebAssembly. The Host and Guest exports are passed
+// separately because the mini-program runtime does not expose syscall/js
+// values to its JavaScript caller.
+func ispxAttachGuest(args []js.Value) any {
+    if len(args) < 2 || args[0].Type() != js.TypeObject || args[1].Type() != js.TypeObject {
+        return errors.New("expected host and guest exports")
+    }
+    guest, err := exec.NewWebInstance(args[0], args[1])
+    if err != nil {
+        return fmt.Errorf("attach guest: %w", err)
+    }
+    var files map[string][]byte
+    if len(args) > 2 && !args[2].IsUndefined() && !args[2].IsNull() {
+        files, err = filesFromJS(args[2])
+        if err != nil {
+            _ = guest.Close()
+            return fmt.Errorf("attach guest files: %w", err)
+        }
+    }
+    stopRunAndLock()
+    defer mu.Unlock()
+    if builtProgram != nil {
+        if err := builtProgram.Close(); err != nil {
+            _ = guest.Close()
+            return err
+        }
+    }
+    if files != nil {
+        fsys := memfs.FS(files)
+        spxfs.RegisterSchema("", func(path string) (spxfs.Dir, error) {
+            return newResourceDir(fsys, path), nil
+        })
+    }
+    builtProgram = guest
+    return nil
 }
 ''')
 (root / 'cmd/ispx/main.go').write_text('''//go:build js && wasm
