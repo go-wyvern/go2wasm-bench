@@ -1,5 +1,4 @@
 const { javascriptImports, randomImports, clockImports } = require('./go2wasm-javascript')
-const fflate = require('./fflate')
 
 function rootObject() {
   return typeof globalThis === 'object' ? globalThis : (typeof GameGlobal === 'object' ? GameGlobal : {})
@@ -132,18 +131,15 @@ async function loadGuest(host, wasmPath) {
 
 async function loadGameAssets(zipPath, onProgress) {
   if (typeof onProgress === 'function') onProgress(0)
-  const raw = await readFile(zipPath)
-  if (typeof onProgress === 'function') onProgress(20)
-  // unzipSync is required because the mini-program runtime does not expose
-  // the browser Worker API used by fflate's asynchronous implementation.
-  // Yield once so the page can paint the progress state before this blocking
-  // operation starts.
-  await new Promise(resolve => setTimeout(resolve, 0))
-  const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw.buffer || raw)
-  const files = fflate.unzipSync(bytes, {
-    filter: entry => entry.name.startsWith('assets/') && !entry.name.endsWith('/')
-  })
-  if (typeof onProgress === 'function') onProgress(70)
+  if (zipPath.endsWith('.zip')) {
+    throw new Error('game assets must be extracted during the mini-program build')
+  }
+  const names = JSON.parse(new TextDecoder().decode(await readFile(`${zipPath}/files.json`)))
+  const files = {}
+  for (let i = 0; i < names.length; i++) {
+    files[names[i]] = new Uint8Array(await readFile(`${zipPath}/${names[i]}`))
+    if (typeof onProgress === 'function') onProgress(20 + Math.round((i + 1) * 60 / names.length))
+  }
   return files
 }
 

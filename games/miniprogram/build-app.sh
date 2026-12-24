@@ -27,7 +27,12 @@ if [[ -n "${GO2WASM_MINIPROGRAM_ASSETS_DIR:-}" ]]; then
     echo "no game asset archives found in $GO2WASM_MINIPROGRAM_ASSETS_DIR" >&2
     exit 1
   fi
-  for asset in "${assets[@]}"; do cp "$asset" "$app/assets/games/$(basename -- "$asset")"; done
+  for asset in "${assets[@]}"; do
+    game_id=$(basename -- "$asset" .zip)
+    destination="$app/assets/games/$game_id"
+    mkdir -p "$destination"
+    python3 "$here/extract-assets.py" "$asset" "$destination"
+  done
   shopt -u nullglob
 fi
 mkdir -p "$app/wasm/games"

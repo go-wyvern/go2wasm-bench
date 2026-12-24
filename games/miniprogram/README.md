@@ -25,8 +25,9 @@ export GO2WASM_MINIPROGRAM_GAMES_DIR=/tmp/go2wasm-precompiled-games
 bash games/miniprogram/build-app.sh /tmp/go2wasm-mini /tmp/go2wasm-mini-source/main.go
 ```
 
-Game asset archives can be packaged alongside the Guests. Each archive is
-copied to `assets/games/<id>.zip` and must contain `assets/index.json`.
+Game asset archives can be supplied to the build. The build extracts each
+archive into `assets/games/<id>/` and writes a file manifest. The mini-program
+then reads individual packaged files instead of opening a ZIP at runtime.
 
 ```sh
 export GO2WASM_MINIPROGRAM_ASSETS_DIR=/tmp/go2wasm-game-assets
@@ -44,7 +45,7 @@ bash games/miniprogram/build-local.sh /tmp/go2wasm-mini-source/main.go
 Before opening the project, the module boundary can be checked with the Node smoke test. It uses a small `WXWebAssembly` facade backed by Node to verify the same Host/Guest imports.
 
 ```sh
-node games/miniprogram/smoke.cjs /tmp/go2wasm-mini/app /wasm/games/1113579491.wasm /assets/games/1113579491.zip
+node games/miniprogram/smoke.cjs /tmp/go2wasm-mini/app /wasm/games/1113579491.wasm /assets/games/1113579491
 ```
 
 Open the generated `app` directory in the WeChat Developer Tools. Do not open
@@ -59,9 +60,10 @@ metadata. The page performs three checks in order.
 The page then calls the Host's `ispx_attach_guest` bridge and `ispx_start`.
 Those callbacks wrap the already-instantiated Guest in `exec.NewWebInstance`,
 so the asynchronous `WXWebAssembly` load still uses the regular SPX `Run` and
-`Shutdown` lifecycle. The page extracts the selected archive with the bundled
-`fflate` ZIP reader, checks `assets/index.json`, and passes the extracted
-`assets/*` files to `ispx_attach_guest` before calling `ispx_start`.
+`Shutdown` lifecycle. The build extracts the selected archive ahead of time,
+writes a file manifest, and the page reads the individual packaged files. It
+checks `assets/index.json` and passes the extracted `assets/*` files to
+`ispx_attach_guest` before calling `ispx_start`.
 
 The game page reports Host, Guest, archive read, archive extraction, resource
 mount and logic startup progress. The current native prototype stops at logic

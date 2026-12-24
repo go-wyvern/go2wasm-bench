@@ -19,7 +19,7 @@ Page({
       this.setData({ progress: 35, status: '正在加载 Guest…' })
       this.guest = await loadGuest(this.host.instance, this.game.guest)
       this.setData({ progress: 50, status: '正在读取游戏资源…' })
-      const files = await loadGameAssets(`/assets/games/${this.game.id}.zip`, progress => {
+      const files = await loadGameAssets(`/assets/games/${this.game.id}`, progress => {
         this.setData({ progress: 50 + Math.round(progress * 0.4), status: progress < 70 ? '正在解压游戏资源…' : '正在挂载游戏资源…' })
       })
       if (!files['assets/index.json']) throw new Error('游戏资源缺少 assets/index.json')
