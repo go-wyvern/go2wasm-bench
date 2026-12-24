@@ -33,6 +33,14 @@ export GO2WASM_MINIPROGRAM_ASSETS_DIR=/tmp/go2wasm-game-assets
 bash games/miniprogram/build-app.sh /tmp/go2wasm-mini /tmp/go2wasm-mini-source/main.go
 ```
 
+To update the repository directory opened by the Developer Tools directly,
+use `build-local.sh`. It builds into a temporary staging directory and copies
+only the generated Host, Guest and asset files into `games/miniprogram/app`.
+
+```sh
+bash games/miniprogram/build-local.sh /tmp/go2wasm-mini-source/main.go
+```
+
 Before opening the project, the module boundary can be checked with the Node smoke test. It uses a small `WXWebAssembly` facade backed by Node to verify the same Host/Guest imports.
 
 ```sh

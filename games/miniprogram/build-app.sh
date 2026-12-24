@@ -47,7 +47,10 @@ else
   guest_id=${GO2WASM_MINIPROGRAM_GAME_ID:-}
   if [[ -n "$guest_id" ]]; then cp "$artifacts/game.wasm" "$app/wasm/games/$guest_id.wasm"; fi
 fi
-if [[ ! -s "$app/wasm/game.wasm" && ! -e "$app/wasm/games"/*.wasm ]]; then
+shopt -s nullglob
+guest_outputs=("$app/wasm/games/"*.wasm)
+shopt -u nullglob
+if [[ ! -s "$app/wasm/game.wasm" && ${#guest_outputs[@]} -eq 0 ]]; then
   echo "missing Guest wasm files in $app/wasm" >&2
   exit 1
 fi

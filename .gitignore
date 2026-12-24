@@ -8,3 +8,5 @@ __pycache__/
 *.zip
 .DS_Store
 /games/webcompiler/*.types
+/games/miniprogram/app/wasm/
+/games/miniprogram/app/assets/games/
