@@ -96,12 +96,21 @@ async function loadGuest(host, wasmPath) {
   return instance
 }
 
-async function loadGameAssets(zipPath) {
+async function loadGameAssets(zipPath, onProgress) {
+  if (typeof onProgress === 'function') onProgress(0)
   const raw = await readFile(zipPath)
+  if (typeof onProgress === 'function') onProgress(20)
+  // unzipSync is required because the mini-program runtime does not expose
+  // the browser Worker API used by fflate's asynchronous implementation.
+  // Yield once so the page can paint the progress state before this blocking
+  // operation starts.
+  await new Promise(resolve => setTimeout(resolve, 0))
   const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw.buffer || raw)
-  return fflate.unzipSync(bytes, {
+  const files = fflate.unzipSync(bytes, {
     filter: entry => entry.name.startsWith('assets/') && !entry.name.endsWith('/')
   })
+  if (typeof onProgress === 'function') onProgress(70)
+  return files
 }
 
 function attachGuest(host, guest, files = {}) {

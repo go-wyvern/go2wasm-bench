@@ -52,6 +52,12 @@ so the asynchronous `WXWebAssembly` load still uses the regular SPX `Run` and
 `fflate` ZIP reader, checks `assets/index.json`, and passes the extracted
 `assets/*` files to `ispx_attach_guest` before calling `ispx_start`.
 
+The game page reports Host, Guest, archive read, archive extraction, resource
+mount and logic startup progress. The current native prototype stops at logic
+startup because it does not package the Godot `engine.wasm` and `engine.zip`
+renderer yet. A dark Canvas after reaching 100% therefore indicates the
+renderer boundary, rather than a blocked Guest load.
+
 The smoke test validates the platform loading boundary. It does not render a
 game because it does not provide the game's asset archive or a real Canvas.
 Open the generated `app` directory in WeChat Developer Tools to exercise the

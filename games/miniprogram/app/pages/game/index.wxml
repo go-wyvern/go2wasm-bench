@@ -8,5 +8,9 @@
       <button bindtap="exitGame">返回首页</button>
     </view>
   </view>
-  <view wx:if="{{status}}" class="status">{{status}}</view>
+  <view wx:if="{{status}}" class="loading-panel">
+    <view class="loading-status">{{status}}</view>
+    <view class="loading-track"><view class="loading-fill" style="width: {{progress}}%;"></view></view>
+    <view class="loading-percent">{{progress}}%</view>
+  </view>
 </view>
