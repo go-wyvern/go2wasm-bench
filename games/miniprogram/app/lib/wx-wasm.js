@@ -73,14 +73,25 @@ function installHostContract(contract, instance) {
 
 async function loadHost(wasmPath, contractPath) {
   installRuntimeFallbacks()
-  const contract = JSON.parse(new TextDecoder().decode(await readFile(contractPath)))
+  let wasm
+  try {
+    wasm = await readFile(wasmPath)
+  } catch (error) {
+    throw new Error(`Host module is missing at ${wasmPath}. Open the generated build directory, not games/miniprogram/app.`)
+  }
+  let contract = { version: 4, kind: 'host', symbols: [] }
+  try {
+    contract = JSON.parse(new TextDecoder().decode(await readFile(contractPath)))
+  } catch (error) {
+    console.warn(`[go2wasm] link metadata is missing at ${contractPath}; using the embedded Host ABI`)
+  }
   let instance
   const imports = {
     'go2wasm.js': javascriptImports(() => instance.exports),
     'go2wasm.random': randomImports(() => instance.exports),
     'go2wasm.clock': clockImports()
   }
-  instance = await instantiate(await readFile(wasmPath), imports)
+  instance = await instantiate(wasm, imports)
   installHostContract(contract, instance)
   return { instance, contract }
 }
