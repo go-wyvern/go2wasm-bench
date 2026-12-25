@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport"
+		content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+	<title></title>
+	<style>
+		* {
+			margin: 0;
+			padding: 0;
+			box-sizing: border-box;
+		}
+
+		body,
+		html {
+			width: 100%;
+			height: 100%;
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			background-color: #fff;
+			overflow: hidden;
+		}
+
+		canvas {
+			display: block;
+			margin: 0;
+			outline: none;
+			background-color: #fff;
+		}
+
+
+
+		#tabs {
+			position: absolute;
+			top: 0;
+			left: 0;
+			width: 100%;
+			height: 100%;
+		}
+
+		#runner-status {
+			position: fixed;
+			left: 12px;
+			top: 12px;
+			max-width: calc(100vw - 24px);
+			padding: 8px 10px;
+			border-radius: 6px;
+			background: rgba(0, 0, 0, .75);
+			color: #fff;
+			font: 12px/1.4 monospace;
+			white-space: pre-wrap;
+			z-index: 1000;
+			display: none;
+		}
+
+		#runner-game-button {
+			position: fixed;
+			top: 8px;
+			right: 112px;
+			width: 34px;
+			height: 34px;
+			padding: 0;
+			border: 0;
+			border-radius: 50%;
+			background: rgba(48, 48, 52, .82);
+			border: 1px solid rgba(255, 255, 255, .42);
+			box-shadow: 0 1px 5px rgba(0, 0, 0, .24);
+			color: #fff;
+			font-size: 17px;
+			cursor: pointer;
+			z-index: 1001;
+		}
+
+		#runner-game-picker {
+			position: fixed;
+			inset: 0;
+			background: rgba(0, 0, 0, .58);
+			z-index: 1002;
+		}
+
+		#runner-game-picker[hidden] { display: none; }
+
+		#runner-game-picker-panel {
+			position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		width: min(420px, 75vw);
+		overflow: auto;
+		box-sizing: border-box;
+		padding: 24px 18px;
+		background: #3e3f4c;
+		color: #fff;
+		font: 18px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+
+		#runner-game-picker-title {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 14px;
+			font-size: 25px;
+			font-weight: 600;
+		}
+
+		.runner-game-close { cursor: pointer; font-size: 32px; opacity: .75; }
+		.runner-game-card { margin: 0 0 18px; text-align: center; cursor: pointer; }
+		.runner-game-card img { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 16px; background: #252633; }
+		.runner-game-card div { padding-top: 8px; }
+
+		#runner-loading {
+			position: fixed;
+			inset: 0;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			width: 100%;
+			height: 100%;
+			padding: 0 10vw;
+			background: transparent;
+			color: #fff;
+			overflow: hidden;
+			isolation: isolate;
+			font: clamp(16px, 2.2vw, 30px)/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+			text-align: center;
+			z-index: 999;
+		}
+
+		#runner-loading[hidden] {
+			display: none;
+		}
+
+		#runner-loading-background {
+			display: none;
+			position: absolute;
+			inset: -24px;
+			width: calc(100% + 48px);
+			height: calc(100% + 48px);
+			object-fit: cover;
+			filter: blur(18px);
+			opacity: .72;
+			transform: scale(1.06);
+			z-index: -2;
+		}
+
+		#runner-loading::after {
+			content: '';
+			position: absolute;
+		inset: 0;
+			background: rgba(0, 0, 0, .28);
+			z-index: -1;
+		}
+
+		#runner-loading-cover {
+			display: none;
+			width: clamp(160px, 22vw, 300px);
+			height: clamp(100px, 14vw, 190px);
+			margin: 0 auto 20px;
+			object-fit: cover;
+			border-radius: 10px;
+			background: rgba(255,255,255,.12);
+		}
+
+		#runner-loading-track {
+			width: min(760px, 72vw);
+			height: 12px;
+			margin-top: 20px;
+			overflow: hidden;
+			border-radius: 10px;
+			background: rgba(255, 255, 255, .25);
+		}
+
+		#runner-loading-fill {
+			height: 100%;
+			width: 0%;
+			border-radius: 10px;
+			background: #2f5bea;
+			transition: width .15s ease;
+		}
+
+		#runner-loading-track.indeterminate #runner-loading-fill {
+			width: 35%;
+			animation: runner-loading-slide 1.1s ease-in-out infinite;
+		}
+
+		#runner-loading-percent {
+			margin-top: 14px;
+			color: rgba(255, 255, 255, .78);
+			font-size: 14px;
+		}
+
+		@keyframes runner-loading-slide {
+			from { transform: translateX(-120%); }
+			to { transform: translateX(320%); }
+		}
+	</style>
+</head>
+
+<body>
+	<button id="runner-game-button" type="button" aria-label="更多游戏">🎮</button>
+	<div id="runner-game-picker" hidden>
+		<div id="runner-game-picker-panel">
+			<div id="runner-game-picker-title"><span>更多游戏</span><span class="runner-game-close" role="button" aria-label="关闭">×</span></div>
+			<div id="runner-game-list"></div>
+		</div>
+	</div>
+
+	<div id="tabs">
+		<div id="runner-status">runner loading...</div>
+		<div id="runner-loading" aria-live="polite">
+			<img id="runner-loading-background" alt="">
+			<img id="runner-loading-cover" alt="游戏缩略图">
+			<div id="runner-loading-message">正在准备游戏…</div>
+			<div id="runner-loading-track"><div id="runner-loading-fill"></div></div>
+			<div id="runner-loading-percent">0%</div>
+		</div>
+		<div id="tab-loader">
+		</div>
+		<div id="tab-editor" style="display: none;">
+			<canvas id="editor-canvas" tabindex="1"></canvas>
+		</div>
+		<div id="tab-game" style="display: none;">
+			<canvas id="game-canvas" tabindex="2"></canvas>
+		</div>
+	</div>
+
+	<script>var miniEngine = null</script>
+	<script>
+		// Keep every runner subresource on the same revision. CDN objects are
+		// long-lived, so changing only the web-view URL is insufficient to evict
+		// a cached game.js or archive loader.
+		var GO2WASM_RUNNER_VERSION = 'd176bcc43ac0578f98eab87078ab43a8f5cc353b'
+		var isWasmCompressed = true
+		window.brotliReady = import('./brotli-wasm.js?v=' + GO2WASM_RUNNER_VERSION).then(async module => {
+			await module.default()
+			return module
+		})
+	</script>
+	<script src="fflate.js?v=d176bcc43ac0578f98eab87078ab43a8f5cc353b"></script>
+	<script src="project-archive.js?v=d176bcc43ac0578f98eab87078ab43a8f5cc353b"></script>
+	<script src="config.js?v=d176bcc43ac0578f98eab87078ab43a8f5cc353b"></script>
+	<script src="engine.js?v=d176bcc43ac0578f98eab87078ab43a8f5cc353b"></script>
+	<script src="game.js?v=d176bcc43ac0578f98eab87078ab43a8f5cc353b"></script>
+	<script src="wxsdk.js?v=d176bcc43ac0578f98eab87078ab43a8f5cc353b"></script>
+	<script>
+		"use strict";
+		const runnerStatus = document.getElementById('runner-status');
+		const runnerLoading = document.getElementById('runner-loading');
+		const runnerLoadingMessage = document.getElementById('runner-loading-message');
+		const runnerLoadingCover = document.getElementById('runner-loading-cover');
+		const runnerLoadingBackground = document.getElementById('runner-loading-background');
+		const runnerLoadingTrack = document.getElementById('runner-loading-track');
+		const runnerLoadingFill = document.getElementById('runner-loading-fill');
+		const runnerLoadingPercent = document.getElementById('runner-loading-percent');
+		const runnerGameButton = document.getElementById('runner-game-button');
+		const runnerGamePicker = document.getElementById('runner-game-picker');
+		const runnerGameList = document.getElementById('runner-game-list');
+		let runnerGames = null;
+		function navigateToGame(id) {
+			if (typeof wx !== 'undefined' && wx.miniProgram && wx.miniProgram.redirectTo) {
+				wx.miniProgram.redirectTo({ url: '/pages/game/index?id=' + encodeURIComponent(id) });
+			} else {
+				window.location.href = '?gameId=' + encodeURIComponent(id);
+			}
+		}
+		function renderRunnerGames(games) {
+			runnerGameList.innerHTML = '';
+			games.forEach(game => {
+				const card = document.createElement('div');
+				card.className = 'runner-game-card';
+				card.innerHTML = '<img alt=""><div></div>';
+				card.querySelector('img').src = runnerAssetURL('covers/' + encodeURIComponent(game.id) + '.jpg');
+				card.querySelector('img').alt = game.name || game.id;
+				card.querySelector('div').textContent = game.name || game.id;
+				card.addEventListener('click', () => navigateToGame(game.id));
+				runnerGameList.appendChild(card);
+			});
+		}
+		async function openRunnerGamePicker() {
+			if (!runnerGames) {
+				try { runnerGames = await fetch(runnerAssetURL('games.json')).then(response => response.json()); }
+				catch (error) { setRunnerStatus('游戏列表加载失败: ' + error, true); return; }
+				renderRunnerGames(runnerGames);
+			}
+			runnerGamePicker.hidden = false;
+		}
+		runnerGameButton.addEventListener('click', openRunnerGamePicker);
+		runnerGamePicker.addEventListener('click', event => { if (event.target === runnerGamePicker) runnerGamePicker.hidden = true; });
+		runnerGamePicker.querySelector('.runner-game-close').addEventListener('click', () => { runnerGamePicker.hidden = true; });
+		function setRunnerStatus(message, error = false) {
+			if (!runnerStatus) return;
+			runnerStatus.textContent = String(message);
+			runnerStatus.style.background = error ? 'rgba(150, 0, 0, .88)' : 'rgba(0, 0, 0, .75)';
+			runnerStatus.style.display = error ? 'block' : 'none';
+			if (error && runnerLoading) runnerLoading.hidden = true;
+		}
+		function setLoadingProgress(value, message, indeterminate = false) {
+			if (!runnerLoading) return;
+			const percent = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+			runnerLoading.hidden = false;
+			if (message) runnerLoadingMessage.textContent = String(message);
+			runnerLoadingPercent.textContent = indeterminate ? '正在下载…' : `${percent}%`;
+			runnerLoadingTrack.classList.toggle('indeterminate', !!indeterminate);
+			if (!indeterminate) runnerLoadingFill.style.width = `${percent}%`;
+		}
+		function hideLoading() {
+			if (runnerLoading) runnerLoading.hidden = true;
+		}
+		window.addEventListener('error', event => {
+			setRunnerStatus(`JS error: ${event.message || event.error || 'unknown error'}`, true);
+		});
+		window.addEventListener('unhandledrejection', event => {
+			const reason = event.reason && event.reason.stack ? event.reason.stack : event.reason;
+			setRunnerStatus(`Promise error: ${reason || 'unknown error'}`, true);
+		});
+		let gameRunner = null;
+		let isShowEditor = false;
+		let onGameErrorCallback = null;
+		let lastProgressStep = -1;
+		let gameCanvas = null;
+		function resizeGameCanvas() {
+			if (!gameCanvas) return;
+			gameCanvas.width = window.innerWidth;
+			gameCanvas.height = window.innerHeight;
+		}
+		window.addEventListener('resize', resizeGameCanvas);
+
+		// The runner bundle is self-contained. Use the current origin by default
+		// so a tunnel or CDN does not accidentally inherit the placeholder value
+		// from config.js and fetch the engine from another host.
+		let urlPrefix = "";
+		function runnerAssetURL(url) {
+			if (!url || /^(?:data|blob):/.test(url)) return url;
+			const separator = url.includes('?') ? '&' : '?';
+			return url + separator + 'v=' + encodeURIComponent(GO2WASM_RUNNER_VERSION);
+		}
+		const configuredPrefix = (window.GO2WASM_CDN && window.GO2WASM_CDN.engineBase) || "";
+		if (configuredPrefix && !configuredPrefix.includes('your-cdn.example.com')) {
+			urlPrefix = configuredPrefix.endsWith('/') ? configuredPrefix : configuredPrefix + '/';
+		}
+		console.log("runner resource prefix:", urlPrefix || '(same origin)');
+
+		if (typeof wx !== 'undefined' && wx.miniProgram) {
+			console.log("🔄 wx.miniProgram detected");
+		} else {
+			console.log("❌ wx.miniProgram not detected");
+		}
+
+		function onProgress(value) {
+			console.log("onProgress", value);
+			// The engine callback covers the engine initialization range after the archive has
+			// downloaded and been unpacked. Keep it visible in this web-view
+			// instead of relying on web-view postMessage, which is delayed.
+			const step = Math.round((Number(value) || 0) * 22);
+			if (step === lastProgressStep) return;
+			lastProgressStep = step;
+			setLoadingProgress(60 + step, '正在初始化引擎…');
+		}
+
+		window.gdspx_on_runtime_panic = function (msg) {
+			if (onGameErrorCallback != null) {
+				onGameErrorCallback(msg);
+			}
+		}
+
+		function onGameError(callback) {
+			onGameErrorCallback = callback;
+		}
+
+		async function startGame(params) {
+			lastProgressStep = -1;
+			setLoadingProgress(0, '正在准备游戏…');
+			console.log("📁 urlPrefix:", urlPrefix);
+			const zipUrl = runnerAssetURL(/^https?:\/\//.test(params.dataUrl) ? params.dataUrl : urlPrefix + params.dataUrl);
+			try {
+				await startProject(zipUrl, params);
+			} catch (error) {
+				console.error("Stack trace:", error.stack);
+				setRunnerStatus(String((error && error.message) || error), true);
+				sendMessageToMiniProgram('gameError', { error: String((error && error.message) || error) });
+				throw error;
+			}
+		}
+
+
+		async function startProject(zipUrl, params) {
+			if (runnerLoadingCover && params && params.gameId) {
+				const coverUrl = runnerAssetURL(urlPrefix + 'covers/' + encodeURIComponent(params.gameId) + '.jpg');
+				runnerLoadingCover.src = coverUrl;
+				runnerLoadingCover.style.display = 'block';
+				if (runnerLoadingBackground) {
+					runnerLoadingBackground.src = coverUrl;
+					runnerLoadingBackground.style.display = 'block';
+				}
+			}
+			setLoadingProgress(1, '正在下载游戏资源…');
+			isShowEditor = false;
+
+			// Prepare game canvas
+			const canvas = document.getElementById('game-canvas');
+			if (!canvas) {
+				throw new Error("Cannot find game canvas element 'game-canvas'");
+			}
+			gameCanvas = canvas;
+			resizeGameCanvas();
+			console.log("Canvas size:", canvas.width, "x", canvas.height);
+
+			// Show game canvas, hide others
+			document.getElementById('tab-game').style.display = 'block';
+			document.getElementById('tab-editor').style.display = 'none';
+			document.getElementById('tab-loader').style.display = 'none';
+
+			const response = await fetch(zipUrl);
+			if (!response.ok) {
+				throw new Error(`Failed to fetch ${zipUrl}: HTTP ${response.status}`);
+			}
+			const total = Number(response.headers.get('content-length')) || 0;
+			let buffer;
+			if (!response.body || typeof response.body.getReader !== 'function') {
+				setLoadingProgress(20, '正在下载游戏资源…', !total);
+				buffer = await response.arrayBuffer();
+				setLoadingProgress(55, '游戏资源下载完成');
+			} else {
+				const reader = response.body.getReader();
+				const chunks = [];
+				let loaded = 0;
+				while (true) {
+					const part = await reader.read();
+					if (part.done) break;
+					chunks.push(part.value);
+					loaded += part.value.byteLength;
+					const percent = total ? Math.min(55, Math.round(loaded / total * 55)) : 20;
+					const message = total
+						? `正在下载游戏资源… ${Math.round(loaded / 1024)} / ${Math.round(total / 1024)} KiB`
+						: '正在下载游戏资源…';
+					setLoadingProgress(percent, message, !total);
+				}
+				const bytes = new Uint8Array(loaded);
+				let offset = 0;
+				for (const chunk of chunks) {
+					bytes.set(chunk, offset);
+					offset += chunk.byteLength;
+				}
+				buffer = bytes.buffer;
+				setLoadingProgress(55, '游戏资源下载完成');
+			}
+			setLoadingProgress(58, '正在解压游戏资源…');
+			const files = await globalThis.unpackSpxProject(buffer);
+			setLoadingProgress(60, `资源解压完成，共 ${Object.keys(files).length} 个文件`);
+
+			const config = {
+				'projectName': "spx_game",
+				'onProgress': onProgress,
+				"gameCanvas": canvas,
+				// Verbose logging enables the profiler and is far too chatty
+				// for a phone; warnings keep the console usable when debugging.
+				"logLevel": LOG_LEVEL_WARNING,
+				"assetURLs": {
+					"engine.zip": runnerAssetURL(urlPrefix + "engine.zip"),
+					"ispx.wasm": urlPrefix + "ispx.wasm",
+					"engine.wasm": urlPrefix + "engine.wasm",
+				},
+			};
+
+			if (gameRunner == null) {
+				gameRunner = new GameRunner(config);
+				window.gdspx_on_runtime_reset = code => gameRunner.onRuntimeReset(code);
+			} else if (gameRunner.engine) {
+				await gameRunner.ResetGame();
+			}
+			await gameRunner.InitEngine();
+			setLoadingProgress(82, '引擎初始化完成，正在加载游戏代码…');
+			await gameRunner.InitGame(files);
+			setLoadingProgress(94, '正在启动游戏…');
+			await gameRunner.StartGame();
+			setLoadingProgress(100, '游戏已启动');
+			setTimeout(hideLoading, 180);
+		}
+
+		// Parse URL parameters
+		function getUrlParams() {
+			const urlParams = new URLSearchParams(window.location.search);
+			const gameId = urlParams.get('gameId') || '';
+			let dataUrl = urlParams.get('dataUrl') || '';
+			if (!dataUrl && gameId) {
+				// Games are published as <engineBase>games/<id>.zip. Each archive
+				// holds the project assets plus a root-level game.wasm.br. The
+				// archive loader expands it before the Host runs the Guest.
+				dataUrl = 'games/' + gameId + '.zip';
+			}
+			if (!dataUrl) dataUrl = 'game.zip';
+			return {
+				userId: urlParams.get('userId') || 'default_user',
+				dataUrl: dataUrl,
+				gameId: gameId,
+				level: parseInt(urlParams.get('level')) || 1
+			};
+		}
+
+		// Send message to mini program
+		function sendMessageToMiniProgram(type, data) {
+			if (typeof wx !== 'undefined' && wx.miniProgram) {
+				console.log("sendMessageToMiniProgram", type, data);
+				wx.miniProgram.postMessage({
+					data: { type, data }
+				});
+			}
+		}
+
+		// Set error callback
+		onGameError(function (message) {
+			console.error("onGameError", message);
+			// Send error message to mini program
+			sendMessageToMiniProgram('gameError', { error: String(message) });
+		});
+
+		// Wait for all scripts to load and automatically start the game
+		function waitForScriptsAndStart() {
+			const params = getUrlParams();
+			console.log("📋 Received parameters:1111", params);
+			sendMessageToMiniProgram(
+				'web-reply',
+				 '网页已收到消息'
+			);
+			startGame(params);
+		}
+
+		// Start checking scripts after DOM is loaded
+		document.addEventListener('DOMContentLoaded', function() {
+			console.log("DOM loaded, waiting for scripts...");
+			waitForScriptsAndStart();
+		});
+
+
+
+	</script>
+</body>
+
+</html>

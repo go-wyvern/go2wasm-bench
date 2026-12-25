@@ -10,3 +10,4 @@ __pycache__/
 /games/webcompiler/*.types
 /games/miniprogram/app/wasm/
 /games/miniprogram/app/assets/games/
+/games/miniprogram/cdn/

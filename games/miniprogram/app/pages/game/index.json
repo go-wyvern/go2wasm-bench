@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "游戏",
-  "disableScroll": true
+  "pageOrientation": "landscape",
+  "disableScroll": true,
+  "usingComponents": {},
+  "navigationStyle": "custom"
 }

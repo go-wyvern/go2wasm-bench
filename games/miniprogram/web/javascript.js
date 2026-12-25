@@ -29,7 +29,7 @@ async function expandHostTables(contract) {
 // Explicitly enabling syscall/js gives the host access to this realm's global
 // object. Initialize packages once, after its memory is available to imports.
 // The caller controls the main entry point and when to attach guests.
-async function instantiateHost(input, { javascript = false } = {}) {
+export async function instantiateHost(input, { javascript = false } = {}) {
   // A module compiled by a parent window has a different prototype.
   const module = Object.prototype.toString.call(input) === '[object WebAssembly.Module]'
     ? input : await WebAssembly.compile(input)
@@ -84,7 +84,7 @@ async function instantiateHost(input, { javascript = false } = {}) {
 // the old one). Reading once enables pause timing for this memory only.
 // Keep uint64 counters exact until the caller subtracts two samples.
 const heapClocks = new WeakMap()
-function readHeapStats(memory) {
+export function readHeapStats(memory) {
   let clock = heapClocks.get(memory)
   if (!clock) {
     clock = { now: performance.now.bind(performance), start: 0, ms: 0, timed: 0 }
@@ -100,7 +100,7 @@ function readHeapStats(memory) {
 
 // Clock samples advance inside long-running Wasm calls. Combine Unix time
 // with a monotonic elapsed clock so watchdogs can observe sub-millisecond work.
-function clockImports() {
+export function clockImports() {
   const unix = BigInt(Date.now()) * 1000000n
   const monotonic = performance.now.bind(performance)
   const start = monotonic()
@@ -108,7 +108,7 @@ function clockImports() {
 }
 
 // A request for random bytes never enables access to the JS handle table.
-function randomImports(instance) {
+export function randomImports(instance) {
   if (typeof globalThis.crypto?.getRandomValues !== 'function') throw new Error('crypto/rand requires Web Crypto')
   const fill = globalThis.crypto.getRandomValues.bind(globalThis.crypto)
   return {
@@ -124,7 +124,7 @@ function randomImports(instance) {
 // syscall/js bridge for one standalone or host instance.
 // Intern references until the shared Go collector reports them unreachable.
 // Old modules without the sweep import retain the original lifetime policy.
-function javascriptImports(instance) {
+export function javascriptImports(instance) {
   const values = [undefined, null, globalThis, true, false]
   const handles = new Map(values.map((value, id) => [value, id]))
   const free = []
@@ -386,5 +386,3 @@ function javascriptImports(instance) {
     }
   }
 }
-
-module.exports = { javascriptImports, randomImports, clockImports }

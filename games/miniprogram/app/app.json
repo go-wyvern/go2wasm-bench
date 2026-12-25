@@ -1,10 +1,14 @@
 {
-  "pages": ["pages/player/index", "pages/game/index"],
+  "pages": [
+    "pages/game/index",
+    "pages/player/index"
+  ],
   "window": {
     "navigationBarTitleText": "go2wasm 游戏厅",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f6f8fd"
+    "backgroundColor": "#f6f8fd",
+    "navigationStyle": "custom"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json"

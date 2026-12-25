@@ -6,16 +6,18 @@ import zipfile
 
 archive = pathlib.Path(sys.argv[1])
 destination = pathlib.Path(sys.argv[2]).resolve()
-names = []
+files = {}
+storage = destination / 'files'
+storage.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(archive) as source:
     for info in source.infolist():
         name = info.filename
         if name.endswith('/') or not name.startswith('assets/'):
             continue
-        target = (destination / name).resolve()
-        if destination not in target.parents:
-            raise SystemExit(f'asset archive contains an unsafe path: {name}')
-        target.parent.mkdir(parents=True, exist_ok=True)
+        # Keep the logical SPX path as the map key, but use an ASCII-only
+        # package path. This avoids package-file lookup differences in the
+        # DevTools runtime for Unicode directory names.
+        target = storage / f'{len(files):04d}.bin'
         target.write_bytes(source.read(info))
-        names.append(name)
-(destination / 'files.json').write_text(json.dumps(names, ensure_ascii=False), encoding='utf-8')
+        files[name] = f'files/{target.name}'
+(destination / 'files.json').write_text(json.dumps(files, ensure_ascii=False), encoding='utf-8')
