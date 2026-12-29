@@ -72,12 +72,12 @@
     .runner-joystick-base::after{content:"";position:absolute;inset:20%;border:1px solid rgba(255,255,255,.18);border-radius:50%;pointer-events:none}
     .runner-joystick-stick{position:absolute;left:50%;top:50%;width:42%;height:42%;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(126,148,203,.68),rgba(44,63,111,.68));box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 1px 2px rgba(255,255,255,.2);transform:translate(-50%,-50%);pointer-events:none}
     .runner-actions{position:absolute;right:16px;bottom:16px;width:clamp(210px,30vw,430px);height:clamp(170px,24vw,380px);pointer-events:none}
-    .runner-action-key{position:absolute;width:clamp(42px,6vw,100px);height:clamp(42px,6vw,100px);border:1px solid rgba(255,255,255,.44);border-radius:50%;background:rgba(40,55,94,.42);box-shadow:0 4px 12px rgba(0,0,0,.2),inset 0 1px 2px rgba(255,255,255,.16);backdrop-filter:blur(3px);color:#fff;font:800 clamp(12px,2vw,26px)/1 sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+    .runner-action-key{position:absolute;width:clamp(42px,6vw,100px);height:clamp(42px,6vw,100px);border:1px solid rgba(255,255,255,.32);border-radius:50%;background:rgba(40,55,94,.24);box-shadow:0 4px 10px rgba(0,0,0,.14),inset 0 1px 2px rgba(255,255,255,.12);backdrop-filter:blur(3px);color:#fff;font:800 clamp(12px,2vw,26px)/1 sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
     .runner-action-key[data-action=actionA]{right:2%;top:0}
     .runner-action-key[data-action=actionB]{right:23%;top:17%}
     .runner-action-key[data-action=actionC]{left:39%;bottom:0}
     .runner-action-key[data-action=actionD]{right:36%;top:46%}
-    .runner-action-key[data-action=space]{right:0;bottom:25%;width:clamp(58px,8vw,126px);height:clamp(58px,8vw,126px);font-size:clamp(10px,1.5vw,18px);background:rgba(63,78,120,.46)}
+    .runner-action-key[data-action=space]{right:0;bottom:25%;width:clamp(58px,8vw,126px);height:clamp(58px,8vw,126px);font-size:clamp(10px,1.5vw,18px);background:rgba(63,78,120,.28)}
     .runner-action-key:active,.runner-action-key.is-pressed{background:rgba(49,91,234,.78);transform:scale(.95)}
     #runner-trackpad{position:absolute;left:50%;bottom:10%;width:min(42vw,360px);height:min(23vh,180px);transform:translateX(-50%);border:1px dashed rgba(255,255,255,.65);border-radius:18px;background:rgba(18,30,61,.2);color:rgba(255,255,255,.72);font:14px/1 sans-serif;text-align:center;padding-top:12px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
     #runner-input-settings{position:fixed;inset:0;z-index:1004;padding:56px 12px 12px;background:rgba(4,10,25,.54);display:flex;justify-content:flex-end;align-items:flex-start;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#15203d}
