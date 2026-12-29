@@ -34,7 +34,7 @@
     ? (configuredPrefix.endsWith('/') ? configuredPrefix : configuredPrefix + '/') : ''
   const assetURL = name => `${assetPrefix}${name}?v=${encodeURIComponent(runnerVersion)}`
 
-  let store = { profiles: {}, pointerModes: {}, layouts: {}, joystickSensitivities: {} }
+  let store = { profiles: {}, pointerModes: {}, layouts: {}, joystickSensitivities: {}, joystickModes: {} }
   try { store = { ...store, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') } } catch {}
   if (store.layoutVersion !== DEFAULT_LAYOUT_VERSION) {
     store.layouts = {}
@@ -48,6 +48,7 @@
   let bindings = profile()
   let pointerMode = store.pointerModes[gameId()] || 'off'
   let joystickSensitivity = Math.max(0.4, Math.min(1.4, Number(store.joystickSensitivities[gameId()] || DEFAULT_JOYSTICK_SENSITIVITY)))
+  let joystickMode = store.joystickModes[gameId()] || 'joystick'
   let layout = store.layouts[gameId()] || null
   let capturingAction = null
   let layoutEditing = false
@@ -68,9 +69,13 @@
     #runner-touch-controls{position:fixed;inset:0;pointer-events:none;z-index:1000;touch-action:none}
     #runner-touch-controls[hidden],#runner-input-settings[hidden]{display:none}
     .runner-dpad{position:absolute;left:16px;bottom:32px;width:clamp(150px,20vw,320px);height:clamp(150px,20vw,320px);pointer-events:none}
-    .runner-joystick-base{position:absolute;inset:0;border:1px solid rgba(255,255,255,.34);border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(90,109,157,.34),rgba(18,30,61,.30) 62%,rgba(10,18,39,.18));box-shadow:inset 0 0 0 8px rgba(255,255,255,.045),0 4px 14px rgba(0,0,0,.18);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
-    .runner-joystick-base::after{content:"";position:absolute;inset:20%;border:1px solid rgba(255,255,255,.18);border-radius:50%;pointer-events:none}
-    .runner-joystick-stick{position:absolute;left:50%;top:50%;width:42%;height:42%;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(126,148,203,.68),rgba(44,63,111,.68));box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 1px 2px rgba(255,255,255,.2);transform:translate(-50%,-50%);pointer-events:none}
+    .runner-joystick-base{position:absolute;inset:0;border:1px solid rgba(255,255,255,.24);border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(90,109,157,.22),rgba(18,30,61,.18) 62%,rgba(10,18,39,.10));box-shadow:inset 0 0 0 8px rgba(255,255,255,.03),0 4px 10px rgba(0,0,0,.12);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+    .runner-joystick-base::after{content:"";position:absolute;inset:20%;border:1px solid rgba(255,255,255,.14);border-radius:50%;pointer-events:none}
+    .runner-joystick-stick{position:absolute;left:50%;top:50%;width:42%;height:42%;border:1px solid rgba(255,255,255,.34);border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(126,148,203,.48),rgba(44,63,111,.46));box-shadow:0 3px 8px rgba(0,0,0,.16),inset 0 1px 2px rgba(255,255,255,.14);transform:translate(-50%,-50%);pointer-events:none}
+    .runner-direction-pad{position:absolute;inset:0;pointer-events:none}
+    .runner-pad-key{position:absolute;width:34%;height:34%;border:1px solid rgba(255,255,255,.3);border-radius:18px;background:rgba(40,55,94,.2);box-shadow:0 3px 8px rgba(0,0,0,.12),inset 0 1px 2px rgba(255,255,255,.1);backdrop-filter:blur(3px);color:#fff;font:700 clamp(17px,3vw,28px)/1 sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+    .runner-pad-key[data-action=up]{left:33%;top:0}.runner-pad-key[data-action=down]{left:33%;bottom:0}.runner-pad-key[data-action=left]{left:0;top:33%}.runner-pad-key[data-action=right]{right:0;top:33%}
+    .runner-pad-key:active,.runner-pad-key.is-pressed{background:rgba(49,91,234,.62);transform:scale(.95)}
     .runner-actions{position:absolute;right:16px;bottom:16px;width:clamp(210px,30vw,430px);height:clamp(170px,24vw,380px);pointer-events:none}
     .runner-action-key{position:absolute;width:clamp(42px,6vw,100px);height:clamp(42px,6vw,100px);border:1px solid rgba(255,255,255,.32);border-radius:50%;background:rgba(40,55,94,.24);box-shadow:0 4px 10px rgba(0,0,0,.14),inset 0 1px 2px rgba(255,255,255,.12);backdrop-filter:blur(3px);color:#fff;font:800 clamp(12px,2vw,26px)/1 sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
     .runner-action-key[data-action=actionA]{right:2%;top:0}
@@ -126,6 +131,12 @@
       <div id="runner-joystick-base" class="runner-joystick-base" role="application" aria-label="拖动控制方向">
         <div id="runner-joystick-stick" class="runner-joystick-stick"></div>
       </div>
+      <div class="runner-direction-pad" data-direction-pad hidden>
+        <button class="runner-pad-key" data-action="up" aria-label="上">▲</button>
+        <button class="runner-pad-key" data-action="left" aria-label="左">◀</button>
+        <button class="runner-pad-key" data-action="right" aria-label="右">▶</button>
+        <button class="runner-pad-key" data-action="down" aria-label="下">▼</button>
+      </div>
     </div>
     <div class="runner-actions" aria-label="动作按键">
       <button class="runner-action-key" data-action="actionA" aria-label="A">A</button>
@@ -152,6 +163,10 @@
         <option value="mouse">虚拟鼠标</option>
         <option value="drag">拖动模式</option>
       </select></label>
+      <label>方向控制模式<select data-joystick-mode>
+        <option value="joystick">摇杆</option>
+        <option value="dpad">上下左右按键</option>
+      </select></label>
       <label>摇杆灵敏度<div class="runner-sensitivity-row"><input data-sensitivity type="range" min="0.4" max="1.4" step="0.05"><output class="runner-sensitivity-value" data-sensitivity-value></output></div></label>
       <div class="runner-input-hint">数值越低，方向连点间隔越长，适合精细控制。</div>
       <div class="runner-input-hint">调整布局时可直接拖动摇杆或任意动作键。位置会按当前游戏保存。</div>
@@ -168,6 +183,7 @@
 
   const gameSelect = settings.querySelector('[data-game]')
   const pointerSelect = settings.querySelector('[data-pointer]')
+  const joystickModeSelect = settings.querySelector('[data-joystick-mode]')
   const sensitivityInput = settings.querySelector('[data-sensitivity]')
   const sensitivityValue = settings.querySelector('[data-sensitivity-value]')
   const bindingsBox = settings.querySelector('[data-bindings]')
@@ -176,6 +192,8 @@
   const trackpad = touchControls.querySelector('#runner-trackpad')
   const joystickBase = touchControls.querySelector('#runner-joystick-base')
   const joystickStick = touchControls.querySelector('#runner-joystick-stick')
+  const directionPad = touchControls.querySelector('[data-direction-pad]')
+  applyJoystickMode()
 
   function keyLabel(code) {
     return (KEY_OPTIONS.find(item => item[0] === code) || [code, code])[1]
@@ -192,6 +210,7 @@
     store.profiles[gameId()] = { ...bindings }
     store.pointerModes[gameId()] = pointerMode
     store.joystickSensitivities[gameId()] = joystickSensitivity
+    store.joystickModes[gameId()] = joystickMode
     if (layout) store.layouts[gameId()] = { ...layout }
     else delete store.layouts[gameId()]
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)) } catch {}
@@ -289,6 +308,16 @@
     touchControls.hidden = !visible
     if (!visible) releaseAllKeys()
     settings.querySelector('[data-toggle]').textContent = visible ? '隐藏手柄' : '显示手柄'
+  }
+  function applyJoystickMode() {
+    const dpad = joystickMode === 'dpad'
+    joystickBase.hidden = dpad
+    directionPad.hidden = !dpad
+    joystickStick.style.transform = 'translate(-50%,-50%)'
+    if (dpad) {
+      joystickPointerId = null
+      setJoystickActions(new Set())
+    }
   }
   function bindControl(button) {
     const action = button.dataset.action
@@ -480,6 +509,11 @@
     pointerMode = pointerSelect.value
     trackpad.hidden = pointerMode === 'off'
   })
+  joystickModeSelect.addEventListener('change', () => {
+    joystickMode = joystickModeSelect.value
+    applyJoystickMode()
+    saveLocal()
+  })
   sensitivityInput.addEventListener('input', () => {
     joystickSensitivity = clamp(Number(sensitivityInput.value) || DEFAULT_JOYSTICK_SENSITIVITY, 0.4, 1.4)
     renderSensitivity()
@@ -488,10 +522,13 @@
   settings.querySelector('[data-reset]').addEventListener('click', () => {
     bindings = { ...DEFAULT_BINDINGS }
     pointerMode = 'off'
+    joystickMode = 'joystick'
     joystickSensitivity = DEFAULT_JOYSTICK_SENSITIVITY
     layout = null
     applyLayout()
     pointerSelect.value = pointerMode
+    joystickModeSelect.value = joystickMode
+    applyJoystickMode()
     renderSensitivity()
     trackpad.hidden = true
     capturingAction = null
@@ -506,6 +543,8 @@
   inputButton.addEventListener('click', async () => {
     settings.hidden = false
     pointerSelect.value = pointerMode
+    joystickModeSelect.value = joystickMode
+    applyJoystickMode()
     renderSensitivity()
     trackpad.hidden = pointerMode === 'off'
     renderBindings()
