@@ -25,8 +25,6 @@
   ]
   const STORAGE_KEY = 'go2wasm.runner.touch-controls.v2'
   const DEFAULT_LAYOUT_VERSION = 'touch-controls-v14'
-  const JOYSTICK_SENSITIVITY_VERSION = 'pulse-v1'
-  const DEFAULT_JOYSTICK_SENSITIVITY = 0.6
   const gameId = () => new URLSearchParams(location.search).get('gameId') || 'default'
   const runnerVersion = window.GO2WASM_RUNNER_VERSION || 'touch-controls-v1'
   const configuredPrefix = (window.GO2WASM_CDN && window.GO2WASM_CDN.engineBase) || ''
@@ -40,14 +38,9 @@
     store.layouts = {}
     store.layoutVersion = DEFAULT_LAYOUT_VERSION
   }
-  if (store.joystickSensitivityVersion !== JOYSTICK_SENSITIVITY_VERSION) {
-    store.joystickSensitivities = {}
-    store.joystickSensitivityVersion = JOYSTICK_SENSITIVITY_VERSION
-  }
   const profile = () => ({ ...DEFAULT_BINDINGS, ...(store.profiles[gameId()] || {}) })
   let bindings = profile()
   let pointerMode = store.pointerModes[gameId()] || 'off'
-  let joystickSensitivity = Math.max(0.4, Math.min(1.4, Number(store.joystickSensitivities[gameId()] || DEFAULT_JOYSTICK_SENSITIVITY)))
   let joystickMode = store.joystickModes[gameId()] || 'joystick'
   let layout = store.layouts[gameId()] || null
   let capturingAction = null
@@ -59,8 +52,6 @@
   let trackState = null
   let joystickActions = new Set()
   let joystickPointerId = null
-  let joystickRepeatTimer = null
-  const joystickPulseTimers = new Map()
 
   const style = document.createElement('style')
   style.textContent = `
@@ -91,10 +82,6 @@
     .runner-input-panel header button{border:0;background:transparent;color:#15203d;font-size:26px;line-height:1;cursor:pointer}
     .runner-input-panel label{display:grid;gap:6px;margin:12px 0;color:#56627b;font-weight:600}
     .runner-input-panel select{width:100%;min-height:38px;border:1px solid #d5dceb;border-radius:9px;background:#fff;color:#15203d;padding:6px 9px;font:inherit}
-    .runner-input-panel input[type=range]{width:100%;accent-color:#315bea}
-    .runner-sensitivity-row{display:flex;align-items:center;gap:10px}
-    .runner-sensitivity-row input{flex:1}
-    .runner-sensitivity-value{min-width:44px;color:#315bea;font-weight:700;text-align:right}
     .runner-input-hint{margin:5px 0 12px;color:#6e7890;font-size:12px}
     .runner-binding{display:grid;grid-template-columns:42px 1fr 40px;align-items:center;gap:8px;margin:7px 0}
     .runner-binding strong{font-size:13px;color:#273553}
@@ -167,8 +154,6 @@
         <option value="joystick">摇杆</option>
         <option value="dpad">上下左右按键</option>
       </select></label>
-      <label>摇杆灵敏度<div class="runner-sensitivity-row"><input data-sensitivity type="range" min="0.4" max="1.4" step="0.05"><output class="runner-sensitivity-value" data-sensitivity-value></output></div></label>
-      <div class="runner-input-hint">数值越低，方向连点间隔越长，适合精细控制。</div>
       <div class="runner-input-hint">调整布局时可直接拖动摇杆或任意动作键。位置会按当前游戏保存。</div>
       <div class="runner-input-actions">
         <button type="button" data-toggle>显示手柄</button>
@@ -184,8 +169,6 @@
   const gameSelect = settings.querySelector('[data-game]')
   const pointerSelect = settings.querySelector('[data-pointer]')
   const joystickModeSelect = settings.querySelector('[data-joystick-mode]')
-  const sensitivityInput = settings.querySelector('[data-sensitivity]')
-  const sensitivityValue = settings.querySelector('[data-sensitivity-value]')
   const bindingsBox = settings.querySelector('[data-bindings]')
   const toast = settings.querySelector('[data-toast]')
   const layoutToggle = settings.querySelector('[data-layout-toggle]')
@@ -209,7 +192,6 @@
   function saveLocal() {
     store.profiles[gameId()] = { ...bindings }
     store.pointerModes[gameId()] = pointerMode
-    store.joystickSensitivities[gameId()] = joystickSensitivity
     store.joystickModes[gameId()] = joystickMode
     if (layout) store.layouts[gameId()] = { ...layout }
     else delete store.layouts[gameId()]
@@ -287,11 +269,10 @@
   }
   function releaseAllKeys() {
     for (const action of [...activePointers.keys()]) emitKey(action, false)
-    for (const action of joystickActions) releaseJoystickPulse(action)
+    for (const action of joystickActions) emitKey(action, false)
     activePointers.clear()
     joystickActions.clear()
     joystickPointerId = null
-    clearJoystickRepeat()
     if (joystickStick) joystickStick.style.transform = 'translate(-50%,-50%)'
     touchControls.querySelectorAll('.is-pressed').forEach(button => button.classList.remove('is-pressed'))
   }
@@ -348,49 +329,13 @@
   touchControls.querySelectorAll('[data-action]').forEach(bindControl)
 
   function setJoystickActions(next) {
-    const changed = next.size !== joystickActions.size || Array.from(next).some(action => !joystickActions.has(action))
     for (const action of joystickActions) {
-      if (!next.has(action)) releaseJoystickPulse(action)
+      if (!next.has(action)) emitKey(action, false)
     }
     for (const action of next) {
-      if (!joystickActions.has(action)) pulseJoystickAction(action)
+      if (!joystickActions.has(action)) emitKey(action, true)
     }
     joystickActions = next
-    if (changed) restartJoystickRepeat()
-  }
-  function releaseJoystickPulse(action) {
-    const timer = joystickPulseTimers.get(action)
-    if (timer !== undefined) clearTimeout(timer)
-    joystickPulseTimers.delete(action)
-    emitKey(action, false)
-  }
-  function pulseJoystickAction(action) {
-    const oldTimer = joystickPulseTimers.get(action)
-    if (oldTimer !== undefined) clearTimeout(oldTimer)
-    emitKey(action, true)
-    joystickPulseTimers.set(action, setTimeout(() => {
-      joystickPulseTimers.delete(action)
-      emitKey(action, false)
-    }, 45))
-  }
-  function clearJoystickRepeat() {
-    if (joystickRepeatTimer !== null) {
-      clearInterval(joystickRepeatTimer)
-      joystickRepeatTimer = null
-    }
-  }
-  function restartJoystickRepeat() {
-    clearJoystickRepeat()
-    if (!joystickActions.size) return
-    const delay = Math.round(360 / joystickSensitivity)
-    joystickRepeatTimer = setInterval(() => {
-      for (const action of joystickActions) pulseJoystickAction(action)
-    }, delay)
-  }
-  function renderSensitivity() {
-    sensitivityInput.value = String(joystickSensitivity)
-    sensitivityValue.value = `${Math.round(joystickSensitivity * 100)}%`
-    sensitivityValue.textContent = sensitivityValue.value
   }
   function updateJoystick(event) {
     const rect = joystickBase.getBoundingClientRect()
@@ -514,22 +459,16 @@
     applyJoystickMode()
     saveLocal()
   })
-  sensitivityInput.addEventListener('input', () => {
-    joystickSensitivity = clamp(Number(sensitivityInput.value) || DEFAULT_JOYSTICK_SENSITIVITY, 0.4, 1.4)
-    renderSensitivity()
-  })
   settings.querySelector('[data-toggle]').addEventListener('click', () => setControlVisibility(touchControls.hidden))
   settings.querySelector('[data-reset]').addEventListener('click', () => {
     bindings = { ...DEFAULT_BINDINGS }
     pointerMode = 'off'
     joystickMode = 'joystick'
-    joystickSensitivity = DEFAULT_JOYSTICK_SENSITIVITY
     layout = null
     applyLayout()
     pointerSelect.value = pointerMode
     joystickModeSelect.value = joystickMode
     applyJoystickMode()
-    renderSensitivity()
     trackpad.hidden = true
     capturingAction = null
     renderBindings()
@@ -545,7 +484,6 @@
     pointerSelect.value = pointerMode
     joystickModeSelect.value = joystickMode
     applyJoystickMode()
-    renderSensitivity()
     trackpad.hidden = pointerMode === 'off'
     renderBindings()
     await loadGames()
