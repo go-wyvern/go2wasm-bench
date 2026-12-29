@@ -89,6 +89,30 @@
 
 		#runner-top-actions svg { width: 16px; height: 16px; display: block; }
 
+		#runner-restart-button {
+			position: fixed;
+			top: 54px;
+			left: 16px;
+			display: grid;
+			place-items: center;
+			width: 36px;
+			height: 36px;
+			padding: 0;
+			border: 1px solid rgba(45, 55, 72, .08);
+			border-radius: 18px;
+			background: rgba(255, 255, 255, .58);
+			box-shadow: 0 2px 8px rgba(45, 55, 72, .08);
+			backdrop-filter: blur(12px);
+			-webkit-backdrop-filter: blur(12px);
+			color: #303846;
+			cursor: pointer;
+			z-index: 1001;
+		}
+
+		#runner-restart-button svg { width: 17px; height: 17px; display: block; }
+		#runner-restart-button:hover,
+		#runner-restart-button:focus-visible { background: rgba(15, 23, 42, .08); outline: none; }
+
 		#runner-game-button:hover,
 		#runner-game-button:focus-visible { background: rgba(15, 23, 42, .08); outline: none; }
 
@@ -220,6 +244,7 @@
 </head>
 
 <body>
+	<button id="runner-restart-button" type="button" aria-label="重新开始" title="重新开始"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 1 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 	<div id="runner-top-actions">
 		<button id="runner-game-button" type="button" aria-label="更多游戏" title="更多游戏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5C5.7 7.3 7.7 6 10 6h4c2.3 0 4.3 1.3 5 3.5l1.5 5.2c.4 1.5-.4 3.1-1.9 3.6-1.1.3-2.2-.1-2.9-1L14.4 16H9.6l-1.3 1.3c-.7.9-1.8 1.3-2.9 1-1.5-.5-2.3-2.1-1.9-3.6L5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M18 13.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
 	</div>
@@ -254,20 +279,20 @@
 		// Keep every runner subresource on the same revision. CDN objects are
 		// long-lived, so changing only the web-view URL is insufficient to evict
 		// a cached game.js or archive loader.
-		var GO2WASM_RUNNER_VERSION = '116d29a190195d166c7d017aec50505beae12323'
+		var GO2WASM_RUNNER_VERSION = 'touch-controls-v23'
 		var isWasmCompressed = true
 		window.brotliReady = import('./brotli-wasm.js?v=' + GO2WASM_RUNNER_VERSION).then(async module => {
 			await module.default()
 			return module
 		})
 	</script>
-	<script src="fflate.js?v=116d29a190195d166c7d017aec50505beae12323"></script>
-	<script src="project-archive.js?v=116d29a190195d166c7d017aec50505beae12323"></script>
-	<script src="config.js?v=116d29a190195d166c7d017aec50505beae12323"></script>
-	<script src="engine.js?v=116d29a190195d166c7d017aec50505beae12323"></script>
-	<script src="game.js?v=116d29a190195d166c7d017aec50505beae12323"></script>
-	<script src="wxsdk.js?v=116d29a190195d166c7d017aec50505beae12323"></script>
-	<script src="touch-controls.js?v=116d29a190195d166c7d017aec50505beae12323"></script>
+	<script src="fflate.js?v=touch-controls-v23"></script>
+	<script src="project-archive.js?v=touch-controls-v23"></script>
+	<script src="config.js?v=touch-controls-v23"></script>
+	<script src="engine.js?v=touch-controls-v23"></script>
+	<script src="game.js?v=touch-controls-v23"></script>
+	<script src="wxsdk.js?v=touch-controls-v23"></script>
+	<script src="touch-controls.js?v=touch-controls-v23"></script>
 	<script>
 		"use strict";
 		const runnerStatus = document.getElementById('runner-status');
@@ -279,6 +304,7 @@
 		const runnerLoadingFill = document.getElementById('runner-loading-fill');
 		const runnerLoadingPercent = document.getElementById('runner-loading-percent');
 		const runnerGameButton = document.getElementById('runner-game-button');
+		const runnerRestartButton = document.getElementById('runner-restart-button');
 		const runnerGamePicker = document.getElementById('runner-game-picker');
 		const runnerGameList = document.getElementById('runner-game-list');
 		let runnerListGesture = null;
@@ -392,6 +418,14 @@
 			setRunnerStatus(`Promise error: ${reason || 'unknown error'}`, true);
 		});
 		let gameRunner = null;
+		runnerRestartButton.addEventListener('click', () => {
+			if (gameRunner == null || gameRunner.engine == null) return;
+			try {
+				gameRunner.restart();
+			} catch (error) {
+				setRunnerStatus(`游戏重启失败: ${error && error.message ? error.message : error}`, true);
+			}
+		});
 		let isShowEditor = false;
 		let onGameErrorCallback = null;
 		let lastProgressStep = -1;
