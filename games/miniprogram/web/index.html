@@ -56,23 +56,41 @@
 			display: none;
 		}
 
-		#runner-game-button {
+		#runner-top-actions {
 			position: fixed;
-			top: 8px;
-			right: 112px;
-			width: 34px;
+			top: 54px;
+			right: 16px;
+			display: flex;
+			align-items: center;
+			height: 36px;
+			border: 1px solid rgba(45, 55, 72, .08);
+			border-radius: 18px;
+			background: rgba(255, 255, 255, .58);
+			box-shadow: 0 2px 8px rgba(45, 55, 72, .08);
+			backdrop-filter: blur(12px);
+			-webkit-backdrop-filter: blur(12px);
+			overflow: hidden;
+			z-index: 1001;
+		}
+
+		#runner-game-button {
+			position: static;
+			display: grid;
+			place-items: center;
+			width: 40px;
 			height: 34px;
 			padding: 0;
 			border: 0;
-			border-radius: 50%;
-			background: rgba(48, 48, 52, .82);
-			border: 1px solid rgba(255, 255, 255, .42);
-			box-shadow: 0 1px 5px rgba(0, 0, 0, .24);
-			color: #fff;
-			font-size: 17px;
+			border-radius: 18px;
+			background: transparent;
+			color: #303846;
 			cursor: pointer;
-			z-index: 1001;
 		}
+
+		#runner-top-actions svg { width: 16px; height: 16px; display: block; }
+
+		#runner-game-button:hover,
+		#runner-game-button:focus-visible { background: rgba(15, 23, 42, .08); outline: none; }
 
 		#runner-game-picker {
 			position: fixed;
@@ -107,7 +125,7 @@
 		}
 
 		.runner-game-close { cursor: pointer; font-size: 32px; opacity: .75; }
-		.runner-game-card { margin: 0 0 18px; text-align: center; cursor: pointer; }
+		.runner-game-card { display: block; margin: 0 0 18px; text-align: center; cursor: pointer; color: inherit; text-decoration: none; }
 		.runner-game-card img { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 16px; background: #252633; }
 		.runner-game-card div { padding-top: 8px; }
 
@@ -201,7 +219,9 @@
 </head>
 
 <body>
-	<button id="runner-game-button" type="button" aria-label="更多游戏">🎮</button>
+	<div id="runner-top-actions">
+		<button id="runner-game-button" type="button" aria-label="更多游戏" title="更多游戏"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5C5.7 7.3 7.7 6 10 6h4c2.3 0 4.3 1.3 5 3.5l1.5 5.2c.4 1.5-.4 3.1-1.9 3.6-1.1.3-2.2-.1-2.9-1L14.4 16H9.6l-1.3 1.3c-.7.9-1.8 1.3-2.9 1-1.5-.5-2.3-2.1-1.9-3.6L5 9.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 10.5v4M6 12.5h4M15.5 11.5h.01M18 13.5h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+	</div>
 	<div id="runner-game-picker" hidden>
 		<div id="runner-game-picker-panel">
 			<div id="runner-game-picker-title"><span>更多游戏</span><span class="runner-game-close" role="button" aria-label="关闭">×</span></div>
@@ -233,20 +253,20 @@
 		// Keep every runner subresource on the same revision. CDN objects are
 		// long-lived, so changing only the web-view URL is insufficient to evict
 		// a cached game.js or archive loader.
-		var GO2WASM_RUNNER_VERSION = 'touch-controls-v1'
+		var GO2WASM_RUNNER_VERSION = 'touch-controls-v14'
 		var isWasmCompressed = true
 		window.brotliReady = import('./brotli-wasm.js?v=' + GO2WASM_RUNNER_VERSION).then(async module => {
 			await module.default()
 			return module
 		})
 	</script>
-	<script src="fflate.js?v=touch-controls-v1"></script>
-	<script src="project-archive.js?v=touch-controls-v1"></script>
-	<script src="config.js?v=touch-controls-v1"></script>
-	<script src="engine.js?v=touch-controls-v1"></script>
-	<script src="game.js?v=touch-controls-v1"></script>
-	<script src="wxsdk.js?v=touch-controls-v1"></script>
-	<script src="touch-controls.js?v=touch-controls-v1"></script>
+	<script src="fflate.js?v=touch-controls-v14"></script>
+	<script src="project-archive.js?v=touch-controls-v14"></script>
+	<script src="config.js?v=touch-controls-v14"></script>
+	<script src="engine.js?v=touch-controls-v14"></script>
+	<script src="game.js?v=touch-controls-v14"></script>
+	<script src="wxsdk.js?v=touch-controls-v14"></script>
+	<script src="touch-controls.js?v=touch-controls-v14"></script>
 	<script>
 		"use strict";
 		const runnerStatus = document.getElementById('runner-status');
@@ -261,23 +281,59 @@
 		const runnerGamePicker = document.getElementById('runner-game-picker');
 		const runnerGameList = document.getElementById('runner-game-list');
 		let runnerGames = null;
+		let runnerNavigationStarted = false;
+		function browserGameURL(id) {
+			const next = new URL(window.location.href);
+			next.searchParams.set('gameId', String(id));
+			return next.href;
+		}
+		function navigateInBrowser(id) {
+			window.location.href = browserGameURL(id);
+		}
 		function navigateToGame(id) {
-			if (typeof wx !== 'undefined' && wx.miniProgram && wx.miniProgram.redirectTo) {
-				wx.miniProgram.redirectTo({ url: '/pages/game/index?id=' + encodeURIComponent(id) });
-			} else {
-				window.location.href = '?gameId=' + encodeURIComponent(id);
+			if (runnerNavigationStarted) return;
+			runnerNavigationStarted = true;
+			const miniProgramURL = '/pages/game/index?id=' + encodeURIComponent(id);
+			const miniProgram = typeof wx !== 'undefined' && wx.miniProgram;
+			if (!miniProgram || typeof miniProgram.getEnv !== 'function') {
+				navigateInBrowser(id);
+				return;
+			}
+			try {
+				miniProgram.getEnv(result => {
+					if (result && result.miniprogram && typeof miniProgram.redirectTo === 'function') {
+						miniProgram.redirectTo({ url: miniProgramURL });
+					} else {
+						navigateInBrowser(id);
+					}
+				});
+			} catch (error) {
+				console.warn('mini-program navigation unavailable, using browser navigation', error);
+				navigateInBrowser(id);
 			}
 		}
 		function renderRunnerGames(games) {
 			runnerGameList.innerHTML = '';
 			games.forEach(game => {
-				const card = document.createElement('div');
+				const card = document.createElement('a');
 				card.className = 'runner-game-card';
+				card.href = browserGameURL(game.id);
+				card.setAttribute('aria-label', game.name || game.id);
 				card.innerHTML = '<img alt=""><div></div>';
 				card.querySelector('img').src = runnerAssetURL('covers/' + encodeURIComponent(game.id) + '.jpg');
 				card.querySelector('img').alt = game.name || game.id;
 				card.querySelector('div').textContent = game.name || game.id;
-				card.addEventListener('click', () => navigateToGame(game.id));
+				const openGame = event => {
+					if (window.__wxjs_environment !== 'miniprogram') return;
+					event.preventDefault();
+					event.stopPropagation();
+					navigateToGame(game.id);
+				};
+				card.addEventListener('click', openGame);
+				card.addEventListener('pointerup', event => {
+					if (event.pointerType === 'touch' || event.pointerType === 'pen') openGame(event);
+				});
+				card.addEventListener('touchend', openGame, { passive: false });
 				runnerGameList.appendChild(card);
 			});
 		}

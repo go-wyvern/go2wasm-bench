@@ -53,6 +53,20 @@ def brotli_guest(data: bytes, label: str) -> bytes:
     return result
 
 
+def normalize_project_metadata(name: str, data: bytes, max_fps: int) -> bytes:
+    """Keep the online project metadata at the selected frame-rate cap."""
+    if name != "assets/index.json":
+        return data
+    try:
+        metadata = json.loads(data)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return data
+    if not isinstance(metadata, dict):
+        return data
+    metadata["maxFPS"] = max_fps
+    return json.dumps(metadata, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--guest", required=True, help="precompiled Guest wasm")
@@ -62,6 +76,12 @@ def main() -> int:
         "--main",
         default="main.spx",
         help="name of the placeholder source file (default: main.spx)",
+    )
+    parser.add_argument(
+        "--max-fps",
+        type=int,
+        default=30,
+        help="maxFPS written to assets/index.json (default: 30)",
     )
     args = parser.parse_args()
 
@@ -90,7 +110,9 @@ def main() -> int:
             # ZIP entries during browser-side extraction.
             if name in {"game.wasm", "game.wasm.br", args.main}:
                 continue
-            target.writestr(name, source.read(info))
+            target.writestr(
+                name, normalize_project_metadata(name, source.read(info), args.max_fps)
+            )
             names.append(name)
         target.writestr("game.wasm.br", brotli_guest(guest_wasm, str(guest)))
         names.append("game.wasm.br")

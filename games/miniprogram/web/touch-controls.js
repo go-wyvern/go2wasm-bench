@@ -6,21 +6,25 @@
 
   const ACTIONS = [
     ['up', '上'], ['down', '下'], ['left', '左'], ['right', '右'],
-    ['actionA', 'A'], ['actionB', 'B']
+    ['space', 'Space'], ['actionA', 'A'], ['actionB', 'B'],
+    ['actionC', 'C'], ['actionD', 'D']
   ]
   const DEFAULT_BINDINGS = {
     up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
-    actionA: 'Space', actionB: 'KeyZ'
+    space: 'Space', actionA: 'KeyA', actionB: 'KeyB', actionC: 'KeyC', actionD: 'KeyD'
   }
+  const LETTER_KEYS = Array.from({ length: 26 }, (_, index) => {
+    const letter = String.fromCharCode(65 + index)
+    return [`Key${letter}`, letter]
+  })
   const KEY_OPTIONS = [
     ['ArrowUp', '↑ ArrowUp'], ['ArrowDown', '↓ ArrowDown'],
     ['ArrowLeft', '← ArrowLeft'], ['ArrowRight', '→ ArrowRight'],
     ['Space', 'Space'], ['Enter', 'Enter'], ['Escape', 'Esc'],
-    ['KeyZ', 'Z'], ['KeyX', 'X'], ['KeyA', 'A'], ['KeyS', 'S'],
-    ['KeyD', 'D'], ['KeyW', 'W'], ['KeyE', 'E'],
-    ['ShiftLeft', 'Shift'], ['ControlLeft', 'Ctrl']
+    ...LETTER_KEYS, ['ShiftLeft', 'Shift'], ['ControlLeft', 'Ctrl'], ['AltLeft', 'Alt']
   ]
-  const STORAGE_KEY = 'go2wasm.runner.touch-controls.v1'
+  const STORAGE_KEY = 'go2wasm.runner.touch-controls.v2'
+  const DEFAULT_LAYOUT_VERSION = 'touch-controls-v14'
   const gameId = () => new URLSearchParams(location.search).get('gameId') || 'default'
   const runnerVersion = window.GO2WASM_RUNNER_VERSION || 'touch-controls-v1'
   const configuredPrefix = (window.GO2WASM_CDN && window.GO2WASM_CDN.engineBase) || ''
@@ -28,29 +32,44 @@
     ? (configuredPrefix.endsWith('/') ? configuredPrefix : configuredPrefix + '/') : ''
   const assetURL = name => `${assetPrefix}${name}?v=${encodeURIComponent(runnerVersion)}`
 
-  let store = { profiles: {}, pointerModes: {} }
+  let store = { profiles: {}, pointerModes: {}, layouts: {} }
   try { store = { ...store, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') } } catch {}
+  if (store.layoutVersion !== DEFAULT_LAYOUT_VERSION) {
+    store.layouts = {}
+    store.layoutVersion = DEFAULT_LAYOUT_VERSION
+  }
   const profile = () => ({ ...DEFAULT_BINDINGS, ...(store.profiles[gameId()] || {}) })
   let bindings = profile()
   let pointerMode = store.pointerModes[gameId()] || 'off'
+  let layout = store.layouts[gameId()] || null
   let capturingAction = null
+  let layoutEditing = false
+  let layoutDrag = null
   let runnerGames = []
   const activePointers = new Map()
   const cursor = { x: innerWidth / 2, y: innerHeight / 2 }
   let trackState = null
+  let joystickActions = new Set()
+  let joystickPointerId = null
 
   const style = document.createElement('style')
   style.textContent = `
-    #runner-input-button{position:fixed;top:8px;right:154px;width:34px;height:34px;padding:0;border:1px solid rgba(255,255,255,.42);border-radius:50%;background:rgba(48,48,52,.82);box-shadow:0 1px 5px rgba(0,0,0,.24);color:#fff;font-size:17px;line-height:32px;text-align:center;cursor:pointer;z-index:1001}
+    #runner-input-button{position:static;display:grid;place-items:center;width:40px;height:34px;margin:0;padding:0;border:0;border-left:1px solid rgba(45,55,72,.08);border-radius:0 18px 18px 0;background:transparent;box-shadow:none;color:#303846;text-align:center;cursor:pointer;z-index:1001}
+    #runner-input-button:hover,#runner-input-button:focus-visible{background:rgba(15,23,42,.08);outline:none}
     #runner-touch-controls{position:fixed;inset:0;pointer-events:none;z-index:1000;touch-action:none}
     #runner-touch-controls[hidden],#runner-input-settings[hidden]{display:none}
-    .runner-dpad{position:absolute;left:clamp(16px,5vw,54px);bottom:clamp(18px,7vh,56px);width:clamp(132px,22vw,210px);height:clamp(132px,22vw,210px);pointer-events:none}
-    .runner-pad-key{position:absolute;width:34%;height:34%;border:1px solid rgba(255,255,255,.5);border-radius:18px;background:rgba(18,30,61,.62);box-shadow:0 3px 12px rgba(0,0,0,.2);color:#fff;font:700 clamp(17px,3vw,28px)/1 sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
-    .runner-pad-key:active,.runner-pad-key.is-pressed{background:rgba(49,91,234,.84);transform:scale(.95)}
-    .runner-pad-key[data-action=up]{left:33%;top:0}.runner-pad-key[data-action=down]{left:33%;bottom:0}.runner-pad-key[data-action=left]{left:0;top:33%}.runner-pad-key[data-action=right]{right:0;top:33%}
-    .runner-actions{position:absolute;right:clamp(16px,5vw,54px);bottom:clamp(22px,8vh,64px);display:flex;gap:clamp(10px,2vw,22px);align-items:flex-end;pointer-events:none}
-    .runner-action-key{width:clamp(54px,9vw,90px);height:clamp(54px,9vw,90px);border:1px solid rgba(255,255,255,.54);border-radius:50%;background:rgba(18,30,61,.68);box-shadow:0 3px 14px rgba(0,0,0,.24);color:#fff;font:800 clamp(18px,3vw,30px)/1 sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
-    .runner-action-key:active,.runner-action-key.is-pressed{background:rgba(49,91,234,.9);transform:scale(.95)}
+    .runner-dpad{position:absolute;left:16px;bottom:32px;width:clamp(150px,20vw,320px);height:clamp(150px,20vw,320px);pointer-events:none}
+    .runner-joystick-base{position:absolute;inset:0;border:1px solid rgba(255,255,255,.34);border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(90,109,157,.34),rgba(18,30,61,.30) 62%,rgba(10,18,39,.18));box-shadow:inset 0 0 0 8px rgba(255,255,255,.045),0 4px 14px rgba(0,0,0,.18);pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+    .runner-joystick-base::after{content:"";position:absolute;inset:20%;border:1px solid rgba(255,255,255,.18);border-radius:50%;pointer-events:none}
+    .runner-joystick-stick{position:absolute;left:50%;top:50%;width:42%;height:42%;border:1px solid rgba(255,255,255,.48);border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(126,148,203,.68),rgba(44,63,111,.68));box-shadow:0 3px 10px rgba(0,0,0,.22),inset 0 1px 2px rgba(255,255,255,.2);transform:translate(-50%,-50%);pointer-events:none}
+    .runner-actions{position:absolute;right:16px;bottom:16px;width:clamp(210px,30vw,430px);height:clamp(170px,24vw,380px);pointer-events:none}
+    .runner-action-key{position:absolute;width:clamp(42px,6vw,100px);height:clamp(42px,6vw,100px);border:1px solid rgba(255,255,255,.44);border-radius:50%;background:rgba(40,55,94,.42);box-shadow:0 4px 12px rgba(0,0,0,.2),inset 0 1px 2px rgba(255,255,255,.16);backdrop-filter:blur(3px);color:#fff;font:800 clamp(12px,2vw,26px)/1 sans-serif;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+    .runner-action-key[data-action=actionA]{right:2%;top:0}
+    .runner-action-key[data-action=actionB]{right:23%;top:17%}
+    .runner-action-key[data-action=actionC]{left:39%;bottom:0}
+    .runner-action-key[data-action=actionD]{right:36%;top:46%}
+    .runner-action-key[data-action=space]{right:0;bottom:25%;width:clamp(58px,8vw,126px);height:clamp(58px,8vw,126px);font-size:clamp(10px,1.5vw,18px);background:rgba(63,78,120,.46)}
+    .runner-action-key:active,.runner-action-key.is-pressed{background:rgba(49,91,234,.78);transform:scale(.95)}
     #runner-trackpad{position:absolute;left:50%;bottom:10%;width:min(42vw,360px);height:min(23vh,180px);transform:translateX(-50%);border:1px dashed rgba(255,255,255,.65);border-radius:18px;background:rgba(18,30,61,.2);color:rgba(255,255,255,.72);font:14px/1 sans-serif;text-align:center;padding-top:12px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
     #runner-input-settings{position:fixed;inset:0;z-index:1004;padding:56px 12px 12px;background:rgba(4,10,25,.54);display:flex;justify-content:flex-end;align-items:flex-start;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#15203d}
     .runner-input-panel{width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 68px);overflow:auto;border-radius:18px;background:#fff;box-shadow:0 18px 60px rgba(0,0,0,.28);padding:18px}
@@ -67,32 +86,40 @@
     .runner-input-actions{display:flex;gap:8px;margin-top:16px}
     .runner-input-actions button{flex:1;min-height:38px;border:0;border-radius:9px;background:#315bea;color:#fff;font-weight:700;cursor:pointer}
     .runner-input-actions button.secondary{background:#eef1f8;color:#42506e}
+    .runner-input-actions button.layout-editing{background:#ef8b2c;color:#fff}
     .runner-input-toast{min-height:18px;margin-top:10px;color:#315bea;font-size:12px}
-    @media(max-width:600px){#runner-input-button{right:154px}.runner-dpad{left:14px;bottom:42px}.runner-actions{right:14px;bottom:48px}.runner-binding{grid-template-columns:34px 1fr}.runner-binding select{grid-column:2}}
+    #runner-touch-controls.layout-editing .runner-dpad,
+    #runner-touch-controls.layout-editing .runner-action-key{outline:2px dashed rgba(49,91,234,.88);outline-offset:5px;cursor:grab}
+    #runner-touch-controls.layout-editing .runner-dpad:active,
+    #runner-touch-controls.layout-editing .runner-action-key:active{cursor:grabbing}
+    @media(max-width:600px){#runner-input-button{right:154px}.runner-dpad{left:16px;bottom:32px}.runner-actions{right:16px;bottom:16px}.runner-binding{grid-template-columns:34px 1fr}.runner-binding select{grid-column:2}}
   `
   document.head.appendChild(style)
 
   const inputButton = document.createElement('button')
   inputButton.id = 'runner-input-button'
   inputButton.type = 'button'
-  inputButton.textContent = '🎮'
+  inputButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm8 3.8 2 1.1-1.8 3.1-2.1-.7a8 8 0 0 1-1.8 1.1l-.3 2.2h-3.6l-.3-2.2a8 8 0 0 1-1.8-1.1l-2.1.7-1.8-3.1 2-1.1a7.4 7.4 0 0 1 0-2.2l-2-1.1L8.2 5l2.1.7a8 8 0 0 1 1.8-1.1l.3-2.2H16l.3 2.2a8 8 0 0 1 1.8 1.1l2.1-.7L22 8.7l-2 1.1a7.4 7.4 0 0 1 0 2.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
   inputButton.title = '手柄设置'
   inputButton.setAttribute('aria-label', '手柄设置')
-  document.body.appendChild(inputButton)
+  const topActions = document.getElementById('runner-top-actions') || document.body
+  topActions.appendChild(inputButton)
 
   const touchControls = document.createElement('div')
   touchControls.id = 'runner-touch-controls'
   touchControls.hidden = true
   touchControls.innerHTML = `
-    <div class="runner-dpad">
-      <button class="runner-pad-key" data-action="up" aria-label="上">▲</button>
-      <button class="runner-pad-key" data-action="left" aria-label="左">◀</button>
-      <button class="runner-pad-key" data-action="right" aria-label="右">▶</button>
-      <button class="runner-pad-key" data-action="down" aria-label="下">▼</button>
+    <div class="runner-dpad" aria-label="方向摇杆">
+      <div id="runner-joystick-base" class="runner-joystick-base" role="application" aria-label="拖动控制方向">
+        <div id="runner-joystick-stick" class="runner-joystick-stick"></div>
+      </div>
     </div>
-    <div class="runner-actions">
-      <button class="runner-action-key" data-action="actionB" aria-label="B">B</button>
+    <div class="runner-actions" aria-label="动作按键">
       <button class="runner-action-key" data-action="actionA" aria-label="A">A</button>
+      <button class="runner-action-key" data-action="actionB" aria-label="B">B</button>
+      <button class="runner-action-key" data-action="space" aria-label="Space">SPACE</button>
+      <button class="runner-action-key" data-action="actionC" aria-label="C">C</button>
+      <button class="runner-action-key" data-action="actionD" aria-label="D">D</button>
     </div>
     <div id="runner-trackpad" hidden>触控板</div>
   `
@@ -112,8 +139,10 @@
         <option value="mouse">虚拟鼠标</option>
         <option value="drag">拖动模式</option>
       </select></label>
+      <div class="runner-input-hint">调整布局时可直接拖动摇杆或任意动作键。位置会按当前游戏保存。</div>
       <div class="runner-input-actions">
         <button type="button" data-toggle>显示手柄</button>
+        <button type="button" class="secondary" data-layout-toggle>调整位置</button>
         <button type="button" class="secondary" data-reset>恢复默认</button>
       </div>
       <div class="runner-input-actions"><button type="button" data-save>保存到本地</button></div>
@@ -126,7 +155,10 @@
   const pointerSelect = settings.querySelector('[data-pointer]')
   const bindingsBox = settings.querySelector('[data-bindings]')
   const toast = settings.querySelector('[data-toast]')
+  const layoutToggle = settings.querySelector('[data-layout-toggle]')
   const trackpad = touchControls.querySelector('#runner-trackpad')
+  const joystickBase = touchControls.querySelector('#runner-joystick-base')
+  const joystickStick = touchControls.querySelector('#runner-joystick-stick')
 
   function keyLabel(code) {
     return (KEY_OPTIONS.find(item => item[0] === code) || [code, code])[1]
@@ -142,12 +174,87 @@
   function saveLocal() {
     store.profiles[gameId()] = { ...bindings }
     store.pointerModes[gameId()] = pointerMode
+    if (layout) store.layouts[gameId()] = { ...layout }
+    else delete store.layouts[gameId()]
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)) } catch {}
     toast.textContent = '已保存到本地'
   }
+  function controlElements() {
+    return [
+      ['joystick', touchControls.querySelector('.runner-dpad')],
+      ...Array.from(touchControls.querySelectorAll('.runner-action-key')).map(button => [button.dataset.action, button])
+    ]
+  }
+  function applyControlPosition(element, position) {
+    if (!element || !position) return
+    element.style.position = 'fixed'
+    element.style.left = `${position.x * 100}%`
+    element.style.top = `${position.y * 100}%`
+    element.style.right = 'auto'
+    element.style.bottom = 'auto'
+    element.style.transform = 'translate(-50%, -50%)'
+  }
+  function clearControlPosition(element) {
+    if (!element) return
+    element.style.position = ''
+    element.style.left = ''
+    element.style.top = ''
+    element.style.right = ''
+    element.style.bottom = ''
+    element.style.transform = ''
+  }
+  function applyLayout() {
+    for (const [id, element] of controlElements()) {
+      if (layout && layout[id]) applyControlPosition(element, layout[id])
+      else clearControlPosition(element)
+    }
+  }
+  function setLayoutEditing(enabled) {
+    layoutEditing = enabled
+    touchControls.classList.toggle('layout-editing', enabled)
+    layoutToggle.textContent = enabled ? '完成调整' : '调整位置'
+    layoutToggle.classList.toggle('layout-editing', enabled)
+    if (enabled) {
+      setControlVisibility(true)
+      settings.hidden = true
+      applyLayout()
+    } else {
+      saveLocal()
+    }
+  }
+  function beginLayoutDrag(event, element, id) {
+    if (!layoutEditing) return
+    event.preventDefault()
+    event.stopPropagation()
+    element.setPointerCapture?.(event.pointerId)
+    const rect = element.getBoundingClientRect()
+    layoutDrag = { id, element, pointerId: event.pointerId, offsetX: event.clientX - (rect.left + rect.width / 2), offsetY: event.clientY - (rect.top + rect.height / 2) }
+  }
+  function moveLayoutDrag(event) {
+    if (!layoutDrag || event.pointerId !== layoutDrag.pointerId) return
+    event.preventDefault()
+    const element = layoutDrag.element
+    const rect = element.getBoundingClientRect()
+    const x = Math.max(rect.width / 2, Math.min(innerWidth - rect.width / 2, event.clientX - layoutDrag.offsetX))
+    const y = Math.max(rect.height / 2, Math.min(innerHeight - rect.height / 2, event.clientY - layoutDrag.offsetY))
+    layout = layout || {}
+    layout[layoutDrag.id] = { x: x / innerWidth, y: y / innerHeight }
+    applyControlPosition(element, layout[layoutDrag.id])
+  }
+  function endLayoutDrag(event) {
+    if (!layoutDrag || event.pointerId !== layoutDrag.pointerId) return
+    event.preventDefault()
+    layoutDrag.element.releasePointerCapture?.(event.pointerId)
+    layoutDrag = null
+    saveLocal()
+  }
   function releaseAllKeys() {
     for (const action of [...activePointers.keys()]) emitKey(action, false)
+    for (const action of joystickActions) emitKey(action, false)
     activePointers.clear()
+    joystickActions.clear()
+    joystickPointerId = null
+    if (joystickStick) joystickStick.style.transform = 'translate(-50%,-50%)'
     touchControls.querySelectorAll('.is-pressed').forEach(button => button.classList.remove('is-pressed'))
   }
   function emitKey(action, pressed) {
@@ -167,6 +274,7 @@
   function bindControl(button) {
     const action = button.dataset.action
     button.addEventListener('pointerdown', event => {
+      if (layoutEditing) return
       event.preventDefault()
       button.setPointerCapture?.(event.pointerId)
       let pointers = activePointers.get(action)
@@ -190,6 +298,63 @@
     button.addEventListener('pointercancel', release)
   }
   touchControls.querySelectorAll('[data-action]').forEach(bindControl)
+
+  function setJoystickActions(next) {
+    for (const action of joystickActions) {
+      if (!next.has(action)) emitKey(action, false)
+    }
+    for (const action of next) {
+      if (!joystickActions.has(action)) emitKey(action, true)
+    }
+    joystickActions = next
+  }
+  function updateJoystick(event) {
+    const rect = joystickBase.getBoundingClientRect()
+    const centerX = rect.left + rect.width / 2
+    const centerY = rect.top + rect.height / 2
+    const maxDistance = rect.width * .31
+    const dx = event.clientX - centerX
+    const dy = event.clientY - centerY
+    const distance = Math.hypot(dx, dy) || 1
+    const scale = Math.min(1, maxDistance / distance)
+    const x = dx * scale
+    const y = dy * scale
+    joystickStick.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`
+    const threshold = rect.width * .11
+    const next = new Set()
+    if (Math.abs(x) > threshold) next.add(x < 0 ? 'left' : 'right')
+    if (Math.abs(y) > threshold) next.add(y < 0 ? 'up' : 'down')
+    setJoystickActions(next)
+  }
+  joystickBase.addEventListener('pointerdown', event => {
+    if (layoutEditing) return
+    event.preventDefault()
+    joystickPointerId = event.pointerId
+    joystickBase.setPointerCapture?.(event.pointerId)
+    updateJoystick(event)
+  })
+  joystickBase.addEventListener('pointermove', event => {
+    if (event.pointerId !== joystickPointerId) return
+    event.preventDefault()
+    updateJoystick(event)
+  })
+  function endJoystick(event) {
+    if (event.pointerId !== joystickPointerId) return
+    event.preventDefault()
+    joystickPointerId = null
+    setJoystickActions(new Set())
+    joystickStick.style.transform = 'translate(-50%,-50%)'
+  }
+  joystickBase.addEventListener('pointerup', endJoystick)
+  joystickBase.addEventListener('pointercancel', endJoystick)
+
+  for (const [id, element] of controlElements()) {
+    element.addEventListener('pointerdown', event => beginLayoutDrag(event, element, id))
+    element.addEventListener('pointermove', moveLayoutDrag)
+    element.addEventListener('pointerup', endLayoutDrag)
+    element.addEventListener('pointercancel', endLayoutDrag)
+  }
+  applyLayout()
 
   function renderBindings() {
     bindingsBox.replaceChildren()
@@ -264,6 +429,8 @@
   settings.querySelector('[data-reset]').addEventListener('click', () => {
     bindings = { ...DEFAULT_BINDINGS }
     pointerMode = 'off'
+    layout = null
+    applyLayout()
     pointerSelect.value = pointerMode
     trackpad.hidden = true
     capturingAction = null
@@ -272,6 +439,7 @@
     toast.textContent = '已恢复默认配置'
   })
   settings.querySelector('[data-save]').addEventListener('click', saveLocal)
+  layoutToggle.addEventListener('click', () => setLayoutEditing(!layoutEditing))
   settings.querySelector('[data-close]').addEventListener('click', () => { settings.hidden = true; capturingAction = null; releaseAllKeys() })
   settings.addEventListener('click', event => { if (event.target === settings) settings.hidden = true })
   inputButton.addEventListener('click', async () => {
