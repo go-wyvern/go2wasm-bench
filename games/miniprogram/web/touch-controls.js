@@ -76,6 +76,9 @@
     .runner-action-key[data-action=space]{right:0;bottom:25%;width:clamp(58px,8vw,126px);height:clamp(58px,8vw,126px);font-size:clamp(10px,1.5vw,18px);background:rgba(63,78,120,.28)}
     .runner-action-key:active,.runner-action-key.is-pressed{background:rgba(49,91,234,.78);transform:scale(.95)}
     #runner-trackpad{position:absolute;left:50%;bottom:10%;width:min(42vw,360px);height:min(23vh,180px);transform:translateX(-50%);border:1px dashed rgba(255,255,255,.65);border-radius:18px;background:rgba(18,30,61,.2);color:rgba(255,255,255,.72);font:14px/1 sans-serif;text-align:center;padding-top:12px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+    #runner-virtual-cursor{position:fixed;left:0;top:0;width:22px;height:28px;pointer-events:none;z-index:1003;transform:translate(-2px,-2px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+    #runner-virtual-cursor[hidden]{display:none}
+    #runner-virtual-cursor svg{display:block;width:100%;height:100%}
     #runner-input-settings{position:fixed;inset:0;z-index:1004;padding:56px 12px 12px;background:rgba(4,10,25,.54);display:flex;justify-content:flex-end;align-items:flex-start;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#15203d}
     .runner-input-panel{width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 68px);overflow:auto;border-radius:18px;background:#fff;box-shadow:0 18px 60px rgba(0,0,0,.28);padding:18px}
     .runner-input-panel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:19px;font-weight:700}
@@ -132,7 +135,8 @@
       <button class="runner-action-key" data-action="actionC" aria-label="C">C</button>
       <button class="runner-action-key" data-action="actionD" aria-label="D">D</button>
     </div>
-    <div id="runner-trackpad" hidden>触控板</div>
+    <div id="runner-trackpad" hidden>触控板<br><small>拖动移动指针，松开点击</small></div>
+    <div id="runner-virtual-cursor" hidden aria-hidden="true"><svg viewBox="0 0 22 28"><path d="M2 2v23l6.2-6.2 4.1 8.1 3.2-1.6-4-8.2H20L2 2Z" fill="#fff" stroke="#17213b" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
   `
   document.body.appendChild(touchControls)
 
@@ -176,6 +180,7 @@
   const joystickBase = touchControls.querySelector('#runner-joystick-base')
   const joystickStick = touchControls.querySelector('#runner-joystick-stick')
   const directionPad = touchControls.querySelector('[data-direction-pad]')
+  const virtualCursor = touchControls.querySelector('#runner-virtual-cursor')
   applyJoystickMode()
 
   function keyLabel(code) {
@@ -289,6 +294,16 @@
     touchControls.hidden = !visible
     if (!visible) releaseAllKeys()
     settings.querySelector('[data-toggle]').textContent = visible ? '隐藏手柄' : '显示手柄'
+  }
+  function updateVirtualCursor() {
+    virtualCursor.style.left = `${cursor.x}px`
+    virtualCursor.style.top = `${cursor.y}px`
+  }
+  function syncPointerUI() {
+    const enabled = pointerMode !== 'off'
+    trackpad.hidden = !enabled
+    virtualCursor.hidden = !enabled
+    updateVirtualCursor()
   }
   function applyJoystickMode() {
     const dpad = joystickMode === 'dpad'
@@ -452,7 +467,7 @@
   })
   pointerSelect.addEventListener('change', () => {
     pointerMode = pointerSelect.value
-    trackpad.hidden = pointerMode === 'off'
+    syncPointerUI()
   })
   joystickModeSelect.addEventListener('change', () => {
     joystickMode = joystickModeSelect.value
@@ -469,7 +484,7 @@
     pointerSelect.value = pointerMode
     joystickModeSelect.value = joystickMode
     applyJoystickMode()
-    trackpad.hidden = true
+    syncPointerUI()
     capturingAction = null
     renderBindings()
     saveLocal()
@@ -484,7 +499,7 @@
     pointerSelect.value = pointerMode
     joystickModeSelect.value = joystickMode
     applyJoystickMode()
-    trackpad.hidden = pointerMode === 'off'
+    syncPointerUI()
     renderBindings()
     await loadGames()
   })
@@ -514,6 +529,7 @@
     trackState.y = event.clientY
     cursor.x = clamp(cursor.x + dx * 1.5, 0, innerWidth)
     cursor.y = clamp(cursor.y + dy * 1.5, 0, innerHeight)
+    updateVirtualCursor()
     emitMouse('mousemove', cursor.x, cursor.y, pointerMode === 'drag' ? 1 : 0)
   })
   function endTrack(event) {
@@ -533,11 +549,11 @@
 
   window.addEventListener('blur', releaseAllKeys)
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllKeys() })
-  window.addEventListener('resize', () => { cursor.x = innerWidth / 2; cursor.y = innerHeight / 2 })
+  window.addEventListener('resize', () => { cursor.x = innerWidth / 2; cursor.y = innerHeight / 2; updateVirtualCursor() })
 
   renderBindings()
   pointerSelect.value = pointerMode
-  trackpad.hidden = pointerMode === 'off'
+  syncPointerUI()
   const touchDevice = navigator.maxTouchPoints > 0 || 'ontouchstart' in window
   if (touchDevice) setControlVisibility(true)
 })()
