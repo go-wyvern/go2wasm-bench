@@ -279,20 +279,20 @@
 		// Keep every runner subresource on the same revision. CDN objects are
 		// long-lived, so changing only the web-view URL is insufficient to evict
 		// a cached game.js or archive loader.
-		var GO2WASM_RUNNER_VERSION = 'touch-controls-v23'
+		var GO2WASM_RUNNER_VERSION = 'c4632f39dbecba657c108f92068003e3838216b3'
 		var isWasmCompressed = true
 		window.brotliReady = import('./brotli-wasm.js?v=' + GO2WASM_RUNNER_VERSION).then(async module => {
 			await module.default()
 			return module
 		})
 	</script>
-	<script src="fflate.js?v=touch-controls-v23"></script>
-	<script src="project-archive.js?v=touch-controls-v23"></script>
-	<script src="config.js?v=touch-controls-v23"></script>
-	<script src="engine.js?v=touch-controls-v23"></script>
-	<script src="game.js?v=touch-controls-v23"></script>
-	<script src="wxsdk.js?v=touch-controls-v23"></script>
-	<script src="touch-controls.js?v=touch-controls-v23"></script>
+	<script src="fflate.js?v=c4632f39dbecba657c108f92068003e3838216b3"></script>
+	<script src="project-archive.js?v=c4632f39dbecba657c108f92068003e3838216b3"></script>
+	<script src="config.js?v=c4632f39dbecba657c108f92068003e3838216b3"></script>
+	<script src="engine.js?v=c4632f39dbecba657c108f92068003e3838216b3"></script>
+	<script src="game.js?v=c4632f39dbecba657c108f92068003e3838216b3"></script>
+	<script src="wxsdk.js?v=c4632f39dbecba657c108f92068003e3838216b3"></script>
+	<script src="touch-controls.js?v=c4632f39dbecba657c108f92068003e3838216b3"></script>
 	<script>
 		"use strict";
 		const runnerStatus = document.getElementById('runner-status');
