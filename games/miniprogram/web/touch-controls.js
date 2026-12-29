@@ -53,6 +53,7 @@
   let trackState = null
   let joystickActions = new Set()
   let joystickPointerId = null
+  let joystickRepeatTimer = null
 
   const style = document.createElement('style')
   style.textContent = `
@@ -146,7 +147,7 @@
         <option value="drag">拖动模式</option>
       </select></label>
       <label>摇杆灵敏度<div class="runner-sensitivity-row"><input data-sensitivity type="range" min="0.6" max="1.4" step="0.05"><output class="runner-sensitivity-value" data-sensitivity-value></output></div></label>
-      <div class="runner-input-hint">数值越低，需要推动更远才会触发方向，适合减少误触。</div>
+      <div class="runner-input-hint">数值越低，方向连点间隔越长，适合精细控制。</div>
       <div class="runner-input-hint">调整布局时可直接拖动摇杆或任意动作键。位置会按当前游戏保存。</div>
       <div class="runner-input-actions">
         <button type="button" data-toggle>显示手柄</button>
@@ -265,6 +266,7 @@
     activePointers.clear()
     joystickActions.clear()
     joystickPointerId = null
+    clearJoystickRepeat()
     if (joystickStick) joystickStick.style.transform = 'translate(-50%,-50%)'
     touchControls.querySelectorAll('.is-pressed').forEach(button => button.classList.remove('is-pressed'))
   }
@@ -311,6 +313,7 @@
   touchControls.querySelectorAll('[data-action]').forEach(bindControl)
 
   function setJoystickActions(next) {
+    const changed = next.size !== joystickActions.size || Array.from(next).some(action => !joystickActions.has(action))
     for (const action of joystickActions) {
       if (!next.has(action)) emitKey(action, false)
     }
@@ -318,6 +321,24 @@
       if (!joystickActions.has(action)) emitKey(action, true)
     }
     joystickActions = next
+    if (changed) restartJoystickRepeat()
+  }
+  function clearJoystickRepeat() {
+    if (joystickRepeatTimer !== null) {
+      clearInterval(joystickRepeatTimer)
+      joystickRepeatTimer = null
+    }
+  }
+  function restartJoystickRepeat() {
+    clearJoystickRepeat()
+    if (!joystickActions.size) return
+    const delay = Math.round(180 / joystickSensitivity)
+    joystickRepeatTimer = setInterval(() => {
+      for (const action of joystickActions) {
+        emitKey(action, false)
+        emitKey(action, true)
+      }
+    }, delay)
   }
   function renderSensitivity() {
     sensitivityInput.value = String(joystickSensitivity)
@@ -336,7 +357,7 @@
     const x = dx * scale
     const y = dy * scale
     joystickStick.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`
-    const threshold = Math.min(maxDistance * .9, rect.width * (.11 / joystickSensitivity))
+    const threshold = rect.width * .11
     const next = new Set()
     if (Math.abs(x) > threshold) next.add(x < 0 ? 'left' : 'right')
     if (Math.abs(y) > threshold) next.add(y < 0 ? 'up' : 'down')
