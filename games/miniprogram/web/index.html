@@ -128,6 +128,7 @@
 		.runner-game-card { display: block; margin: 0 0 18px; text-align: center; cursor: pointer; color: inherit; text-decoration: none; }
 		.runner-game-card img { display: block; width: 100%; height: 180px; object-fit: cover; border-radius: 16px; background: #252633; }
 		.runner-game-card div { padding-top: 8px; }
+		#runner-game-list { touch-action: pan-y; }
 
 		#runner-loading {
 			position: fixed;
@@ -253,20 +254,20 @@
 		// Keep every runner subresource on the same revision. CDN objects are
 		// long-lived, so changing only the web-view URL is insufficient to evict
 		// a cached game.js or archive loader.
-		var GO2WASM_RUNNER_VERSION = 'touch-controls-v14'
+		var GO2WASM_RUNNER_VERSION = 'touch-controls-v15'
 		var isWasmCompressed = true
 		window.brotliReady = import('./brotli-wasm.js?v=' + GO2WASM_RUNNER_VERSION).then(async module => {
 			await module.default()
 			return module
 		})
 	</script>
-	<script src="fflate.js?v=touch-controls-v14"></script>
-	<script src="project-archive.js?v=touch-controls-v14"></script>
-	<script src="config.js?v=touch-controls-v14"></script>
-	<script src="engine.js?v=touch-controls-v14"></script>
-	<script src="game.js?v=touch-controls-v14"></script>
-	<script src="wxsdk.js?v=touch-controls-v14"></script>
-	<script src="touch-controls.js?v=touch-controls-v14"></script>
+	<script src="fflate.js?v=touch-controls-v15"></script>
+	<script src="project-archive.js?v=touch-controls-v15"></script>
+	<script src="config.js?v=touch-controls-v15"></script>
+	<script src="engine.js?v=touch-controls-v15"></script>
+	<script src="game.js?v=touch-controls-v15"></script>
+	<script src="wxsdk.js?v=touch-controls-v15"></script>
+	<script src="touch-controls.js?v=touch-controls-v15"></script>
 	<script>
 		"use strict";
 		const runnerStatus = document.getElementById('runner-status');
@@ -280,6 +281,7 @@
 		const runnerGameButton = document.getElementById('runner-game-button');
 		const runnerGamePicker = document.getElementById('runner-game-picker');
 		const runnerGameList = document.getElementById('runner-game-list');
+		let runnerListGesture = null;
 		let runnerGames = null;
 		let runnerNavigationStarted = false;
 		function browserGameURL(id) {
@@ -324,19 +326,34 @@
 				card.querySelector('img').alt = game.name || game.id;
 				card.querySelector('div').textContent = game.name || game.id;
 				const openGame = event => {
+					if (runnerListGesture && runnerListGesture.moved) {
+						event.preventDefault();
+						event.stopPropagation();
+						runnerListGesture = null;
+						return;
+					}
 					if (window.__wxjs_environment !== 'miniprogram') return;
 					event.preventDefault();
 					event.stopPropagation();
 					navigateToGame(game.id);
 				};
 				card.addEventListener('click', openGame);
-				card.addEventListener('pointerup', event => {
-					if (event.pointerType === 'touch' || event.pointerType === 'pen') openGame(event);
-				});
-				card.addEventListener('touchend', openGame, { passive: false });
 				runnerGameList.appendChild(card);
 			});
 		}
+		runnerGameList.addEventListener('pointerdown', event => {
+			if (event.isPrimary === false) return;
+			runnerListGesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+		});
+		runnerGameList.addEventListener('pointermove', event => {
+			if (!runnerListGesture || event.pointerId !== runnerListGesture.pointerId) return;
+			const dx = event.clientX - runnerListGesture.x;
+			const dy = event.clientY - runnerListGesture.y;
+			if (dx * dx + dy * dy > 64) runnerListGesture.moved = true;
+		});
+		runnerGameList.addEventListener('pointercancel', event => {
+			if (runnerListGesture && event.pointerId === runnerListGesture.pointerId) runnerListGesture = null;
+		});
 		async function openRunnerGamePicker() {
 			if (!runnerGames) {
 				try { runnerGames = await fetch(runnerAssetURL('games.json')).then(response => response.json()); }
