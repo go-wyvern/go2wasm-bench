@@ -25,6 +25,7 @@
   ]
   const STORAGE_KEY = 'go2wasm.runner.touch-controls.v2'
   const DEFAULT_LAYOUT_VERSION = 'touch-controls-v14'
+  const DEFAULT_JOYSTICK_SENSITIVITY = 0.75
   const gameId = () => new URLSearchParams(location.search).get('gameId') || 'default'
   const runnerVersion = window.GO2WASM_RUNNER_VERSION || 'touch-controls-v1'
   const configuredPrefix = (window.GO2WASM_CDN && window.GO2WASM_CDN.engineBase) || ''
@@ -32,7 +33,7 @@
     ? (configuredPrefix.endsWith('/') ? configuredPrefix : configuredPrefix + '/') : ''
   const assetURL = name => `${assetPrefix}${name}?v=${encodeURIComponent(runnerVersion)}`
 
-  let store = { profiles: {}, pointerModes: {}, layouts: {} }
+  let store = { profiles: {}, pointerModes: {}, layouts: {}, joystickSensitivities: {} }
   try { store = { ...store, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') } } catch {}
   if (store.layoutVersion !== DEFAULT_LAYOUT_VERSION) {
     store.layouts = {}
@@ -41,6 +42,7 @@
   const profile = () => ({ ...DEFAULT_BINDINGS, ...(store.profiles[gameId()] || {}) })
   let bindings = profile()
   let pointerMode = store.pointerModes[gameId()] || 'off'
+  let joystickSensitivity = Number(store.joystickSensitivities[gameId()] || DEFAULT_JOYSTICK_SENSITIVITY)
   let layout = store.layouts[gameId()] || null
   let capturingAction = null
   let layoutEditing = false
@@ -77,6 +79,10 @@
     .runner-input-panel header button{border:0;background:transparent;color:#15203d;font-size:26px;line-height:1;cursor:pointer}
     .runner-input-panel label{display:grid;gap:6px;margin:12px 0;color:#56627b;font-weight:600}
     .runner-input-panel select{width:100%;min-height:38px;border:1px solid #d5dceb;border-radius:9px;background:#fff;color:#15203d;padding:6px 9px;font:inherit}
+    .runner-input-panel input[type=range]{width:100%;accent-color:#315bea}
+    .runner-sensitivity-row{display:flex;align-items:center;gap:10px}
+    .runner-sensitivity-row input{flex:1}
+    .runner-sensitivity-value{min-width:44px;color:#315bea;font-weight:700;text-align:right}
     .runner-input-hint{margin:5px 0 12px;color:#6e7890;font-size:12px}
     .runner-binding{display:grid;grid-template-columns:42px 1fr 40px;align-items:center;gap:8px;margin:7px 0}
     .runner-binding strong{font-size:13px;color:#273553}
@@ -139,6 +145,8 @@
         <option value="mouse">虚拟鼠标</option>
         <option value="drag">拖动模式</option>
       </select></label>
+      <label>摇杆灵敏度<div class="runner-sensitivity-row"><input data-sensitivity type="range" min="0.6" max="1.4" step="0.05"><output class="runner-sensitivity-value" data-sensitivity-value></output></div></label>
+      <div class="runner-input-hint">数值越低，需要推动更远才会触发方向，适合减少误触。</div>
       <div class="runner-input-hint">调整布局时可直接拖动摇杆或任意动作键。位置会按当前游戏保存。</div>
       <div class="runner-input-actions">
         <button type="button" data-toggle>显示手柄</button>
@@ -153,6 +161,8 @@
 
   const gameSelect = settings.querySelector('[data-game]')
   const pointerSelect = settings.querySelector('[data-pointer]')
+  const sensitivityInput = settings.querySelector('[data-sensitivity]')
+  const sensitivityValue = settings.querySelector('[data-sensitivity-value]')
   const bindingsBox = settings.querySelector('[data-bindings]')
   const toast = settings.querySelector('[data-toast]')
   const layoutToggle = settings.querySelector('[data-layout-toggle]')
@@ -174,6 +184,7 @@
   function saveLocal() {
     store.profiles[gameId()] = { ...bindings }
     store.pointerModes[gameId()] = pointerMode
+    store.joystickSensitivities[gameId()] = joystickSensitivity
     if (layout) store.layouts[gameId()] = { ...layout }
     else delete store.layouts[gameId()]
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)) } catch {}
@@ -308,6 +319,11 @@
     }
     joystickActions = next
   }
+  function renderSensitivity() {
+    sensitivityInput.value = String(joystickSensitivity)
+    sensitivityValue.value = `${Math.round(joystickSensitivity * 100)}%`
+    sensitivityValue.textContent = sensitivityValue.value
+  }
   function updateJoystick(event) {
     const rect = joystickBase.getBoundingClientRect()
     const centerX = rect.left + rect.width / 2
@@ -320,7 +336,7 @@
     const x = dx * scale
     const y = dy * scale
     joystickStick.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`
-    const threshold = rect.width * .11
+    const threshold = Math.min(maxDistance * .9, rect.width * (.11 / joystickSensitivity))
     const next = new Set()
     if (Math.abs(x) > threshold) next.add(x < 0 ? 'left' : 'right')
     if (Math.abs(y) > threshold) next.add(y < 0 ? 'up' : 'down')
@@ -425,13 +441,19 @@
     pointerMode = pointerSelect.value
     trackpad.hidden = pointerMode === 'off'
   })
+  sensitivityInput.addEventListener('input', () => {
+    joystickSensitivity = clamp(Number(sensitivityInput.value) || DEFAULT_JOYSTICK_SENSITIVITY, 0.6, 1.4)
+    renderSensitivity()
+  })
   settings.querySelector('[data-toggle]').addEventListener('click', () => setControlVisibility(touchControls.hidden))
   settings.querySelector('[data-reset]').addEventListener('click', () => {
     bindings = { ...DEFAULT_BINDINGS }
     pointerMode = 'off'
+    joystickSensitivity = DEFAULT_JOYSTICK_SENSITIVITY
     layout = null
     applyLayout()
     pointerSelect.value = pointerMode
+    renderSensitivity()
     trackpad.hidden = true
     capturingAction = null
     renderBindings()
@@ -445,6 +467,7 @@
   inputButton.addEventListener('click', async () => {
     settings.hidden = false
     pointerSelect.value = pointerMode
+    renderSensitivity()
     trackpad.hidden = pointerMode === 'off'
     renderBindings()
     await loadGames()
